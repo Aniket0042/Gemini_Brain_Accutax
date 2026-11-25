@@ -32,7 +32,9 @@ TOOL_LABEL = {"query_metrics": "Looked up figures", "list_documents": "Listed do
               "search_vat_kb": "Searched VAT law", "app_guide": "Searched the app guide",
               "cash_forecast": "Forecast cash", "vat_return": "Worked out the VAT return",
               "vat_penalty": "Worked out a VAT penalty", "read_document": "Read an attached file",
-              "list_inbox_documents": "Checked the inbox", "read_inbox_document": "Read an inbox document"}
+              "list_inbox_documents": "Checked the inbox", "read_inbox_document": "Read an inbox document",
+              "search_mail": "Searched Gmail", "read_mail": "Read an email",
+              "read_mail_attachment": "Read an email attachment"}
 MAX_FIELD_EXAMPLES = 6
 
 

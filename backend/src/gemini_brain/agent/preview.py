@@ -33,6 +33,9 @@ _STEP = {
     "read_document": "Reading the file",
     "list_inbox_documents": "Checking the Accutax inbox",
     "read_inbox_document": "Reading an inbox document",
+    "search_mail": "Searching your Gmail",
+    "read_mail": "Reading an email",
+    "read_mail_attachment": "Reading an email attachment",
 }
 
 

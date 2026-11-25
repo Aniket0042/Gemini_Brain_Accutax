@@ -175,6 +175,9 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
     if settings.mail_inbox_tools_enabled:
         from gemini_brain.mail_inbox import tool as inbox_tool
         out += [_with_scope(s) for s in inbox_tool.SPECS]
+    from gemini_brain.gmail import tool as gmail_tool
+    if gmail_tool.offered(ctx):
+        out += list(gmail_tool.SPECS)
     if ctx.document_ids:
         out.append(READ_DOCUMENT_SPEC)
     if ctx.write_actions:
@@ -229,6 +232,12 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
             return _read_document(params, ctx), True
         if name in ("list_inbox_documents", "read_inbox_document"):
             return _inbox(name, params, ctx), True
+        if name in ("search_mail", "read_mail", "read_mail_attachment"):
+            from gemini_brain.gmail import tool as gmail_tool
+            if not gmail_tool.offered(ctx):
+                return {"error": "Gmail is not connected in this chat. Tell the person to connect Gmail first."}, False
+            res = gmail_tool.run(name, params, ctx)
+            return res, "error" not in res
         if name in WRITE_RUNNERS:
             import importlib
             return importlib.import_module(WRITE_RUNNERS[name]).run(params, ctx), True

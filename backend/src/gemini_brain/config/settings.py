@@ -207,6 +207,24 @@ class GeminiBrainSettings(BaseSettings):
             "where those tables or their columns are missing."
         ),
     )
+    # ── Gmail connector (gmail/): read-only mailbox access for the agent ──
+    gmail_client_id: str = Field(default="", description="Google OAuth client id (web application) for Gmail.")
+    gmail_client_secret: str = Field(default="", description="Google OAuth client secret for Gmail.")
+    gmail_redirect_uri: str = Field(
+        default="",
+        description=(
+            "Where Google sends the browser back, exactly as registered on the OAuth client: "
+            "https://<host>/api/v1/gmail/callback, or http://localhost:<port>/api/v1/gmail/callback "
+            "(Google allows plain HTTP only for localhost; reach a plain-HTTP server through an SSH tunnel)."
+        ),
+    )
+    gmail_token_key: str = Field(
+        default="",
+        description="Fernet key that encrypts stored Gmail tokens and the sign-in state. Empty = Gmail is off.",
+    )
+    gmail_token_dir: str = Field(
+        default="", description="Directory for encrypted Gmail tokens. Empty = <system temp>/accutax-gmail."
+    )
     bot_scheduler_interval_seconds: int = Field(
         default=300,
         description="Seconds between bot scheduler cycles (at least 60).",

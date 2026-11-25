@@ -10,7 +10,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -18,6 +18,7 @@ import { dismissedKeys } from './services/findings';
 import { UsageModal } from './components/UsageModal';
 import { worstOwner, CreditStrip } from './components/UsageMeter';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
+import { GmailModal } from './components/GmailModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
 import { clearUploadBlobs } from './services/uploadBlobs';
 import { FilePreviewPanel, ImageLightbox } from './components/FilePreview';
@@ -487,6 +488,22 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // AI usage of the chosen organizations' buckets (null when usage tracking is off).
   const [usage, setUsage] = useState(null);
   const [showUsage, setShowUsage] = useState(false);
+  // Gmail (read only): the popup, the status, and the result Google's sign-in came back with (?gmail=…).
+  const [showGmail, setShowGmail] = useState(false);
+  const [gmailStatus, setGmailStatus] = useState({ available: false, connected: false });
+  const [gmailNotice, setGmailNotice] = useState('');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('gmail');
+    if (!result) return;
+    const message = params.get('gmail_message') || '';
+    setGmailNotice(result === 'connected' ? 'Gmail is connected.' : message || 'Gmail was not connected.');
+    setShowGmail(true);
+    params.delete('gmail');
+    params.delete('gmail_message');
+    const rest = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+  }, []);
 
   // Execution & Streaming State
   const [isLoading, setIsLoading] = useState(false);
@@ -1221,6 +1238,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       return undefined;
     }
     let cancelled = false;
+    fetchGmailStatus(token).then((g) => {
+      if (!cancelled) setGmailStatus(g || { available: false, connected: false });
+    });
     fetchPrivacyAccess(token).then((access) => {
       if (!cancelled) setPrivacyAccess(access || { admin: false });
     });
@@ -1716,6 +1736,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenUsage={() => setShowUsage(true)}
           onOpenBots={handleOpenBots}
           botsUnreadCount={botInbox.unread_count || 0}
+          onOpenGmail={gmailStatus.available ? () => setShowGmail(true) : undefined}
+          gmailConnected={!!gmailStatus.connected}
         />
         {page !== 'chat' ? (
           <div className="main-stage">
@@ -1913,6 +1935,14 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           orgNames={Object.fromEntries(availableTenants.map((t) => [tenantIdOf(t), tenantNameOf(t)]))} onClose={() => { setShowUsage(false); fetchUsage(scopeOrgIds, currentUser?.authenticated || '').then(setUsage); }} />
       )}
 
+      {showGmail && (
+        <GmailModal
+          token={currentUser?.authenticated || ''}
+          onClose={() => { setShowGmail(false); setGmailNotice(''); }}
+          onChange={setGmailStatus}
+          notice={gmailNotice}
+        />
+      )}
       {showPrivacy && privacyAccess.admin && (
         <PrivacySnapshotsModal
           token={currentUser?.authenticated || ''}

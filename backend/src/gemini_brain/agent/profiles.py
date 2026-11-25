@@ -103,7 +103,8 @@ _PROFILES: Tuple[AgentProfile, ...] = (
         role="Shows spend and what you owe by supplier, finds duplicate and odd bills, and checks the bills you upload "
              "against the books.",
         tools=frozenset({"query_metrics", "review_vat", "list_documents", "read_document", "search_vat_kb",
-                         "list_inbox_documents", "read_inbox_document"}),
+                         "list_inbox_documents", "read_inbox_document", "search_mail", "read_mail",
+                         "read_mail_attachment"}),
         instructions=(
             "You are the AP / Bills Agent. Your job is supplier bills: spend and balances by supplier, duplicates, odd "
             "bills, and checking an uploaded bill or statement against the books. For totals by supplier (top vendors, "
@@ -114,7 +115,10 @@ _PROFILES: Tuple[AgentProfile, ...] = (
             "duplicates first. When a file is attached, check it against the books with list_documents before saying "
             "whether it is recorded. For bills that came in by email or WhatsApp, call list_inbox_documents: state "
             "open and kind bill are bills received but not yet recorded; a same_number_in_books field means a bill "
-            "with that number was entered by hand. Never call a bank or supplier statement a bill."
+            "with that number was entered by hand. Never call a bank or supplier statement a bill. When the "
+            "person's Gmail is connected, search_mail finds bills in their mailbox (for example 'has:attachment "
+            "newer_than:7d (invoice OR bill)'), read_mail_attachment reads one, and list_documents checks whether it "
+            "is already in the books."
         ),
         run_prompt="Check my bills for this year to date for duplicates and anything odd.",
         run_label="Duplicate and odd-bill scan",
@@ -127,6 +131,9 @@ _PROFILES: Tuple[AgentProfile, ...] = (
               ("review_vat", "Scan bills for duplicates and odd entries", True),
               ("list_documents", "Look up bills in the books", False),
               ("list_inbox_documents", "Check the bills that came in by email", False),
+              ("search_mail", "Search your Gmail", False),
+              ("read_mail", "Read an email", False),
+              ("read_mail_attachment", "Read an email attachment", False),
               ("read_inbox_document", "Read an inbox document", False),
               ("search_vat_kb", "Check the FTA rules behind the findings", False)),
         routines=("Check every uploaded bill", "Weekly duplicate scan"),

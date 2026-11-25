@@ -12,7 +12,8 @@ from gemini_brain.semantic.cube_client import CubeError
 ORGS = [25]
 META = {25: {"name": "Org Two", "currency": "AED"}}
 KNOWN_TOOLS = set(tools.DATA_TOOLS) | {"search_vat_kb", "app_guide", "vat_penalty", "read_document",
-                                       "list_inbox_documents", "read_inbox_document"}
+                                       "list_inbox_documents", "read_inbox_document",
+                                       "search_mail", "read_mail", "read_mail_attachment"}
 
 
 # ── Registry ─────────────────────────────────────────────────────────────────

@@ -1,0 +1,95 @@
+"""
+gmail_routes.py — Connect and disconnect a person's own Gmail (gmail/): status, the Google sign-in link, Google's
+callback, and disconnect.
+
+The callback is the only route without the app's sign-in: Google's browser redirect carries no Accutax AI token. It
+trusts only the encrypted, short-lived state that /connect made for the signed-in person (gmail/oauth.py), and it
+only redirects to a path on this site.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict
+from urllib.parse import urlencode, urlparse
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
+
+from gemini_brain import gmail
+from gemini_brain.api.auth import CurrentUser, get_current_user
+from gemini_brain.config.settings import settings
+from gemini_brain.gmail import oauth, store
+
+logger = logging.getLogger("gemini_brain.api.gmail")
+
+router = APIRouter(prefix="/api/v1/gmail", tags=["Gmail"])
+
+
+def _audit(kind: str, **fields: Any) -> None:
+    try:
+        from gemini_brain.agent import audit
+        audit.event(kind, **fields)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("gmail audit not written: %s", e)
+
+
+def _redirect_origin() -> str:
+    u = urlparse(settings.gmail_redirect_uri or "")
+    return f"{u.scheme}://{u.netloc}" if u.scheme and u.netloc else ""
+
+
+@router.get("/status", summary="Whether Gmail is available and connected for this person")
+def gmail_status(current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
+    if not gmail.enabled():
+        return {"available": False, "connected": False}
+    rec = store.load(current_user.user_id)
+    return {
+        "available": True,
+        "connected": rec is not None,
+        "email": (rec or {}).get("email"),
+        "connected_at": (rec or {}).get("connected_at"),
+        # Google sends the browser back here only; the connect button works from this origin.
+        "connect_origin": _redirect_origin(),
+    }
+
+
+class ConnectBody(BaseModel):
+    return_to: str = "/"
+
+
+@router.post("/connect", summary="The Google sign-in link that connects this person's Gmail (read only)")
+def gmail_connect(body: ConnectBody, current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
+    if not gmail.enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gmail is not set up on this server")
+    _audit("gmail_connect_started", user_id=current_user.user_id)
+    return {"url": oauth.auth_url(current_user.user_id, body.return_to)}
+
+
+def _back(path: str, result: str, message: str = "") -> RedirectResponse:
+    q = {"gmail": result, **({"gmail_message": message[:200]} if message else {})}
+    sep = "&" if "?" in path else "?"
+    return RedirectResponse(url=f"{path}{sep}{urlencode(q)}", status_code=status.HTTP_302_FOUND)
+
+
+@router.get("/callback", include_in_schema=False)
+def gmail_callback(code: str = Query(""), state: str = Query(""), error: str = Query("")) -> RedirectResponse:
+    if error or not code:
+        return _back("/", "cancelled", "Gmail was not connected.")
+    try:
+        user_id, return_to, rec = oauth.exchange(code, state)
+    except oauth.GmailAuthError as e:
+        _audit("gmail_connect_failed", reason=e.message)
+        return _back("/", "error", e.message)
+    except Exception:  # noqa: BLE001
+        logger.exception("gmail: callback failed")
+        return _back("/", "error", "Gmail could not be connected. Try again.")
+    _audit("gmail_connected", user_id=user_id, mailbox_domain=(rec.get("email") or "@").split("@")[-1])
+    return _back(return_to, "connected")
+
+
+@router.post("/disconnect", summary="Disconnect this person's Gmail and revoke the token at Google")
+def gmail_disconnect(current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
+    removed = oauth.revoke(current_user.user_id)
+    _audit("gmail_disconnected", user_id=current_user.user_id, had_token=removed)
+    return {"connected": False}
