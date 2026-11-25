@@ -233,6 +233,11 @@ def test_ap_engine_inbox_unavailable():
     assert res["findings"] == [] and res["organizations"][0]["complete"] is False
 
 
+def test_ap_engine_inbox_switch_off():
+    with patch.object(ap_engine.settings, "mail_inbox_tools_enabled", False):
+        assert ENGINE.calls(["bill_not_recorded"], "balanced") == []
+
+
 def test_ap_watch_registered():
     ap = agents.get("ap")
     w = next(w for w in ap.watches if w.id == "bill_not_recorded")

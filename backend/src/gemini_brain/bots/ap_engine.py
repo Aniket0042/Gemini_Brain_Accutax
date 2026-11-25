@@ -93,7 +93,7 @@ class ApEngine:
                           "overdue_days": OVERDUE_DAYS[sens], "due_soon_days": DUE_SOON_DAYS[sens]})
         if "new_supplier" in watch_ids:
             calls.append({"kind": "new_supplier", "side": "purchases", "min_amount": NEW_SUPPLIER_MIN[sens]})
-        if "bill_not_recorded" in watch_ids:
+        if "bill_not_recorded" in watch_ids and settings.mail_inbox_tools_enabled:
             calls.append({"kind": "inbox", "side": "purchases", "min_days": NOT_RECORDED_DAYS[sens]})
         return calls
 

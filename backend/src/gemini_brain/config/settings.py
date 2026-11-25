@@ -202,8 +202,9 @@ class GeminiBrainSettings(BaseSettings):
     mail_inbox_tools_enabled: bool = Field(
         default=True,
         description=(
-            "Offer the agent the Accutax inbox tools list_inbox_documents and read_inbox_document (mail_inbox/). "
-            "They read email_uploads and email_attachments; turn off where those tables are missing."
+            "Read the Accutax inbox (mail_inbox/): the agent tools list_inbox_documents and read_inbox_document, "
+            "and the AP bot's bill_not_recorded check. They read email_uploads and email_attachments; turn off "
+            "where those tables or their columns are missing."
         ),
     )
     bot_scheduler_interval_seconds: int = Field(
