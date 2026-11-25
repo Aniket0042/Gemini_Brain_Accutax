@@ -199,6 +199,13 @@ class GeminiBrainSettings(BaseSettings):
             "and sales invoices for monitor bots. Turn on in one environment's service only."
         ),
     )
+    mail_inbox_tools_enabled: bool = Field(
+        default=True,
+        description=(
+            "Offer the agent the Accutax inbox tools list_inbox_documents and read_inbox_document (mail_inbox/). "
+            "They read email_uploads and email_attachments; turn off where those tables are missing."
+        ),
+    )
     bot_scheduler_interval_seconds: int = Field(
         default=300,
         description="Seconds between bot scheduler cycles (at least 60).",

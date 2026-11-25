@@ -31,6 +31,8 @@ _STEP = {
     "vat_201_draft": "Drafting the VAT 201 return",
     "vat_penalty": "Calculating the penalty",
     "read_document": "Reading the file",
+    "list_inbox_documents": "Checking the Accutax inbox",
+    "read_inbox_document": "Reading an inbox document",
 }
 
 

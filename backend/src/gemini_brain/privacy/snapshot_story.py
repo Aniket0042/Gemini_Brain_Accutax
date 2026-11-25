@@ -31,7 +31,8 @@ KIND_LABEL = {"SUPPLIER": "Supplier", "CUSTOMER": "Customer", "PARTY": "Party", 
 TOOL_LABEL = {"query_metrics": "Looked up figures", "list_documents": "Listed documents", "review_vat": "Reviewed VAT",
               "search_vat_kb": "Searched VAT law", "app_guide": "Searched the app guide",
               "cash_forecast": "Forecast cash", "vat_return": "Worked out the VAT return",
-              "vat_penalty": "Worked out a VAT penalty", "read_document": "Read an attached file"}
+              "vat_penalty": "Worked out a VAT penalty", "read_document": "Read an attached file",
+              "list_inbox_documents": "Checked the inbox", "read_inbox_document": "Read an inbox document"}
 MAX_FIELD_EXAMPLES = 6
 
 
