@@ -500,6 +500,11 @@ class GeminiBrainSettings(BaseSettings):
     usage_platform_pause_usd: float = Field(
         default=100.0, description="Platform AI spend a day (UTC) at which AI pauses for everyone but super-admins.")
     usage_rate_per_minute: int = Field(default=5, description="Questions a user may send in one minute (USAGE_ENFORCE=hard).")
+    usage_max_running: int = Field(
+        default=1, ge=1, le=10,
+        description="Questions one user may have running at the same time in the app (USAGE_ENFORCE=hard). 1 = one at a "
+                    "time. Raise it where several people share one login, e.g. a demo or test server. The MCP connector "
+                    "stays at one at a time.")
     usage_rate_per_minute_mcp: int = Field(
         default=15, ge=1,
         description="Questions a user may send in one minute through the MCP connector, where the host model asks "

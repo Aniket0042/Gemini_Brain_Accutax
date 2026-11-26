@@ -582,3 +582,23 @@ def test_store_owner_events_and_overview_split(monkeypatch):
     assert out["totals"] == {"events": 3, "credits": 120.0, "not_ok": 1, "not_ok_credits": 40.0,
                              "questions": 2, "question_credits": 100.0}
     assert out["events"][0]["user_id"] == 50 and out["events"][0]["status"] == "degraded"
+
+
+def test_max_running_lets_a_shared_login_ask_together(monkeypatch):
+    monkeypatch.setattr(limits.settings, "usage_rate_per_minute", 50)
+    monkeypatch.setattr(limits.settings, "usage_max_running", 2)
+    g = limits.Gate()
+    assert g.enter(7) is None and g.enter(7) is None
+    assert g.enter(7).code == "USAGE_BUSY"          # a third at once is still refused
+    g.leave(7)
+    assert g.enter(7) is None                        # a place freed up
+    assert g.enter(8) is None                        # another person is unaffected
+
+
+def test_speed_gate_follows_max_running_but_not_for_mcp(monkeypatch):
+    monkeypatch.setattr(limits.settings, "usage_max_running", 3)
+    monkeypatch.setattr(limits.settings, "usage_rate_per_minute", 5)
+    assert limits.speed_gate() == (3, 5)
+    assert limits.speed_gate("mcp")[0] == 1
+    monkeypatch.setattr(limits.settings, "usage_max_running", 1)
+    assert limits.speed_gate()[0] == 1
