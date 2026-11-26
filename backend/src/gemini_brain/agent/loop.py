@@ -40,6 +40,18 @@ logger = logging.getLogger("gemini_brain.agent.loop")
 MAX_ANSWER_TOKENS = 3000
 #: Most tool calls one question over several organizations may make (agent_max_tool_calls is the floor).
 MAX_TOOL_CALLS_MULTI_ORG = 12
+
+
+def _room_for_unread_attachments(budget: int, used: int, result: Dict[str, Any], name: Any,
+                                 fixed: Optional[int]) -> int:
+    """One email can carry more invoices than one read_mail_attachment call reads: give the calls needed to read the
+    rest, plus one to check them against the books, up to MAX_TOOL_CALLS_MULTI_ORG. A caller's fixed budget stays."""
+    left = result.get("not_read") if name == "read_mail_attachment" else None
+    if fixed or not left:
+        return budget
+    from gemini_brain.gmail.tool import MAX_PER_CALL
+    calls = -(-len(left) // MAX_PER_CALL)
+    return max(budget, min(MAX_TOOL_CALLS_MULTI_ORG, used + calls + 1))
 #: Below this many seconds left, another model call would not finish in time.
 MIN_SECONDS_FOR_MODEL_CALL = 4.0
 BUDGET_USED = ("Tool budget used. Answer now with the figures you already have, "
@@ -423,6 +435,7 @@ def run_agent(
                         audit.event("injection_in_results", user_id=user_id, session_id=session_id, organization_ids=orgs,
                                     tool=use.get("name"), patterns=flags)
                     ok_results.append(result)
+                    budget = _room_for_unread_attachments(budget, used, result, use.get("name"), max_tool_calls)
                     if use.get("name") in tools.DATA_TOOLS or use.get("name") == "app_guide":
                         data.append({"tool": use.get("name"), "input": use.get("input"), "result": result})
                 results.append({"toolResult": {"toolUseId": use["toolUseId"], "content": [{"json": result}],

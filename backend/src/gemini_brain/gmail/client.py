@@ -58,13 +58,24 @@ def html_to_text(s: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", s).strip()
 
 
+def _inline_image(part: Dict[str, Any], mime: str) -> bool:
+    """A picture shown inside the email body (a logo, a signature banner), not a document sent with it: an image
+    part with a Content-ID that is not marked as an attachment."""
+    if not mime.startswith("image/"):
+        return False
+    h = _headers(part)
+    return bool(h.get("content-id")) and not h.get("content-disposition", "").strip().lower().startswith("attachment")
+
+
 def _walk(part: Dict[str, Any], texts: List[str], htmls: List[str], files: List[Dict[str, Any]]) -> None:
     mime = (part.get("mimeType") or "").lower()
     body = part.get("body") or {}
     name = part.get("filename") or ""
     if name and body.get("attachmentId"):
-        files.append({"attachment_id": body["attachmentId"], "filename": name, "mime_type": mime,
-                      "size_bytes": int(body.get("size") or 0)})
+        if not _inline_image(part, mime):
+            # number: 1, 2, 3… in the email's order, so two files with the same name can still be told apart
+            files.append({"number": len(files) + 1, "attachment_id": body["attachmentId"], "filename": name,
+                          "mime_type": mime, "size_bytes": int(body.get("size") or 0)})
     elif mime == "text/plain" and body.get("data"):
         texts.append(_b64(body["data"]).decode("utf-8", "replace"))
     elif mime == "text/html" and body.get("data"):

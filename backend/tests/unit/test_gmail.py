@@ -162,7 +162,7 @@ def test_summary_parses_sender_html_body_and_attachments():
     assert s["subject"] == "Your DEWA bill" and s["date"].startswith("2026-11-24")
     assert s["snippet"] == "Your bill for October & more"
     assert s["labels"] == ["INBOX", "UNREAD"]
-    assert s["attachments"] == [{"attachment_id": "att1", "filename": "INV-1042.pdf", "mime_type": "application/pdf",
+    assert s["attachments"] == [{"number": 1, "attachment_id": "att1", "filename": "INV-1042.pdf", "mime_type": "application/pdf",
                                  "size_bytes": 2048}]
     assert "Amount due: AED 1,050" in s["_body"] and "<p>" not in s["_body"]
 
@@ -241,6 +241,79 @@ def test_read_attachment_uses_the_chat_file_reader(configured, tmp_path):
         res, ok = agent_tools.execute("read_mail_attachment", {"message_id": "18c1a2b3", "filename": "x.pdf"}, c)
         assert not ok and "INV-1042.pdf" in res["error"]
     assert reader  # imported for the patch target
+
+
+MULTI = {
+    "id": "18c1a2b4", "threadId": "t2", "internalDate": "1764000000000", "snippet": "Three invoices",
+    "payload": {"mimeType": "multipart/mixed", "headers": [{"name": "From", "value": "Acme <ap@acme.ae>"},
+                                                           {"name": "Subject", "value": "Invoices"}],
+                "parts": [
+                    {"mimeType": "multipart/related", "parts": [
+                        {"mimeType": "text/html", "body": {"data": b64("<p>See attached</p><img src='cid:logo'>")}},
+                        {"mimeType": "image/png", "filename": "logo.png", "body": {"attachmentId": "logo", "size": 900},
+                         "headers": [{"name": "Content-ID", "value": "<logo>"},
+                                     {"name": "Content-Disposition", "value": "inline; filename=logo.png"}]}]},
+                    {"mimeType": "application/pdf", "filename": "invoice.pdf", "body": {"attachmentId": "a1", "size": 10}},
+                    {"mimeType": "application/pdf", "filename": "invoice.pdf", "body": {"attachmentId": "a2", "size": 10}},
+                    {"mimeType": "image/jpeg", "filename": "scan.jpg", "body": {"attachmentId": "a3", "size": 10},
+                     "headers": [{"name": "Content-ID", "value": "<scan>"},
+                                 {"name": "Content-Disposition", "value": "attachment; filename=scan.jpg"}]},
+                ]},
+}
+
+
+def test_inline_images_are_skipped_and_files_numbered():
+    files = client.summary(MULTI)["attachments"]
+    assert [(f["number"], f["filename"], f["attachment_id"]) for f in files] == [
+        (1, "invoice.pdf", "a1"), (2, "invoice.pdf", "a2"), (3, "scan.jpg", "a3")]
+
+
+def test_read_several_attachments_by_number(configured, tmp_path):
+    store.save(5, {"refresh_token": "rt"})
+    from gemini_brain.uploads import store as upload_store
+    vendor = {b"A1": "Acme One", b"A2": "Acme Two", b"A3": "Acme Three"}
+
+    def fake_read_now(upload_id, **kw):
+        upload_store.save_extract(upload_id, {"version": "x", "source": "text", "usage": {}, "note": "", "checks": [],
+                                              "extract": {"document_type": "tax_invoice",
+                                                          "vendor_name": seen[-1], "total": 10.0}})
+        upload_store.update(upload_id, status="ready")
+
+    seen = []
+
+    def fake_bytes(user_id, mid, att_id):
+        seen.append(vendor[att_id.upper().encode()])
+        return b"%PDF-1.4 " + att_id.encode()
+
+    c = ctx()
+    with patch.object(settings, "upload_dir", str(tmp_path / "up")),             patch.object(client, "_get", lambda *a, **k: MULTI),             patch.object(client, "attachment_bytes", fake_bytes),             patch("gemini_brain.uploads.reader.read_now", fake_read_now),             patch("gemini_brain.uploads.validate.inspect",
+                  lambda content, name: SimpleNamespace(kind="pdf", mime="application/pdf", ext=".pdf", pages=1,
+                                                        counted_pages=1)):
+        res, ok = agent_tools.execute("read_mail_attachment", {"message_id": "18c1a2b4", "attachments": [1, 2, 3]}, c)
+        assert ok and [f["fields"]["vendor_name"] for f in res["files"]] == ["Acme One", "Acme Two", "Acme Three"]
+        assert [f["number"] for f in res["files"]] == [1, 2, 3] and "never add them up" in res["note"]
+        assert len(c.document_ids) == 3 and "not_read" not in res
+        # same filename twice: the name alone is ambiguous
+        res, ok = agent_tools.execute("read_mail_attachment", {"message_id": "18c1a2b4", "filename": "invoice.pdf"}, c)
+        assert not ok and "give their numbers" in res["error"]
+        res, ok = agent_tools.execute("read_mail_attachment", {"message_id": "18c1a2b4", "attachments": [9]}, c)
+        assert not ok and "1: invoice.pdf" in res["error"]
+        # more than one call can read: the rest is listed, not dropped
+        with patch.object(tool, "MAX_PER_CALL", 2):
+            res, ok = agent_tools.execute("read_mail_attachment", {"message_id": "18c1a2b4", "attachments": [1, 2, 3]}, c)
+        assert ok and len(res["files"]) == 2 and res["not_read"] == [{"number": 3, "filename": "scan.jpg"}]
+
+
+def test_budget_grows_for_unread_attachments():
+    from gemini_brain.agent import loop
+    grow = loop._room_for_unread_attachments
+    left = {"not_read": [{"number": n} for n in range(6, 13)]}  # 7 left: 2 more calls + 1 books check
+    assert grow(6, 3, left, "read_mail_attachment", None) == 6
+    assert grow(6, 5, left, "read_mail_attachment", None) == 8
+    assert grow(6, 11, left, "read_mail_attachment", None) == 12      # capped
+    assert grow(6, 5, left, "read_mail_attachment", 6) == 6           # a fixed budget stays
+    assert grow(6, 5, {}, "read_mail_attachment", None) == 6
+    assert grow(6, 5, left, "query_metrics", None) == 6
 
 
 # ---- routes -------------------------------------------------------------------------------------------------------

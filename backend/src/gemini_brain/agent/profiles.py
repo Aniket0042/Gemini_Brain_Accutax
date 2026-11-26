@@ -117,8 +117,9 @@ _PROFILES: Tuple[AgentProfile, ...] = (
             "open and kind bill are bills received but not yet recorded; a same_number_in_books field means a bill "
             "with that number was entered by hand. Never call a bank or supplier statement a bill. When the "
             "person's Gmail is connected, search_mail finds bills in their mailbox (for example 'has:attachment "
-            "newer_than:7d (invoice OR bill)'), read_mail_attachment reads one, and list_documents checks whether it "
-            "is already in the books."
+            "newer_than:7d (invoice OR bill)'), read_mail_attachment reads its attachments (several invoices in one "
+            "email: read them together by number, and treat each file as its own bill), and list_documents checks "
+            "whether each is already in the books."
         ),
         run_prompt="Check my bills for this year to date for duplicates and anything odd.",
         run_label="Duplicate and odd-bill scan",
