@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Mail, X, CheckCircle2, Loader2, Unplug, ExternalLink } from 'lucide-react';
-import { fetchGmailStatus, startGmailConnect, disconnectGmail } from '../services/api';
+import { fetchGmailStatus, startGmailConnect, disconnectGmail, completeGmailConnect } from '../services/api';
 
 // Connect the person's own Gmail (read only). Google sends the browser back to one fixed address
 // (GMAIL_REDIRECT_URI); a plain-HTTP server is reached through an SSH tunnel on localhost for that step,
@@ -9,6 +9,9 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Plain-HTTP server: Google lands on localhost after sign-in; the person pastes that page's address here.
+  const [started, setStarted] = useState(false);
+  const [pasted, setPasted] = useState('');
 
   const load = useCallback(async () => {
     const s = await fetchGmailStatus(token);
@@ -31,6 +34,35 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
       window.location.assign(await startGmailConnect('/', token));
     } catch (e) {
       setError(e.message);
+      setBusy(false);
+    }
+  };
+
+  const connectInNewTab = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const url = await startGmailConnect('/', token);
+      window.open(url, '_blank', 'noopener');
+      setStarted(true);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finish = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await completeGmailConnect(pasted, token);
+      setPasted('');
+      setStarted(false);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
       setBusy(false);
     }
   };
@@ -93,10 +125,31 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
                 {busy ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect Gmail
               </button>
             ) : (
-              <div style={styles.note}>
-                Google only returns to <code>{status.connect_origin}</code>. Open the app there to connect (on this
-                server, through the SSH tunnel), then come back here: the connection stays.
-              </div>
+              <>
+                <button className="control-btn" style={styles.primary} onClick={connectInNewTab} disabled={busy}>
+                  {busy && !started ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect Gmail
+                </button>
+                {started && (
+                  <div style={{ ...styles.note, marginTop: '14px' }}>
+                    <p style={{ margin: '0 0 8px' }}>
+                      In the Google tab: choose your Gmail, allow reading email. Google then opens a page that does not
+                      load (<code>localhost</code>). Copy that page&apos;s full address from the address bar and paste it here.
+                    </p>
+                    <input
+                      type="text"
+                      value={pasted}
+                      onChange={(e) => setPasted(e.target.value)}
+                      placeholder="http://localhost:3535/api/v1/gmail/callback?state=…&code=…"
+                      style={styles.input}
+                      aria-label="Address of the page Google opened"
+                    />
+                    <button className="control-btn" style={{ ...styles.primary, marginTop: '10px' }} onClick={finish}
+                      disabled={busy || !pasted.includes('code=')}>
+                      {busy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />} Finish connecting
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
@@ -117,5 +170,6 @@ const styles = {
   secondary: { display: 'inline-flex', alignItems: 'center', gap: '6px' },
   note: { fontSize: '13px', lineHeight: 1.5, color: 'var(--ink-soft)', background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '8px', padding: '10px 12px' },
   error: { color: 'var(--danger)', fontSize: '13px', marginTop: '10px' },
+  input: { width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--ink)', fontSize: '12px', fontFamily: 'var(--font-mono)' },
   notice: { fontSize: '13px', color: 'var(--ink)', background: 'var(--accent-soft)', borderRadius: '8px', padding: '8px 12px', margin: '0 0 12px' },
 };

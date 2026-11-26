@@ -438,3 +438,14 @@ export const disconnectGmail = async (token = '') => {
   if (!response.ok) throw new Error('Gmail could not be disconnected');
   return response.json();
 };
+
+export const completeGmailConnect = async (url, token = '') => {
+  const response = await fetch('/api/v1/gmail/complete', {
+    method: 'POST',
+    headers: gmailHeaders(token, true),
+    body: JSON.stringify({ url }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((body && body.detail) || 'Gmail could not be connected');
+  return body;
+};

@@ -88,6 +88,35 @@ def gmail_callback(code: str = Query(""), state: str = Query(""), error: str = Q
     return _back(return_to, "connected")
 
 
+class CompleteBody(BaseModel):
+    url: str
+
+
+@router.post("/complete", summary="Finish connecting Gmail with the address Google's sign-in ended on")
+def gmail_complete(body: CompleteBody, current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
+    """For a server reached over plain HTTP: Google can only send the browser back to localhost, where nothing
+    answers. The person copies that page's address and pastes it here; the code and state in it finish the sign-in.
+    The state must have been made for this signed-in person."""
+    if not gmail.enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gmail is not set up on this server")
+    from urllib.parse import parse_qs
+    raw = (body.url or "").strip()
+    query = urlparse(raw).query if "?" in raw else raw
+    params = {k: v[0] for k, v in parse_qs(query).items()}
+    if params.get("error"):
+        raise HTTPException(status_code=400, detail="Gmail access was not allowed. Start again and allow reading email.")
+    if not params.get("code") or not params.get("state"):
+        raise HTTPException(status_code=400, detail="Paste the full address of the page Google opened (it contains code=).")
+    try:
+        _, _, rec = oauth.exchange(params["code"], params["state"], expected_user=current_user.user_id)
+    except oauth.GmailAuthError as e:
+        _audit("gmail_connect_failed", user_id=current_user.user_id, reason=e.message)
+        raise HTTPException(status_code=400, detail=e.message) from None
+    _audit("gmail_connected", user_id=current_user.user_id, mailbox_domain=(rec.get("email") or "@").split("@")[-1],
+           via="paste")
+    return {"connected": True, "email": rec.get("email")}
+
+
 @router.post("/disconnect", summary="Disconnect this person's Gmail and revoke the token at Google")
 def gmail_disconnect(current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
     removed = oauth.revoke(current_user.user_id)

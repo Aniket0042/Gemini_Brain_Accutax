@@ -93,9 +93,12 @@ def mailbox_address(access_token: str) -> Optional[str]:
         return None
 
 
-def exchange(code: str, state: str) -> Tuple[int, str, Dict[str, Any]]:
-    """Swap the code Google sent back for tokens and store them. Returns (user id, return path, stored record)."""
+def exchange(code: str, state: str, expected_user: Optional[int] = None) -> Tuple[int, str, Dict[str, Any]]:
+    """Swap the code Google sent back for tokens and store them. Returns (user id, return path, stored record).
+    `expected_user`: the signed-in person finishing by pasting the link; the state must have been made for them."""
     data = read_state(state)
+    if expected_user is not None and int(data["u"]) != int(expected_user):
+        raise GmailAuthError("This Gmail sign-in link was started by someone else. Start again.")
     body = _post(TOKEN_URL, {
         "code": code, "client_id": settings.gmail_client_id, "client_secret": settings.gmail_client_secret,
         "redirect_uri": settings.gmail_redirect_uri, "grant_type": "authorization_code", "code_verifier": data["v"],

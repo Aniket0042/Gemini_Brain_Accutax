@@ -288,3 +288,25 @@ def test_routes_when_not_configured():
             assert c.post("/api/v1/gmail/connect", json={}).status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_complete_by_pasting_the_landing_address(api):
+    url = api.post("/api/v1/gmail/connect", json={}).json()["url"]
+    state = parse_qs(urlparse(url).query)["state"][0]
+    landing = f"{REDIRECT}?state={state}&code=4/abc&scope={gmail.SCOPE}"
+    assert api.post("/api/v1/gmail/complete", json={"url": "http://localhost:3535/x"}).status_code == 400
+    assert api.post("/api/v1/gmail/complete", json={"url": f"{REDIRECT}?error=access_denied"}).status_code == 400
+    with patch.object(oauth.requests, "post",
+                      lambda *a, **k: Resp(200, {"access_token": "at", "refresh_token": "rt", "expires_in": 3599,
+                                                 "scope": gmail.SCOPE})), \
+            patch.object(oauth.requests, "get", lambda *a, **k: Resp(200, {"emailAddress": "any@gmail.com"})):
+        r = api.post("/api/v1/gmail/complete", json={"url": landing})
+    assert r.status_code == 200 and r.json() == {"connected": True, "email": "any@gmail.com"}
+    assert store.load(5)["email"] == "any@gmail.com"
+
+
+def test_complete_refuses_a_link_started_by_someone_else(api):
+    other_state = parse_qs(urlparse(oauth.auth_url(99, "/")).query)["state"][0]
+    r = api.post("/api/v1/gmail/complete", json={"url": f"{REDIRECT}?state={other_state}&code=c"})
+    assert r.status_code == 400 and "someone else" in r.json()["detail"]
+    assert not store.connected(5) and not store.connected(99)
