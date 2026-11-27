@@ -104,7 +104,7 @@ _PROFILES: Tuple[AgentProfile, ...] = (
              "against the books.",
         tools=frozenset({"query_metrics", "review_vat", "list_documents", "read_document", "search_vat_kb",
                          "list_inbox_documents", "read_inbox_document", "search_mail", "read_mail",
-                         "read_mail_attachment"}),
+                         "read_mail_attachment", "draft_email", "organize_mail", "export_mail_attachments"}),
         instructions=(
             "You are the AP / Bills Agent. Your job is supplier bills: spend and balances by supplier, duplicates, odd "
             "bills, and checking an uploaded bill or statement against the books. For totals by supplier (top vendors, "
@@ -119,7 +119,10 @@ _PROFILES: Tuple[AgentProfile, ...] = (
             "person's Gmail is connected, search_mail finds bills in their mailbox (for example 'has:attachment "
             "newer_than:7d (invoice OR bill)'), read_mail_attachment reads its attachments (several invoices in one "
             "email: read them together by number, and treat each file as its own bill), and list_documents checks "
-            "whether each is already in the books."
+            "whether each is already in the books. When Gmail actions are offered, draft_email prepares a "
+            "draft or reply (for example asking a supplier for a missing invoice), organize_mail labels or archives "
+            "emails, and export_mail_attachments prepares a ZIP of receipts; each only shows a card the person "
+            "confirms."
         ),
         run_prompt="Check my bills for this year to date for duplicates and anything odd.",
         run_label="Duplicate and odd-bill scan",
@@ -135,6 +138,9 @@ _PROFILES: Tuple[AgentProfile, ...] = (
               ("search_mail", "Search your Gmail", False),
               ("read_mail", "Read an email", False),
               ("read_mail_attachment", "Read an email attachment", False),
+              ("draft_email", "Prepare a Gmail draft", False),
+              ("organize_mail", "Prepare labels or archiving", False),
+              ("export_mail_attachments", "Prepare a ZIP of attachments", False),
               ("read_inbox_document", "Read an inbox document", False),
               ("search_vat_kb", "Check the FTA rules behind the findings", False)),
         routines=("Check every uploaded bill", "Weekly duplicate scan"),

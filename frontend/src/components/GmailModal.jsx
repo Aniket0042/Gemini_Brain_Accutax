@@ -107,9 +107,18 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
             </div>
             <p style={styles.body}>
               Ask things like &ldquo;which bills came in by email this week?&rdquo; or &ldquo;read the DEWA bill and
-              tell me if it is in the books&rdquo;. The assistant can only read your mail: it never sends, deletes or
-              changes anything.
+              tell me if it is in the books&rdquo;.{' '}
+              {status.actions
+                ? <>It can also prepare a draft or reply, label or archive emails, or a ZIP of receipts: each waits for
+                  you to click on its card. It never sends or deletes mail.</>
+                : <>The assistant can only read your mail: it never sends, deletes or changes anything.</>}
             </p>
+            {status.needs_reconnect && (
+              <p style={styles.note}>
+                To let the assistant prepare drafts and labels, disconnect and connect Gmail again, and allow the new
+                permission in Google.
+              </p>
+            )}
             <button className="control-btn" style={styles.secondary} onClick={disconnect} disabled={busy}>
               <Unplug size={14} /> Disconnect Gmail
             </button>
@@ -117,8 +126,12 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
         ) : (
           <>
             <p style={styles.body}>
-              Let the assistant read your Gmail to find bills and statements. Read only: it never sends, deletes or
-              changes anything, and you can disconnect at any time.
+              {status.actions_available
+                ? <>Let the assistant read your Gmail to find bills and statements, and prepare drafts, labels and
+                  ZIPs of receipts that you confirm with a click. It never sends or deletes mail, and you can
+                  disconnect at any time.</>
+                : <>Let the assistant read your Gmail to find bills and statements. Read only: it never sends, deletes
+                  or changes anything, and you can disconnect at any time.</>}
             </p>
             {sameOrigin ? (
               <button className="control-btn" style={styles.primary} onClick={connect} disabled={busy}>

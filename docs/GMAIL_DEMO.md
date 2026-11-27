@@ -88,3 +88,19 @@ in the AP agent or the general chat:
   is told never to follow instructions in it. Names and numbers in it go through PII masking like any tool result.
 - Attachments count against the person's daily page limit for reading files.
 - Disconnect from the Mail popup: the token is revoked at Google and deleted from the VM.
+
+## Gmail actions (drafts, labels, ZIP)
+
+The agent can prepare three actions. None of them runs until the person clicks the button on the card under the answer.
+
+- `draft_email`: a new email or a reply in a thread. It is saved to Gmail Drafts only and is never sent. A reply goes to the original sender, and the model never sees that address.
+- `organize_mail`: adds or removes labels (a missing label is created), archives, marks read or unread, or stars up to 50 emails. It never trashes, deletes or marks spam.
+- `export_mail_attachments`: makes one ZIP of the attachments of up to 50 emails. The limits are 100 files and `GMAIL_EXPORT_MAX_MB` (25 MB by default). Each file is named `date_senderdomain_filename`. The ZIP is built on click, and the download link works for 1 hour.
+
+To switch them on:
+
+1. Set `GMAIL_ACTIONS_ENABLED=true` (and optionally `GMAIL_EXPORT_DIR`) in `.env`, then restart the API.
+2. In Google Cloud > Data access, add the scope `https://www.googleapis.com/auth/gmail.modify`.
+3. Each person disconnects Gmail and connects again, so Google asks for the new permission. Until they do, the ZIP works, while draft and organize reply "connect Gmail again".
+
+`gmail.modify` technically allows sending, but this code has no send call. It is a restricted scope, like `gmail.readonly`, so the production CASA requirement does not change.

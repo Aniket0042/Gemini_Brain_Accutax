@@ -330,7 +330,8 @@ def api(configured):
 def test_routes_status_connect_callback_disconnect(api):
     r = api.get("/api/v1/gmail/status")
     assert r.json() == {"available": True, "connected": False, "email": None, "connected_at": None,
-                        "connect_origin": "http://localhost:3535"}
+                        "connect_origin": "http://localhost:3535", "actions_available": False,
+                        "actions": False, "needs_reconnect": False}
     url = api.post("/api/v1/gmail/connect", json={"return_to": "/"}).json()["url"]
     state = parse_qs(urlparse(url).query)["state"][0]
     with patch.object(oauth.requests, "post",

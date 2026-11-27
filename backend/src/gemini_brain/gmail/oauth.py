@@ -53,7 +53,7 @@ def auth_url(user_id: int, return_to: str = "/") -> str:
         "client_id": settings.gmail_client_id,
         "redirect_uri": settings.gmail_redirect_uri,
         "response_type": "code",
-        "scope": gmail.SCOPE,
+        "scope": gmail.requested_scope(),
         "access_type": "offline",
         "prompt": "consent",
         "include_granted_scopes": "false",
@@ -103,7 +103,8 @@ def exchange(code: str, state: str, expected_user: Optional[int] = None) -> Tupl
         "code": code, "client_id": settings.gmail_client_id, "client_secret": settings.gmail_client_secret,
         "redirect_uri": settings.gmail_redirect_uri, "grant_type": "authorization_code", "code_verifier": data["v"],
     })
-    if gmail.SCOPE not in str(body.get("scope") or "").split():
+    granted = str(body.get("scope") or "").split()
+    if gmail.READ_SCOPE not in granted and gmail.MODIFY_SCOPE not in granted:
         raise GmailAuthError("Gmail read access was not granted. Connect again and allow reading your email.")
     if not body.get("refresh_token"):
         raise GmailAuthError("Google sent no long-lived token. Remove Accutax AI from your Google account's "

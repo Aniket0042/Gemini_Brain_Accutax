@@ -1,5 +1,7 @@
 """
-client.py — The few Gmail API calls the agent needs, read only: search, one message, one attachment.
+client.py — The few Gmail API calls the agent needs: search, one message, one attachment; and, for the actions the
+person confirms on a card (gmail/actions.py), save a draft, list and create labels, and change labels on messages.
+There is no send and no delete call here.
 
 Messages are turned into plain dicts here: who sent it, subject, date, the plain text of the body (HTML is reduced to
 text) and the list of attachments. Nothing is cached or kept.
@@ -38,6 +40,23 @@ def _get(user_id: int, path: str, params: Optional[Dict[str, Any]] = None) -> Di
     if res.status_code != 200:
         raise GmailApiError(f"Gmail answered {res.status_code}.", res.status_code)
     return res.json()
+
+
+def _call(user_id: int, method: str, path: str, body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """A POST to Gmail (drafts, labels). Same errors as _get."""
+    token = oauth.access_token(user_id)
+    res = requests.request(method, API + path, json=body or {}, headers={"Authorization": f"Bearer {token}"},
+                           timeout=HTTP_TIMEOUT)
+    if res.status_code == 404:
+        raise GmailApiError("That email was not found in the mailbox.", 404)
+    if res.status_code in (401, 403):
+        raise oauth.GmailAuthError("Gmail refused the change. Connect Gmail again and allow drafts and labels.")
+    if res.status_code not in (200, 204):
+        raise GmailApiError(f"Gmail answered {res.status_code}.", res.status_code)
+    try:
+        return res.json() if res.content else {}
+    except ValueError:
+        return {}
 
 
 def _b64(data: str) -> bytes:
@@ -140,3 +159,35 @@ def message(user_id: int, message_id: str) -> Dict[str, Any]:
 
 def attachment_bytes(user_id: int, message_id: str, attachment_id: str) -> bytes:
     return _b64(_get(user_id, f"/messages/{message_id}/attachments/{attachment_id}").get("data") or "")
+
+
+def reply_details(user_id: int, message_id: str) -> Dict[str, Any]:
+    """What a reply needs from the original email: the thread, the address to answer (Reply-To, else From), the
+    subject and the Message-ID / References headers. Kept out of what the model sees."""
+    msg = _get(user_id, f"/messages/{message_id}",
+               {"format": "metadata", "metadataHeaders": ["From", "Reply-To", "Subject", "Message-ID", "References"]})
+    h = _headers(msg.get("payload") or {})
+    _, addr = parseaddr(h.get("reply-to") or h.get("from") or "")
+    return {"thread_id": msg.get("threadId"), "to": addr, "subject": h.get("subject") or "",
+            "message_id_header": h.get("message-id") or "", "references": h.get("references") or ""}
+
+
+def create_draft(user_id: int, raw: bytes, thread_id: Optional[str] = None) -> Dict[str, Any]:
+    message: Dict[str, Any] = {"raw": base64.urlsafe_b64encode(raw).decode()}
+    if thread_id:
+        message["threadId"] = thread_id
+    return _call(user_id, "POST", "/drafts", {"message": message})
+
+
+def labels(user_id: int) -> List[Dict[str, Any]]:
+    return _get(user_id, "/labels").get("labels") or []
+
+
+def create_label(user_id: int, name: str) -> Dict[str, Any]:
+    return _call(user_id, "POST", "/labels", {"name": name, "labelListVisibility": "labelShow",
+                                              "messageListVisibility": "show"})
+
+
+def modify(user_id: int, message_ids: List[str], add: List[str], remove: List[str]) -> None:
+    _call(user_id, "POST", "/messages/batchModify",
+          {"ids": message_ids, "addLabelIds": add, "removeLabelIds": remove})

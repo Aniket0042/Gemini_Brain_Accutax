@@ -36,6 +36,9 @@ _STEP = {
     "search_mail": "Searching your Gmail",
     "read_mail": "Reading an email",
     "read_mail_attachment": "Reading an email attachment",
+    "draft_email": "Preparing a Gmail draft",
+    "organize_mail": "Preparing a Gmail change",
+    "export_mail_attachments": "Preparing a ZIP of attachments",
 }
 
 

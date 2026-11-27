@@ -16,6 +16,7 @@ import { Vat201Block } from './Vat201Block';
 import { SalesDocumentDraftBlock } from './SalesDocumentDraftBlock';
 import { CustomerDraftBlock } from './CustomerDraftBlock';
 import { FinaliseDraftBlock } from './FinaliseDraftBlock';
+import { MailActionBlock } from './MailActionBlock';
 
 /**
  * BLOCK_REGISTRY — the one place a new block type gets wired up.
@@ -38,6 +39,7 @@ const BLOCK_REGISTRY = {
   sales_document_draft: SalesDocumentDraftBlock,
   customer_draft: CustomerDraftBlock,
   finalise_draft: FinaliseDraftBlock,
+  mail_action: MailActionBlock,
 };
 
 /**
@@ -89,6 +91,6 @@ export function chatFacingBlocks(blocks) {
   return blocks.filter((b) => {
     if (b?.type === 'canvas' || b?.type === 'artifact') return false;
     if (hasTable && b?.type === 'kpi_grid') return false;
-    return ['markdown', 'chart', 'table', 'kpi_grid', 'collapsible_group', 'fta_sources', 'documents', 'sales_document_draft', 'customer_draft', 'finalise_draft'].includes(b?.type);
+    return ['markdown', 'chart', 'table', 'kpi_grid', 'collapsible_group', 'fta_sources', 'documents', 'sales_document_draft', 'customer_draft', 'finalise_draft', 'mail_action'].includes(b?.type);
   });
 }

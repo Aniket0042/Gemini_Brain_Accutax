@@ -13,7 +13,7 @@ from typing import Any, Dict
 from urllib.parse import urlencode, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel
 
 from gemini_brain import gmail
@@ -49,6 +49,10 @@ def gmail_status(current_user: CurrentUser = Depends(get_current_user)) -> Dict[
         "connected": rec is not None,
         "email": (rec or {}).get("email"),
         "connected_at": (rec or {}).get("connected_at"),
+        # Gmail actions (drafts, labels, ZIP): on for this server, and whether this sign-in allows them.
+        "actions_available": bool(settings.gmail_actions_enabled),
+        "actions": bool(settings.gmail_actions_enabled) and rec is not None and gmail.can_modify(rec),
+        "needs_reconnect": bool(settings.gmail_actions_enabled) and rec is not None and not gmail.can_modify(rec),
         # Google sends the browser back here only; the connect button works from this origin.
         "connect_origin": _redirect_origin(),
     }
@@ -122,3 +126,18 @@ def gmail_disconnect(current_user: CurrentUser = Depends(get_current_user)) -> D
     removed = oauth.revoke(current_user.user_id)
     _audit("gmail_disconnected", user_id=current_user.user_id, had_token=removed)
     return {"connected": False}
+
+
+@router.get("/exports/{action_id}", summary="Download a ZIP of mail attachments the person built from a chat card")
+def gmail_export(action_id: str, current_user: CurrentUser = Depends(get_current_user)) -> FileResponse:
+    from gemini_brain.actions import pending
+    from gemini_brain.gmail import actions as gmail_actions
+    action = pending.get_for(action_id, user_id=current_user.user_id) if pending.valid_id(action_id) else None
+    if action is None or action.kind != gmail_actions.EXPORT or action.status != pending.DONE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That ZIP was not found.")
+    path = gmail_actions.export_path(action.id)
+    import time as _time
+    if not path.exists() or _time.time() - path.stat().st_mtime > gmail_actions.EXPORT_TTL_SECONDS:
+        raise HTTPException(status.HTTP_410_GONE, "That ZIP expired. Ask again to build a new one.")
+    _audit("gmail_export_downloaded", user_id=current_user.user_id, action_id=action.id)
+    return FileResponse(path, media_type="application/zip", filename="mail-attachments.zip")

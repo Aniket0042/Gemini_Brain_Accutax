@@ -225,6 +225,18 @@ class GeminiBrainSettings(BaseSettings):
     gmail_token_dir: str = Field(
         default="", description="Directory for encrypted Gmail tokens. Empty = <system temp>/accutax-gmail."
     )
+    gmail_actions_enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets the agent prepare Gmail actions the person confirms on a card: a draft or reply saved to Gmail "
+            "Drafts, labels / archive / mark read, and a ZIP of attachments. Asks Google for gmail.modify, so people "
+            "connect Gmail again once. Never sends or deletes mail."
+        ),
+    )
+    gmail_export_dir: str = Field(
+        default="", description="Directory for ZIP exports of mail attachments. Empty = <system temp>/accutax-gmail-exports."
+    )
+    gmail_export_max_mb: int = Field(default=25, ge=1, le=200, description="Largest ZIP export of mail attachments, in MB.")
     bot_scheduler_interval_seconds: int = Field(
         default=300,
         description="Seconds between bot scheduler cycles (at least 60).",
