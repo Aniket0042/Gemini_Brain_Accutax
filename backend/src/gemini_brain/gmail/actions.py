@@ -105,7 +105,12 @@ EXPORT_SPEC = {"toolSpec": {
         "Prepare one ZIP of the attachments (receipts, invoices, statements) of emails in the person's Gmail, "
         f"from a Gmail search query or message_ids (up to {MAX_EXPORT_EMAILS} emails). Each file is named "
         "date_sender_filename. The ZIP is built when the person clicks Build ZIP on the card, and the download "
-        "link works for one hour. Example query: 'has:attachment newer_than:30d (invoice OR receipt)'."
+        "link works for one hour. Search wide, so no bill is missed: bills often never say 'invoice' in the email, "
+        "so add no words like invoice or bill unless the person named them or a supplier; filter by type with "
+        "extensions instead. 'Last month' or 'this month' means the last 30 days (newer_than:30d) unless the "
+        "person names a month; for a named month use after:YYYY/MM/01 before:<first day of next month>. Example: "
+        "'has:attachment newer_than:30d' with extensions ['pdf']. Call it once per request: a second call replaces "
+        "the first card."
     ),
     "inputSchema": {"json": {
         "type": "object",
@@ -196,6 +201,14 @@ def _row(m: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _create(kind: str, ctx: Any, payload: Dict[str, Any], view: Dict[str, Any]) -> pending.PendingAction:
+    """Store the action and show its card. A second card of the same kind in one answer replaces the first (the
+    model searched again), so the person never sees two cards for one request."""
+    for old in [c for c in ctx.cards if c.get("type") == BLOCK_TYPE and (c.get("view") or {}).get("kind") == view.get("kind")]:
+        try:
+            pending.discard(old["action_id"], user_id=ctx.user_id)
+        except pending.ActionStateError:
+            pass
+        ctx.cards.remove(old)
     org = int(ctx.organization_ids[0])
     action = pending.create(kind, user_id=ctx.user_id, organization_id=org, session_id=ctx.session_id,
                             payload=payload, view=view)
@@ -314,7 +327,7 @@ def prepare_organize(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
         changes.append("Mark as unread")
     payload = {"message_ids": [m["message_id"] for m in emails], "add": add, "remove": remove, "archive": archive,
                "mark_read": mark_read}
-    view = {"kind": "organize", "emails": [_row(m) for m in emails], "count": len(emails), "changes": changes,
+    view = {"kind": "organize", "query": str(params.get("query") or "").strip()[:500] or None, "emails": [_row(m) for m in emails], "count": len(emails), "changes": changes,
             "warnings": ["You can undo this in Gmail at any time."]}
     action = _create(ORGANIZE, ctx, payload, view)
     return {"status": "organize_card_ready", "action_id": action.id, "emails": len(emails), "changes": changes,
@@ -406,11 +419,13 @@ def prepare_export(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
     if skipped:
         warnings.append(f"{len(skipped)} file(s) left out: the ZIP holds at most {MAX_EXPORT_FILES} files and "
                         f"{settings.gmail_export_max_mb} MB.")
-    view = {"kind": "export", "emails": len(emails), "files": [{"name": f["name"], "size_bytes": f["size_bytes"]}
+    view = {"kind": "export", "query": str(params.get("query") or "").strip()[:500] or None, "extensions": exts,
+            "emails": len(emails), "files": [{"name": f["name"], "size_bytes": f["size_bytes"]}
                                                                for f in kept],
             "total_bytes": total, "warnings": warnings}
     action = _create(EXPORT, ctx, {"files": kept}, view)
-    return {"status": "export_card_ready", "action_id": action.id, "emails": len(emails), "files": len(kept),
+    return {"status": "export_card_ready", "action_id": action.id, "query": view["query"], "emails": len(emails),
+            "files": len(kept),
             "total_mb": round(total / 1048576, 1), "left_out": len(skipped), "note": CARD_NOTE}
 
 

@@ -97,6 +97,7 @@ export function MailActionBlock({ block, token }) {
 
       {kind === 'organize' && (
         <>
+          {v.query && <p className="sd-faint">Gmail search: <code>{v.query}</code></p>}
           <ul className="mail-changes">{(v.changes || []).map((c, i) => <li key={i}>{c}</li>)}</ul>
           <table className="sd-lines">
             <thead><tr><th>Date</th><th>From</th><th>Subject</th></tr></thead>
@@ -113,6 +114,7 @@ export function MailActionBlock({ block, token }) {
       {kind === 'export' && (
         <>
           <p className="sd-sub">{(v.files || []).length} file(s) from {v.emails} email(s), about {size(v.total_bytes)}</p>
+          {v.query && <p className="sd-faint">Gmail search: <code>{v.query}</code>{(v.extensions || []).length > 0 && <> · only {v.extensions.join(', ')}</>}</p>}
           <table className="sd-lines">
             <thead><tr><th>File</th><th className="sd-num">Size</th></tr></thead>
             <tbody>

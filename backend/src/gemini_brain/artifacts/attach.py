@@ -127,6 +127,9 @@ def attach_delivery(
     delivery = delivery or detect_delivery(query)
     if delivery.mode == "none":
         return _with_chart_colors(out)
+    if any(b.get("type") == "mail_action" for b in out):
+        # "a ZIP of my PDF invoices" names a file, but the Gmail card is that file: no report to build.
+        return _with_chart_colors(out)
 
     usable = status in ("ok", "partial") and data not in (None, [], {})
     if not usable:

@@ -194,3 +194,20 @@ def test_gmail_failure_on_draft_is_not_retried_blindly(on):
         res = actions.prepare_draft({"to": ["a@b.com"], "subject": "x", "body": "y"}, ctx())
         done = actions.confirm(res["action_id"], user_id=5, organization_id=1)
     assert done.status == pending.FAILED and "Check Gmail Drafts" in done.error["message"]
+
+
+def test_a_second_card_of_the_same_kind_replaces_the_first(on):
+    c = ctx()
+    with patch.object(client, "search", return_value={"messages": [msg("m1", ["a.pdf"])]}):
+        first = actions.prepare_export({"query": "has:attachment"}, c)
+        second = actions.prepare_export({"query": "has:attachment newer_than:30d"}, c)
+    assert len(c.cards) == 1 and c.cards[0]["action_id"] == second["action_id"]
+    assert c.cards[0]["view"]["query"] == "has:attachment newer_than:30d"
+    assert pending.get_for(first["action_id"], user_id=5).status == pending.DISCARDED
+
+
+def test_the_zip_card_gets_no_cannot_export_note():
+    from gemini_brain.artifacts import attach
+    card = {"type": "mail_action", "view": {"kind": "export"}}
+    out = attach.attach_delivery("Make a ZIP of all PDF invoices for last month", None, [card], status="ok")
+    assert out == [card]
