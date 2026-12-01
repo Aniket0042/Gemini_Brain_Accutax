@@ -108,7 +108,7 @@ EXPORT_SPEC = {"toolSpec": {
     "description": (
         "Prepare one ZIP of the attachments (receipts, invoices, statements) of emails in the person's Gmail, "
         f"from a Gmail search query or message_ids (up to {MAX_EXPORT_EMAILS} emails). Each file is named "
-        "date_sender_filename. The ZIP is built when the person clicks Build ZIP on the card, and the download "
+        "date_sender_filename. The ZIP is built and downloaded when the person clicks Download ZIP on the card, and the download "
         "link works for one hour. Search wide, so no bill is missed: bills often never say 'invoice' in the email, "
         "so add no words like invoice or bill unless the person named them or a supplier; filter by type with "
         "extensions instead. 'Last month' or 'this month' means the last 30 days (newer_than:30d) unless the "

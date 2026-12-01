@@ -10,7 +10,7 @@ import { discardDraft, fetchDraft, saveDraft } from '../../services/salesDrafts'
 const LABELS = {
   draft: { title: 'Gmail draft', button: 'Save to Gmail Drafts', busy: 'Saving…', done: 'Saved to Drafts', icon: Mail },
   organize: { title: 'Change emails', button: 'Apply in Gmail', busy: 'Applying…', done: 'Applied', icon: Archive },
-  export: { title: 'ZIP of attachments', button: 'Build ZIP', busy: 'Building…', done: 'ZIP ready', icon: FileArchive },
+  export: { title: 'ZIP of attachments', button: 'Download ZIP', busy: 'Preparing…', done: 'Downloaded', icon: FileArchive },
 };
 
 function size(bytes) {
@@ -66,6 +66,9 @@ export function MailActionBlock({ block, token }) {
     try {
       const data = await fn();
       if (data?.block) setCard(data.block);
+      // One click for a ZIP: the server builds it on confirm, then it downloads straight away.
+      const path = data?.block?.status === 'done' && data.block.view?.kind === 'export' && data.block.result?.download_path;
+      if (path) await downloadZip(path, token);
     } catch (e) {
       setError(e.message);
       if (e.status === 409 || e.status === 410) fetchDraft(card.action_id, token).then((d) => d?.block && setCard(d.block)).catch(() => {});
@@ -157,7 +160,7 @@ export function MailActionBlock({ block, token }) {
         <div className="report-actions sd-actions">
           <button type="button" className="report-action sd-primary" disabled={busy}
             onClick={() => { setError(''); downloadZip(result.download_path, token).catch((e) => setError(e.message)); }}>
-            <Download size={14} aria-hidden="true" />Download ZIP
+            <Download size={14} aria-hidden="true" />Download again
           </button>
         </div>
       )}
@@ -166,7 +169,7 @@ export function MailActionBlock({ block, token }) {
         <p className="sd-faint sd-foot">
           {kind === 'draft' ? 'Nothing is sent. The draft waits in Gmail Drafts until you send it yourself.'
             : kind === 'organize' ? 'Nothing changes in Gmail until you click Apply.'
-              : 'The ZIP is built when you click Build ZIP; the link works for one hour.'}
+              : 'Click Download ZIP to get the files. You can download it again for one hour.'}
         </p>
       )}
     </section>
