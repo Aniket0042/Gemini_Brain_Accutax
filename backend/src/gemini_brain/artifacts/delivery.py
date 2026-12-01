@@ -33,7 +33,18 @@ CHART_OF_ACCOUNTS = re.compile(r"\bchart of accounts\b", re.IGNORECASE)
 CHART_WORDS = re.compile(
     r"\b(charts?|graphs?|plotted|plots?|visuali[sz]e|visuali[sz]ation|"
     # "graphical representation", "show it visually", "a diagram of this": no chart word, still a chart
-    r"graphical(?:ly)?|visual(?:ly|s)?|diagrams?|infographics?|"
+    r"graphical(?:ly)?|graphics?|grpahs?|visually|visuals|diagrams?|infographics?|pictorial|"
+    # "visual" alone is too loose ("visual check of invoices"): only with a presentation noun
+    r"visual\s+(?:representation|view|form|format|summary|breakdown|overview|comparison|display)|"
+    r"histograms?|heat\s?maps?|scatter(?:\s?plots?)?|chartify|"
+    r"barcharts?|piecharts?|linecharts?|bargraphs?|linegraphs?|"
+    # verbs on the data: "draw this", "draw the receivables", but not "draw up an invoice"
+    r"(?:draw|sketch|illustrate)\s+(?:me\s+)?(?:it|this|that|them|these|those|the\s+\w+|my\s+\w+|our\s+\w+)|"
+    r"(?:as|in)\s+(?:an?\s+)?(?:picture|image)|pictures?\s+of\s+(?:it|this|that|these|those|the|my|our)|"
+    r"as\s+bars|"
+    r"(?:make|build|create|show|give)\s+(?:me\s+)?(?:an?\s+|the\s+)?dashboard|"
+    # Arabic: "رسم بياني" / "رسوم بيانية" (chart), "مخطط" (diagram)
+    r"رسم\s*بياني|رسوم\s*بيانية|مخطط(?:ات)?|"
     r"bar charts?|pie charts?|line charts?|area charts?|pie|donut|doughnut|waterfall|"
     r"(?:stacked|horizontal)(?:\s+(?:bar|column))?|"
     r"(?:profit|p&l|pnl|cash)\s+bridge|bridge\s+(?:chart|graph)|trend(?:line)?s?|"

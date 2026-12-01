@@ -145,9 +145,39 @@ def test_chart_without_the_word_chart():
         "show it visually",
         "make a diagram of this",
         "an infographic of sales",
+        "draw this",
+        "can you draw the receivables",
+        "illustrate this",
+        "sketch it",
+        "show it as bars",
+        "pictorial view",
+        "show me a picture of this",
+        "as an image",
+        "histogram of invoices",
+        "heatmap of sales by month",
+        "scatter of customers",
+        "make a dashboard",
+        "chartify this",
+        "graphic please",
+        "grpah this",
+        "barchart",
+        "piechart",
+        "linegraph",
+        "رسم بياني للمبيعات",
+        "مخطط",
     ):
         assert detect_delivery(q).wants_chart, q
 
 
-def test_chart_of_accounts_still_not_a_chart():
-    assert not detect_delivery("show the chart of accounts").wants_chart
+def test_not_a_chart():
+    for q in (
+        "show the chart of accounts",
+        "visual check of invoices",
+        "draw up an invoice for Acme",
+        "draw up a quote",
+        "go back to the dashboard",
+        "show me the image of invoice INV-12",
+        "list the visual merchandising expenses",
+        "create an invoice for 5 hours",
+    ):
+        assert not detect_delivery(q).wants_chart, q
