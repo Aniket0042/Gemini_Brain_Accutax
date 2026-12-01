@@ -24,6 +24,7 @@ from email.message import EmailMessage
 from email.utils import parseaddr
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote_plus
 
 from gemini_brain import gmail
 from gemini_brain.actions import audit as action_audit
@@ -83,7 +84,10 @@ ORGANIZE_SPEC = {"toolSpec": {
         f"Prepare a change to up to {MAX_ORGANIZE} emails in the person's Gmail: add or remove labels (a label "
         "that does not exist yet is created), archive (take out of the inbox), mark read or unread, star. Give "
         "message_ids from search_mail, or a Gmail search query. It runs only when the person clicks Apply on the "
-        "card. It cannot delete, trash or mark spam: say so if asked."
+        "card. It cannot delete, trash or mark spam: say so if asked. To unlabel or undo: remove_labels with the "
+        "label name; to bring archived emails back to the inbox: add_labels ['inbox']. Labelled emails are found "
+        "with the query label:<name>, where spaces and slashes in the name become '-' (Bills/Nov 2026 -> "
+        "label:bills-nov-2026); archived emails are not in the inbox, so never add in:inbox when undoing."
     ),
     "inputSchema": {"json": {
         "type": "object",
@@ -280,7 +284,7 @@ def _raw_email(p: Dict[str, Any]) -> bytes:
 
 def _run_draft(action: pending.PendingAction) -> Dict[str, Any]:
     saved = client.create_draft(action.user_id, _raw_email(action.payload), action.payload.get("thread_id"))
-    return {"draft_id": saved.get("id"), "open_url": "https://mail.google.com/mail/u/0/#drafts"}
+    return {"draft_id": saved.get("id"), "open_url": GMAIL_WEB + "#drafts"}
 
 
 # ── organize ──────────────────────────────────────────────────────────────
@@ -328,7 +332,7 @@ def prepare_organize(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
     payload = {"message_ids": [m["message_id"] for m in emails], "add": add, "remove": remove, "archive": archive,
                "mark_read": mark_read}
     view = {"kind": "organize", "query": str(params.get("query") or "").strip()[:500] or None, "emails": [_row(m) for m in emails], "count": len(emails), "changes": changes,
-            "warnings": ["You can undo this in Gmail at any time."]}
+            "warnings": ["You can undo this in Gmail, or ask here to remove the label or move them back to the inbox."]}
     action = _create(ORGANIZE, ctx, payload, view)
     return {"status": "organize_card_ready", "action_id": action.id, "emails": len(emails), "changes": changes,
             "note": CARD_NOTE}
@@ -361,7 +365,24 @@ def _run_organize(action: pending.PendingAction) -> Dict[str, Any]:
     add = [i for i in dict.fromkeys(add) if i not in FORBIDDEN_LABELS]
     remove = [i for i in dict.fromkeys(remove) if i not in FORBIDDEN_LABELS and i not in add]
     client.modify(action.user_id, p["message_ids"], add, remove)
-    return {"changed": len(p["message_ids"])}
+    return {"changed": len(p["message_ids"]), "open_url": _gmail_link(p, (action.view or {}).get("query"))}
+
+
+GMAIL_WEB = "https://mail.google.com/mail/u/0/"
+
+
+def _gmail_link(payload: Dict[str, Any], query: Optional[str]) -> str:
+    """Where to look in Gmail after a change: the first label added, else the inbox if mail was moved back there,
+    else the same search, else All Mail."""
+    added = payload.get("add") or []
+    label = next((n for n in added if n.lower() not in SYSTEM_LABELS), None)
+    if label:
+        return GMAIL_WEB + "#label/" + quote_plus(label)
+    if any(n.lower() == "inbox" for n in added):
+        return GMAIL_WEB + "#inbox"
+    if query:
+        return GMAIL_WEB + "#search/" + quote_plus(query)
+    return GMAIL_WEB + "#all"
 
 
 # ── ZIP export ────────────────────────────────────────────────────────────

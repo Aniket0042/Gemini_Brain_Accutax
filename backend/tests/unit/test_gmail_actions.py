@@ -130,6 +130,30 @@ def test_organize_creates_missing_label_archives_and_marks_read(on):
     ids, add, remove = modify.call_args[0][1:]
     assert ids == ["m1", "m2"] and add == ["L9", "STARRED"] and remove == ["INBOX", "UNREAD"]
     assert done.status == pending.DONE
+    assert done.result["open_url"] == "https://mail.google.com/mail/u/0/#label/Bills%2F2026"
+
+
+def test_unlabel_and_back_to_inbox_links_to_the_inbox(on):
+    with patch.object(client, "search", return_value={"messages": [msg("m1")]}):
+        res = actions.prepare_organize({"query": "label:bills-nov-2026", "remove_labels": ["Bills/Nov 2026"],
+                                        "add_labels": ["inbox"]}, ctx())
+    assert res["changes"] == ["Add label inbox", "Remove label Bills/Nov 2026"]
+    with patch.object(client, "labels", return_value=[{"id": "L5", "name": "Bills/Nov 2026"}]), \
+            patch.object(client, "create_label") as create, patch.object(client, "modify") as modify:
+        done = actions.confirm(res["action_id"], user_id=5, organization_id=1)
+    create.assert_not_called()
+    assert modify.call_args[0][2:] == (["INBOX"], ["L5"])
+    assert done.result["open_url"] == "https://mail.google.com/mail/u/0/#inbox"
+
+
+def test_unlabel_only_links_to_the_same_search(on):
+    with patch.object(client, "search", return_value={"messages": [msg("m1")]}):
+        res = actions.prepare_organize({"query": "label:vendors-desert-line", "remove_labels": ["Vendors/Desert Line"]},
+                                       ctx())
+    with patch.object(client, "labels", return_value=[{"id": "L7", "name": "Vendors/Desert Line"}]), \
+            patch.object(client, "modify"):
+        done = actions.confirm(res["action_id"], user_id=5, organization_id=1)
+    assert done.result["open_url"] == "https://mail.google.com/mail/u/0/#search/label%3Avendors-desert-line"
 
 
 @pytest.mark.parametrize("params", [{"message_ids": ["m1"], "add_labels": ["TRASH"]},

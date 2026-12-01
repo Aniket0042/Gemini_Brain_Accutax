@@ -146,10 +146,10 @@ export function MailActionBlock({ block, token }) {
         </div>
       )}
 
-      {kind === 'draft' && status === 'done' && result.open_url && (
+      {kind !== 'export' && status === 'done' && result.open_url && (
         <div className="report-actions sd-actions">
           <a className="report-action" href={result.open_url} target="_blank" rel="noreferrer">
-            <ExternalLink size={14} aria-hidden="true" />Open Gmail Drafts
+            <ExternalLink size={14} aria-hidden="true" />{kind === 'draft' ? 'Open Gmail Drafts' : 'Open in Gmail'}
           </a>
         </div>
       )}
