@@ -29,7 +29,7 @@ from gemini_brain.agent.prompt import system_prompt
 from gemini_brain.config.constants import SONNET5_ID
 from gemini_brain.config.settings import settings
 from gemini_brain.pii.redactor import redact_pii
-from gemini_brain.policy.verifier import verify_answer
+from gemini_brain.policy.verifier import fix_sums, verify_answer
 from gemini_brain.privacy import sentinel, snapshots
 from gemini_brain.privacy.masking import PLACEHOLDER_RULES, Masking
 from gemini_brain.reasoning.bedrock_client import BedrockAdapter
@@ -460,8 +460,17 @@ def run_agent(
                             sent_messages=masking.scrubber.replace_caught(masking.outbound(messages, asked)),
                             reply_model=model_text, reply_user=answer, question_index=_index_of(messages, asked))
         snapshots.save(masking)
+    sum_fixes: List[str] = []
+    if answer and status == "ok":
+        answer, sum_fixes = fix_sums(answer)  # a written-out sum whose result is wrong gets the right result
+        if sum_fixes:
+            audit.event("agent_sum_fixed", user_id=user_id, session_id=session_id, organization_ids=orgs,
+                        fixes=sum_fixes)
     report =(verify_answer(answer, _evidence(ok_results, earlier_figures, document_evidence), enforce=False)
               if answer and status == "ok" else None)
+    verification = report.to_public() if report else {}
+    if sum_fixes:
+        verification["sum_fixes"] = sum_fixes
     if answer and status == "ok" and ctx.fta_numbers:
         # The FTA sources this turn numbered: a citation that names none of them is taken out; none at all is logged.
         from gemini_brain.vat_kb.citations import enforce
@@ -474,7 +483,7 @@ def run_agent(
         answer=answer,
         status=status,
         tool_calls=calls,
-        verification=report.to_public() if report else {},
+        verification=verification,
         usage=_usage(planner, writer),
         elapsed_ms=int((time.monotonic() - started) * 1000),
         data=data,

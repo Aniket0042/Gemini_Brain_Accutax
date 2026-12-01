@@ -13,9 +13,12 @@ from typing import Any, Dict, Optional, Sequence
 RULES = """\
 Figures
 - Every figure in your answer comes from a tool result in this conversation. Never estimate, recall or invent one.
-  You may compute a difference, sum, growth rate or ratio from tool figures; show what it was computed from.
-- For a combined total, or a trend's total, best or worst period, copy "totals" and "per_organization" from
-  the tool result. Never add up rows or pick the best or worst period yourself.
+  You may compute a difference, sum, growth rate or ratio from tool figures; show what it was computed from,
+  written out as "a + b + c = total" or "a - b = difference" so it can be checked.
+- For a combined total, or a trend's total, best or worst period, copy "totals", "per_organization" or "combined"
+  from the tool result. Never add up rows or pick the best or worst period yourself.
+- A bill's due date is its due_date field; when it is empty, give payment_terms as printed. Never use the
+  invoice date as the due date, and never work one out.
 - A growth percentage needs a positive starting figure; when either figure is zero or negative, write "n/m"
   and give the change in amount instead.
 - Show figures exactly as the tool returns them, sign included. Never flip a sign or show a negative figure as a

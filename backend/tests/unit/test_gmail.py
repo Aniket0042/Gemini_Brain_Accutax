@@ -407,3 +407,21 @@ def test_complete_refuses_a_link_started_by_someone_else(api):
     r = api.post("/api/v1/gmail/complete", json={"url": f"{REDIRECT}?state={other_state}&code=c"})
     assert r.status_code == 400 and "someone else" in r.json()["detail"]
     assert not store.connected(5) and not store.connected(99)
+
+
+def test_bills_read_together_get_a_total_added_in_code():
+    def bill(no, sub, tax, total, cur="AED", **kw):
+        return {"read": True, "filename": f"{no}.pdf", "fields": {"document_type": "tax_invoice", "document_number": no,
+                                                                   "currency": cur, "subtotal": sub, "tax_total": tax,
+                                                                   "grand_total": total, **kw}}
+    files = [bill("DLL-4410", 3380.0, 169.0, 3549.0), bill("DLL-4411", 1860.0, 93.0, 1953.0),
+             bill("DLL-4412", 1830.0, 91.5, 1921.5), bill("CN-1", 590.0, 29.5, 619.5, original_invoice_reference="X"),
+             bill("U-1", 10.0, 0.5, 10.5, cur="USD"), {"read": False, "filename": "x.pdf"}]
+    combined = tool._combined(files)
+    assert len(combined) == 1  # one USD bill alone gets no total; the credit note is not added
+    c = combined[0]
+    assert (c["currency"], c["bills"], c["subtotal"], c["tax_total"], c["grand_total"]) == ("AED", 3, 7070.0, 353.5,
+                                                                                           7423.5)
+    assert c["documents"] == ["DLL-4410", "DLL-4411", "DLL-4412"] and "never add" in c["note"]
+    files[1]["fields"]["subtotal"] = None
+    assert tool._combined(files)[0]["subtotal"] is None and tool._combined(files)[0]["grand_total"] == 7423.5

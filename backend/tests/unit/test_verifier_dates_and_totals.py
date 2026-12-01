@@ -109,3 +109,23 @@ def test_no_group_no_total_note(cube):
                    organization_ids=[7], subject="t", deadline=1e12)
     assert out["amount_counted_twice"] == {"all_groups": {}, "shown_groups": {}}
     assert not any("counted twice" in n for n in out["notes"])
+
+
+# ── written-out sums ─────────────────────────────────────────────────────────
+
+from gemini_brain.policy.verifier import fix_sums  # noqa: E402
+
+
+def test_a_wrong_written_out_sum_is_put_right():
+    answer, fixes = fix_sums("Combined total across the three invoices: AED 7,059.00 (3,549.00 + 1,953.00 + 1,921.50).")
+    assert answer == "Combined total across the three invoices: AED 7,423.50 (3,549.00 + 1,953.00 + 1,921.50)."
+    assert fixes == ["7,059.00 -> 7,423.50 (3,549.00 + 1,953.00 + 1,921.50)"]
+    answer, fixes = fix_sums("Net payable: 3,675.00 − 619.50 = 3,000.00")
+    assert answer == "Net payable: 3,675.00 − 619.50 = 3,055.50" and len(fixes) == 1
+
+
+def test_right_sums_references_and_dates_are_left_alone():
+    for text in ["Total AED 1,771.00 (1,610.00 + 161.00, which adds up)", "AED 8,421 (3,549 + 1,953 + 1,921.50 + 997.50)",
+                 "Box 1 (5 + 6) = 11", "on 18 Nov 2026 (5 + 6)", "DLL-4410 + DLL-4411 = two bills",
+                 "AED 3,055.50 (AED 3,675.00 - AED 619.50)", "grew 12% (100 + 12)", ""]:
+        assert fix_sums(text) == (text, [])

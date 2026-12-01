@@ -188,6 +188,35 @@ def _read_one(mid: str, att: Dict[str, Any], ctx: Any, max_rows: int) -> Dict[st
     return out
 
 
+def _combined(files: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Totals of the bills read in one call, added in code, one entry per currency. The model added three invoices
+    up as 7,059.00 instead of 7,423.50; with this it copies the sum. Credit notes are left out and named."""
+    from gemini_brain.uploads.extract import BILL_TYPES
+
+    groups: Dict[str, Dict[str, Any]] = {}
+    for f in files:
+        fields = f.get("fields") or {}
+        if not f.get("read") or fields.get("document_type") not in BILL_TYPES or fields.get("grand_total") is None:
+            continue
+        if fields.get("original_invoice_reference"):
+            continue  # a credit note: not added to the bills
+        g = groups.setdefault(fields.get("currency") or "", {"currency": fields.get("currency"), "bills": 0,
+                                                            "subtotal": 0.0, "tax_total": 0.0, "grand_total": 0.0,
+                                                            "documents": []})
+        g["bills"] += 1
+        g["documents"].append(fields.get("document_number") or f.get("filename"))
+        for key in ("subtotal", "tax_total", "grand_total"):
+            if isinstance(fields.get(key), (int, float)) and g[key] is not None:
+                g[key] = round(g[key] + float(fields[key]), 2)
+            else:
+                g[key] = None  # one bill lacks it: no total rather than a wrong one
+    out = [g for g in groups.values() if g["bills"] >= 2]
+    for g in out:
+        g["note"] = ("Added in code. When the person asks for the total of these bills, copy these figures; "
+                     "never add the bills up yourself.")
+    return out
+
+
 # A file takes several seconds to read: stop starting new ones this close to the answer's deadline.
 RESERVE_SECONDS = 20.0
 
@@ -223,6 +252,9 @@ def read_attachment(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
     else:
         out = {"message_id": mid, "files": files,
                "note": "Each file is a separate document: report each one; never add them up as one bill."}
+        combined = _combined(files)
+        if combined:
+            out["combined"] = combined
     out["untrusted"] = untrusted
     out["attachments_on_email"] = len(m["attachments"])
     if later:

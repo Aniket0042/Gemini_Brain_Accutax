@@ -69,7 +69,7 @@ def record(question: str, organization_ids: Sequence[int], *, user_id: Any, sess
             "llm_calls": usage.get("llm_calls"),
             "tool_calls": [{k: c.get(k) for k in ("name", "input", "ok", "ms", "rows", "error")}
                            for c in getattr(result, "tool_calls", None) or []],
-            "verification": {k: verification.get(k) for k in ("grounded", "checked", "matched", "unmatched")}
+            "verification": {k: verification.get(k) for k in ("grounded", "checked", "matched", "unmatched", "sum_fixes")}
                             if verification else None,
             "blocks": _block_types(response.get("blocks")),
             "answer": (response.get("answer") or "")[:MAX_ANSWER_CHARS],

@@ -66,3 +66,12 @@ def test_the_tool_schema_requires_only_fields_it_defines():
     assert set(BILL_TYPES) <= set(schema["properties"]["document_type"]["enum"])
     # every field of the dataclass the model can fill is in the schema
     assert {"vendor_name", "buyer_name", "statement_lines", "text"} <= set(schema["properties"])
+
+
+def test_due_date_and_payment_terms_are_kept_apart_from_the_date():
+    ex = DocumentExtract.from_dict({"date": "2026-11-18", "due_date": "2026-12-18", "payment_terms": " Net  30 "})
+    assert (ex.date, ex.due_date, ex.payment_terms) == ("2026-11-18", "2026-12-18", "Net 30")
+    assert DocumentExtract.from_dict({"due_date": "30 days from invoice date"}).due_date is None
+    from gemini_brain.uploads.extract import RECORD_TOOL
+    schema = RECORD_TOOL["toolSpec"]["inputSchema"]["json"]
+    assert {"due_date", "payment_terms"} <= set(schema["required"]) & set(schema["properties"])
