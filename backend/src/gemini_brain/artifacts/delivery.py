@@ -32,6 +32,8 @@ EXPORT_GENERIC = re.compile(
 CHART_OF_ACCOUNTS = re.compile(r"\bchart of accounts\b", re.IGNORECASE)
 CHART_WORDS = re.compile(
     r"\b(charts?|graphs?|plotted|plots?|visuali[sz]e|visuali[sz]ation|"
+    # "graphical representation", "show it visually", "a diagram of this": no chart word, still a chart
+    r"graphical(?:ly)?|visual(?:ly|s)?|diagrams?|infographics?|"
     r"bar charts?|pie charts?|line charts?|area charts?|pie|donut|doughnut|waterfall|"
     r"(?:stacked|horizontal)(?:\s+(?:bar|column))?|"
     r"(?:profit|p&l|pnl|cash)\s+bridge|bridge\s+(?:chart|graph)|trend(?:line)?s?|"

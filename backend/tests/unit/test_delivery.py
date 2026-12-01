@@ -134,3 +134,20 @@ def test_export_dot_md():
     assert d.mode == "file"
     assert d.format == "md"
 
+
+
+def test_chart_without_the_word_chart():
+    # Real EC2 question: "graphical representation" got no chart and the model said it cannot draw one.
+    for q in (
+        "i want this graphical representation",
+        "show this graphically",
+        "visual representation please",
+        "show it visually",
+        "make a diagram of this",
+        "an infographic of sales",
+    ):
+        assert detect_delivery(q).wants_chart, q
+
+
+def test_chart_of_accounts_still_not_a_chart():
+    assert not detect_delivery("show the chart of accounts").wants_chart
