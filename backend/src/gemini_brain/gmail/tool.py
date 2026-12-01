@@ -52,6 +52,8 @@ READ_SPEC = {"toolSpec": {
 
 MAX_PER_CALL = 5
 MULTI_ROWS = 20  # lines per file when several files are read in one call, so the answer stays small
+TEXT_CHARS = 8_000  # text of a file with no fields or lines (Excel, CSV, Word); one file
+MULTI_TEXT_CHARS = 3_000  # the same, per file, when several files are read in one call
 
 ATTACHMENT_SPEC = {"toolSpec": {
     "name": "read_mail_attachment",
@@ -176,6 +178,11 @@ def _read_one(mid: str, att: Dict[str, Any], ctx: Any, max_rows: int) -> Dict[st
         if rows["total_rows"]:
             out[part] = rows["rows"]
             out[f"{part}_total"] = rows["total_rows"]
+    if not (out.get("items") or out.get("statement_lines")) and doc.extract.text:
+        # Spreadsheets, CSV and Word files come out as text only, with no fields or lines: give the text itself.
+        text = upload_context.read_part(doc, "text", 0, TEXT_CHARS if max_rows == MAX_ROWS else MULTI_TEXT_CHARS)
+        out["text"] = text["text"]
+        out["text_more"] = text["more"]
     out.update(who, read=True)
     ctx.document_ids = tuple(ctx.document_ids) + (rec.id,)
     return out

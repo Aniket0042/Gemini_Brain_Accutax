@@ -243,6 +243,29 @@ def test_read_attachment_uses_the_chat_file_reader(configured, tmp_path):
     assert reader  # imported for the patch target
 
 
+def test_a_spreadsheet_attachment_gives_its_text(configured, tmp_path):
+    """Excel, CSV and Word files come out of the reader as text only; the model must get that text."""
+    store.save(5, {"refresh_token": "rt"})
+    from gemini_brain.uploads import store as upload_store
+    sheet = "Date | Vendor | Total\n03-Nov-2026 | Union Coop | 250.00\nTotal | | 665.00"
+
+    def fake_read_now(upload_id, **kw):
+        upload_store.save_extract(upload_id, {"version": "x", "source": "text", "usage": {}, "note": "", "checks": [],
+                                              "extract": {"document_type": "other", "text": sheet}})
+        upload_store.update(upload_id, status="ready")
+
+    with patch.object(settings, "upload_dir", str(tmp_path / "up")), \
+            patch.object(client, "_get", lambda *a, **k: MESSAGE), \
+            patch.object(client, "attachment_bytes", lambda *a: b"PK"), \
+            patch("gemini_brain.uploads.reader.read_now", fake_read_now), \
+            patch("gemini_brain.uploads.validate.inspect",
+                  lambda content, name: SimpleNamespace(kind="pdf", mime="application/pdf", ext=".pdf", pages=1,
+                                                        counted_pages=1)):
+        res, ok = agent_tools.execute("read_mail_attachment", {"message_id": "18c1a2b3", "filename": "inv-1042.PDF"},
+                                      ctx())
+    assert ok and res["read"] and "Union Coop" in res["text"] and "665.00" in res["text"] and not res["text_more"]
+
+
 MULTI = {
     "id": "18c1a2b4", "threadId": "t2", "internalDate": "1764000000000", "snippet": "Three invoices",
     "payload": {"mimeType": "multipart/mixed", "headers": [{"name": "From", "value": "Acme <ap@acme.ae>"},
