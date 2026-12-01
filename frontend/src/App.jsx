@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
-import { sessionClient,tabStorage } from './auth/session';
+import { sessionClient,tabStorage,AUTH_MODE } from './auth/session';
 import { QueryInput } from './components/QueryInput';
 import { ContextWindowButton } from './components/ContextWindowMeter';
 import { ResponseView } from './components/ResponseView';
@@ -1730,7 +1730,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onSelectOrgs={handleSelectOrgs}
           multiOrgEnabled={multiOrg.enabled}
           maxOrgs={multiOrg.max}
-          onOpenHealthModal={() => setShowHealthModal(true)}
+          // Model health icon: VM (legacy) only; hidden on EC2 prod (bff).
+          onOpenHealthModal={AUTH_MODE === 'legacy' ? () => setShowHealthModal(true) : undefined}
           onOpenPrivacy={privacyAccess.admin ? () => setShowPrivacy(true) : undefined}
           usage={usage}
           onOpenUsage={() => setShowUsage(true)}
