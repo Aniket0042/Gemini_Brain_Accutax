@@ -243,8 +243,9 @@ Attachment
 """
 NOT_ATTACHED = """
 Attachment
-- No chart or file is attached to this answer: never say one is attached or shown below. If the user seems to
-  want one, tell them to ask for a chart, PDF, Excel or CSV by name.
+- No chart or file is attached to this answer: never say one is attached or shown below. Never say you cannot
+  make charts or files: you can. If the user seems to want one, say you can draw it as a chart or give it as a
+  PDF, Excel or CSV, and ask them to say which.
 """
 
 WRITES = """
