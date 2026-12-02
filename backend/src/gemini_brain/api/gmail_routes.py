@@ -55,6 +55,8 @@ def gmail_status(current_user: CurrentUser = Depends(get_current_user)) -> Dict[
         "needs_reconnect": bool(settings.gmail_actions_enabled) and rec is not None and not gmail.can_modify(rec),
         # Google sends the browser back here only; the connect button works from this origin.
         "connect_origin": _redirect_origin(),
+        # The sign-in comes back to another host and then returns to the chat site: no paste step.
+        "direct": bool(_return_base()),
     }
 
 
@@ -70,10 +72,16 @@ def gmail_connect(body: ConnectBody, current_user: CurrentUser = Depends(get_cur
     return {"url": oauth.auth_url(current_user.user_id, body.return_to)}
 
 
+def _return_base() -> str:
+    """The chat site to send the person back to (settings.gmail_return_url), or "" for the same host."""
+    u = urlparse(settings.gmail_return_url or "")
+    return f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.netloc else ""
+
+
 def _back(path: str, result: str, message: str = "") -> RedirectResponse:
     q = {"gmail": result, **({"gmail_message": message[:200]} if message else {})}
     sep = "&" if "?" in path else "?"
-    return RedirectResponse(url=f"{path}{sep}{urlencode(q)}", status_code=status.HTTP_302_FOUND)
+    return RedirectResponse(url=f"{_return_base()}{path}{sep}{urlencode(q)}", status_code=status.HTTP_302_FOUND)
 
 
 @router.get("/callback", include_in_schema=False)

@@ -420,3 +420,19 @@ def test_prompt_says_to_search_both_only_when_both_are_connected(on):
         assert loop._both_mailboxes(ctx())
     from gemini_brain.agent.prompt import BOTH_MAILBOXES
     assert "search both" in BOTH_MAILBOXES and "outlook_search_mail" in BOTH_MAILBOXES
+
+
+def test_return_url_sends_the_person_back_to_the_chat_site(on):
+    api = TestClient(app)
+    with patch.object(settings, "outlook_return_url", "https://assistant.zereco.ai/ignored/path"):
+        r = api.get("/api/v1/outlook/callback?error=access_denied", follow_redirects=False)
+        assert r.headers["location"].startswith("https://assistant.zereco.ai/?outlook=cancelled")
+        app.dependency_overrides[auth.get_current_user] = lambda: auth.CurrentUser(user_id=5, email="u@x",
+                                                                                   allowed_org_ids=[1])
+        try:
+            assert api.get("/api/v1/outlook/status").json()["direct"] is True
+        finally:
+            app.dependency_overrides.clear()
+    with patch.object(settings, "outlook_return_url", "javascript:alert(1)"):
+        r = api.get("/api/v1/outlook/callback?error=x", follow_redirects=False)
+        assert r.headers["location"].startswith("/?outlook=cancelled")

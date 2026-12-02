@@ -218,6 +218,7 @@ class GeminiBrainSettings(BaseSettings):
             "(Google allows plain HTTP only for localhost; reach a plain-HTTP server through an SSH tunnel)."
         ),
     )
+    gmail_return_url: str = Field(default="", description="Site the person returns to after Google's sign-in, for example https://assistant.zereco.ai. Set it when the redirect address is on a different host than the chat page (EC2: the redirect is the AI server, the page is assistant.zereco.ai). Empty = return to the same host the callback ran on.")
     gmail_token_key: str = Field(
         default="",
         description="Fernet key that encrypts stored Gmail tokens and the sign-in state. Empty = Gmail is off.",
@@ -258,6 +259,7 @@ class GeminiBrainSettings(BaseSettings):
     outlook_token_dir: str = Field(
         default="", description="Directory for encrypted Outlook tokens. Empty = <system temp>/accutax-outlook."
     )
+    outlook_return_url: str = Field(default="", description="Site the person returns to after Microsoft's sign-in, for example https://assistant.zereco.ai. Set it when the redirect address is on a different host than the chat page (EC2: the redirect is the AI server, the page is assistant.zereco.ai). Empty = return to the same host the callback ran on.")
     outlook_actions_enabled: bool = Field(
         default=False,
         description=(
