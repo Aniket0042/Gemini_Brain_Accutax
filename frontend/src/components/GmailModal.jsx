@@ -169,7 +169,7 @@ export const GmailModal = ({
                 new permission in {P.company}.
               </p>
             )}
-            <button className="control-btn" style={styles.secondary} onClick={disconnect} disabled={busy}>
+            <button type="button" className="report-action" onClick={disconnect} disabled={busy}>
               <Unplug size={14} /> Disconnect {P.name}
             </button>
           </>
@@ -184,12 +184,12 @@ export const GmailModal = ({
                   or changes anything, and you can disconnect at any time.</>}
             </p>
             {sameOrigin ? (
-              <button className="control-btn" style={styles.primary} onClick={connect} disabled={busy}>
+              <button type="button" className="report-action sd-primary" onClick={connect} disabled={busy}>
                 {busy ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect {P.name}
               </button>
             ) : (
               <>
-                <button className="control-btn" style={styles.primary} onClick={connectInNewTab} disabled={busy}>
+                <button type="button" className="report-action sd-primary" onClick={connectInNewTab} disabled={busy}>
                   {busy && !started ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect {P.name}
                 </button>
                 {started && (
@@ -206,7 +206,7 @@ export const GmailModal = ({
                       style={styles.input}
                       aria-label={`Address of the page ${P.company} opened`}
                     />
-                    <button className="control-btn" style={{ ...styles.primary, marginTop: '10px' }} onClick={finish}
+                    <button type="button" className="report-action sd-primary" style={{ marginTop: '10px' }} onClick={finish}
                       disabled={busy || !pasted.includes('code=')}>
                       {busy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />} Finish connecting
                     </button>

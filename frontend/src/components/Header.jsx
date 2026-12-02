@@ -1,7 +1,6 @@
 import React from 'react';
-import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot } from 'lucide-react';
+import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
-import { GmailIcon, OutlookIcon } from './MailIcons';
 import { UsageMeter } from './UsageMeter';
 
 // Icon and label per theme state — cycling System → Light → Dark → System,
@@ -85,13 +84,12 @@ export const Header = ({
         {onOpenMail && (
           <button
             className="icon-btn"
-            style={{ ...styles.iconBtn, position: 'relative', width: 'auto', gap: '4px', padding: '0 8px' }}
+            style={{ ...styles.iconBtn, position: 'relative' }}
             onClick={onOpenMail}
             title={mailConnected ? 'Email connected (Gmail / Outlook)' : 'Connect Gmail or Outlook'}
             aria-label="Connect email"
           >
-            <GmailIcon size={15} />
-            <OutlookIcon size={15} />
+            <Mail size={16} color="var(--ink-soft)" />
             {mailConnected && (
               <span
                 style={{
