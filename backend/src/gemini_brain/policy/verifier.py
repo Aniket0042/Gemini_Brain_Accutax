@@ -204,6 +204,71 @@ def verify_answer(
     return report
 
 
+# ── sums the answer writes out ───────────────────────────────────────────────
+# The model adds figures in its head and gets it wrong ("AED 7,059.00 (3,549.00 + 1,953.00 + 1,921.50)": the sum is
+# 7,423.50), and the figure check above can still match a wrong total against some other number in the data. When
+# the answer shows the arithmetic, the result is checked here and put right.
+
+_AMT = r"(?:[A-Z]{3}\s*)?(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)(?![\d%])"
+_OP = r"\s+([+\-−–])\s+"
+_EXPR = _AMT + r"(?:" + _OP + _AMT + r")+"
+#: "7,059.00 (3,549.00 + 1,953.00 + 1,921.50" and "3,549.00 + 1,953.00 = 5,502.00".
+_RESULT_FIRST = re.compile(r"(?<![\w.,\-])" + _AMT + r"\s*\(\s*(" + _EXPR + r")")
+_RESULT_LAST = re.compile(r"(?<![\w.,\-])(" + _EXPR + r")\s*=\s*" + _AMT)
+_TERM = re.compile(r"(^|" + _OP + r")" + _AMT)
+
+
+def _value(text: str) -> float:
+    return float(text.replace(",", ""))
+
+
+def _evaluate(expr: str) -> float:
+    total = 0.0
+    for m in _TERM.finditer(expr):
+        sign = -1.0 if (m.group(2) or "+") in "-−–" else 1.0
+        total += sign * _value(m.group(3))
+    return round(total, 2)
+
+
+def _formatted(value: float, like: str) -> str:
+    """`value` written the way `like` is: thousands separators and decimals as there."""
+    decimals = len(like.split(".", 1)[1]) if "." in like else 0
+    text = f"{value:,.{decimals}f}" if "," in like or abs(value) < 1000 else f"{value:.{decimals}f}"
+    return text
+
+
+def fix_sums(answer: str) -> tuple:
+    """(answer, fixes): every written-out sum whose result is wrong gets the right result. `fixes` lists
+    "wrong -> right (expression)" for the note under the answer and the log."""
+    if not answer:
+        return answer, []
+    fixes: List[str] = []
+    spans: List[tuple] = []  # (start, end, replacement)
+    # Dates and references ("Box 1", "Article 59") blanked to spaces of the same length, so positions still match.
+    figures_only = _NOT_FIGURES.sub(lambda m: " " * len(m.group(0)), answer)
+    for pattern, result_first in ((_RESULT_FIRST, True), (_RESULT_LAST, False)):
+        for m in pattern.finditer(figures_only):
+            # The result is the first group ("X (a + b") or the last one ("a + b = X").
+            expr = m.group(2 if result_first else 1)
+            result_group_idx = 1 if result_first else m.lastindex
+            shown = m.group(result_group_idx)
+            try:
+                right, said = _evaluate(expr), _value(shown)
+            except ValueError:
+                continue
+            if abs(right - said) <= 0.01:
+                continue
+            start, end = m.span(result_group_idx)
+            if any(s < end and start < e for s, e, _ in spans):
+                continue
+            new = _formatted(right, shown)
+            spans.append((start, end, new))
+            fixes.append(f"{shown} -> {new} ({' '.join(expr.split())})")
+    for start, end, new in sorted(spans, reverse=True):
+        answer = answer[:start] + new + answer[end:]
+    return answer, fixes
+
+
 def strictness_note(report: VerificationReport) -> str:
     """A short line to append when figures could not be verified."""
     if report.grounded or not report.unmatched:

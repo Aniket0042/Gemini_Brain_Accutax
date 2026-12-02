@@ -20,6 +20,7 @@ export function AnswerProvenance({ policy, verification }) {
   const checked = verification?.checked ?? 0;
   const grounded = verification?.grounded !== false;
   const unmatched = verification?.unmatched || [];
+  const sumFixes = verification?.sum_fixes || [];
 
   return (
     <div className="provenance">
@@ -63,6 +64,13 @@ export function AnswerProvenance({ policy, verification }) {
       {degraded && (
         <div className="prov-note">
           Requested {policy.effort_requested}, delivered {delivered} — {degraded}
+        </div>
+      )}
+
+      {sumFixes.length > 0 && (
+        <div className="prov-note prov-note-warn">
+          Corrected {sumFixes.length === 1 ? 'a sum' : `${sumFixes.length} sums`} the AI added up wrongly:{' '}
+          {sumFixes.slice(0, 3).map((f) => f.replace(' -> ', ' → ')).join('; ')}.
         </div>
       )}
 

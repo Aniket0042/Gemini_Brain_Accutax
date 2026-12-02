@@ -1,5 +1,5 @@
 import React from 'react';
-import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot } from 'lucide-react';
+import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
 import { UsageMeter } from './UsageMeter';
 
@@ -28,6 +28,8 @@ export const Header = ({
   onOpenPrivacy,
   onOpenBots,
   botsUnreadCount = 0,
+  onOpenMail,
+  mailConnected = false,
   usage,
   onOpenUsage,
 }) => {
@@ -77,6 +79,30 @@ export const Header = ({
             title="Check AI service health diagnostics"
           >
             <Activity size={16} color="var(--ink-soft)" />
+          </button>
+        )}
+        {onOpenMail && (
+          <button
+            className="icon-btn"
+            style={{ ...styles.iconBtn, position: 'relative' }}
+            onClick={onOpenMail}
+            title={mailConnected ? 'Email connected (Gmail / Outlook)' : 'Connect Gmail or Outlook'}
+            aria-label="Connect email"
+          >
+            <Mail size={16} color="var(--ink-soft)" />
+            {mailConnected && (
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: '4px',
+                  right: '3px',
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--success)',
+                }}
+              />
+            )}
           </button>
         )}
         {onOpenBots && (

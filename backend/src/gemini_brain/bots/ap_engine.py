@@ -21,6 +21,8 @@ from gemini_brain.vat_review import tool as vat_review_tool
 OVERDUE_DAYS = {"fewer": 14, "balanced": 1, "more": 1}
 DUE_SOON_DAYS = {"fewer": 2, "balanced": 3, "more": 7}
 NEW_SUPPLIER_MIN = {"fewer": 20_000.0, "balanced": 5_000.0, "more": 1_000.0}
+#: Days a bill may wait in the Accutax inbox before "received but not recorded" flags it.
+NOT_RECORDED_DAYS = {"fewer": 7, "balanced": 3, "more": 1}
 #: The window a scheduled AP run reviews and looks for new suppliers in.
 LOOKBACK_DAYS = 90
 #: Seconds one organization's scan may take, inside the run's deadline.
@@ -67,7 +69,7 @@ class ApEngine:
     """review_vat, the payables view and the purchases view, behind one engine."""
 
     def calls(self, watch_ids: Sequence[str], sensitivity: str = "balanced") -> List[Dict[str, Any]]:
-        known = set(REVIEW_RULES) | {"bill_overdue", "bill_due_soon", "new_supplier"}
+        known = set(REVIEW_RULES) | {"bill_overdue", "bill_due_soon", "new_supplier", "bill_not_recorded"}
         for wid in watch_ids:
             if wid not in known:
                 raise KeyError(f"Unknown watch id: {wid!r}")
@@ -91,6 +93,8 @@ class ApEngine:
                           "overdue_days": OVERDUE_DAYS[sens], "due_soon_days": DUE_SOON_DAYS[sens]})
         if "new_supplier" in watch_ids:
             calls.append({"kind": "new_supplier", "side": "purchases", "min_amount": NEW_SUPPLIER_MIN[sens]})
+        if "bill_not_recorded" in watch_ids and settings.mail_inbox_tools_enabled:
+            calls.append({"kind": "inbox", "side": "purchases", "min_days": NOT_RECORDED_DAYS[sens]})
         return calls
 
     def run(self, call: Dict[str, Any], *, org_ids: Sequence[int], period: Optional[Dict[str, str]], subject: str,
@@ -115,6 +119,14 @@ class ApEngine:
             elif kind == "new_supplier":
                 found, read, complete = payables_scan.new_supplier_items(
                     org, start, end, min_amount=float(call["min_amount"]), subject=subject, deadline=org_deadline)
+            elif kind == "inbox":
+                from gemini_brain.mail_inbox import scan as inbox_scan
+                from gemini_brain.mail_inbox.documents import InboxUnavailable
+                try:
+                    found, read, complete = inbox_scan.not_recorded_items(
+                        org, min_days=int(call["min_days"]), lookback_days=LOOKBACK_DAYS)
+                except InboxUnavailable:  # no inbox tables in this database: nothing to flag, and say it is partial
+                    found, read, complete = [], 0, False
             else:
                 raise ValueError(f"Unknown AP call kind: {kind!r}")
             items += found
@@ -123,6 +135,8 @@ class ApEngine:
                             "bills_checked": read, "complete": complete})
         if kind == "payables":  # payables are as of today, whatever the period
             start = end = _today()
+        elif kind == "inbox":  # the inbox window ends today, whatever the period
+            start, end = _today() - dt.timedelta(days=LOOKBACK_DAYS - 1), _today()
         return _result(items, start=start, end=end, checked=checked, per_org=per_org, exclude=exclude)
 
     def period(self, draft: Any, subject: str) -> Optional[Dict[str, str]]:

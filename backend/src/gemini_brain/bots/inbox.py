@@ -34,6 +34,13 @@ def bill_url(side: str, document_id: Any) -> Optional[str]:
     return base + (links.INVOICE if side == "sales" else links.BILL).format(id=int(doc))
 
 
+def inbox_doc_url(upload_id: Any) -> Optional[str]:
+    """An Accutax inbox document's page (a bill received but not recorded has no bill page yet)."""
+    from gemini_brain.mail_inbox.documents import inbox_url
+    doc = _num(upload_id)
+    return inbox_url(int(doc)) if doc is not None else None
+
+
 def vat_at_stake(rule: str, detail: Dict[str, Any]) -> float:
     """Forward to the VAT agent (moved to bots/agents_vat.py)."""
     return agents.get("vat").engine.stake(rule, detail)
@@ -43,7 +50,8 @@ def enrich(f: Dict[str, Any], agent: str = "vat") -> Dict[str, Any]:
     """One stored finding, as the inbox card shows it. Titles come from the agent's words in the browser."""
     detail = dict(f.get("detail") or {})
     side = detail.get("side") or "purchases"
-    detail["bills"] = [{**b, "url": bill_url(side, b.get("id"))} for b in detail.get("bills") or []]
+    detail["bills"] = [{**b, "url": inbox_doc_url(b["inbox_id"]) if b.get("inbox_id") else bill_url(side, b.get("id"))}
+                       for b in detail.get("bills") or []]
     w = watches.watch_for_rule(f["rule"], side=side, agent=agent)
     return {
         **f,

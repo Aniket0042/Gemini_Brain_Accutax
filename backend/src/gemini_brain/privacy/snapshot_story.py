@@ -31,7 +31,15 @@ KIND_LABEL = {"SUPPLIER": "Supplier", "CUSTOMER": "Customer", "PARTY": "Party", 
 TOOL_LABEL = {"query_metrics": "Looked up figures", "list_documents": "Listed documents", "review_vat": "Reviewed VAT",
               "search_vat_kb": "Searched VAT law", "app_guide": "Searched the app guide",
               "cash_forecast": "Forecast cash", "vat_return": "Worked out the VAT return",
-              "vat_penalty": "Worked out a VAT penalty", "read_document": "Read an attached file"}
+              "vat_penalty": "Worked out a VAT penalty", "read_document": "Read an attached file",
+              "list_inbox_documents": "Checked the inbox", "read_inbox_document": "Read an inbox document",
+              "search_mail": "Searched Gmail", "read_mail": "Read an email",
+              "read_mail_attachment": "Read an email attachment", "draft_email": "Prepared a Gmail draft",
+              "organize_mail": "Prepared a Gmail change", "export_mail_attachments": "Prepared a ZIP of attachments",
+              "outlook_search_mail": "Searched Outlook", "outlook_read_mail": "Read an Outlook email",
+              "outlook_read_attachment": "Read an Outlook attachment",
+              "outlook_draft_email": "Prepared an Outlook draft", "outlook_organize_mail": "Prepared an Outlook change",
+              "outlook_export_attachments": "Prepared a ZIP of Outlook attachments"}
 MAX_FIELD_EXAMPLES = 6
 
 

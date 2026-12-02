@@ -172,6 +172,21 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
     except Exception as e:  # noqa: BLE001 - the agent still answers law and how-to questions
         logger.warning("agent: Cube catalog unavailable, figure tools left out: %s", e)
     out += [VAT_KB_SPEC, APP_GUIDE_SPEC, vat_return.PENALTY_SPEC]
+    if settings.mail_inbox_tools_enabled:
+        from gemini_brain.mail_inbox import tool as inbox_tool
+        out += [_with_scope(s) for s in inbox_tool.SPECS]
+    from gemini_brain.gmail import tool as gmail_tool
+    if gmail_tool.offered(ctx):
+        out += list(gmail_tool.SPECS)
+        from gemini_brain.gmail import actions as gmail_actions
+        if gmail_actions.offered(ctx):
+            out += list(gmail_actions.SPECS)
+    from gemini_brain.outlook import tool as outlook_tool
+    if outlook_tool.offered(ctx):
+        out += list(outlook_tool.SPECS)
+        from gemini_brain.outlook import actions as outlook_actions
+        if outlook_actions.offered(ctx):
+            out += list(outlook_actions.SPECS)
     if ctx.document_ids:
         out.append(READ_DOCUMENT_SPEC)
     if ctx.write_actions:
@@ -224,6 +239,32 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
             return vat_return.penalty_run(params), True
         if name == "read_document":
             return _read_document(params, ctx), True
+        if name in ("list_inbox_documents", "read_inbox_document"):
+            return _inbox(name, params, ctx), True
+        if name in ("search_mail", "read_mail", "read_mail_attachment"):
+            from gemini_brain.gmail import tool as gmail_tool
+            if not gmail_tool.offered(ctx):
+                return {"error": "Gmail is not connected in this chat. Tell the person to connect Gmail first."}, False
+            res = gmail_tool.run(name, params, ctx)
+            return res, "error" not in res
+        if name in ("draft_email", "organize_mail", "export_mail_attachments"):
+            from gemini_brain.gmail import actions as gmail_actions
+            if not gmail_actions.offered(ctx):
+                return {"error": "Gmail actions are not available in this chat. Tell the person."}, False
+            res = gmail_actions.run(name, params, ctx)
+            return res, "error" not in res
+        if name in ("outlook_search_mail", "outlook_read_mail", "outlook_read_attachment"):
+            from gemini_brain.outlook import tool as outlook_tool
+            if not outlook_tool.offered(ctx):
+                return {"error": "Outlook is not connected in this chat. Tell the person to connect Outlook first."}, False
+            res = outlook_tool.run(name, params, ctx)
+            return res, "error" not in res
+        if name in ("outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments"):
+            from gemini_brain.outlook import actions as outlook_actions
+            if not outlook_actions.offered(ctx):
+                return {"error": "Outlook actions are not available in this chat. Tell the person."}, False
+            res = outlook_actions.run(name, params, ctx)
+            return res, "error" not in res
         if name in WRITE_RUNNERS:
             import importlib
             return importlib.import_module(WRITE_RUNNERS[name]).run(params, ctx), True
@@ -238,6 +279,17 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
     except Exception as e:  # noqa: BLE001
         logger.warning("agent: tool %s failed: %s", name, e, exc_info=True)
         return {"error": f"The {name} tool failed. Tell the user this part could not be answered."}, False
+
+
+def _inbox(name: str, params: Dict[str, Any], ctx: ToolContext) -> Dict[str, Any]:
+    """The organization's Accutax inbox (mail_inbox/tool.py), on the organizations in scope."""
+    from gemini_brain.mail_inbox import tool as inbox_tool
+    if not settings.mail_inbox_tools_enabled:
+        raise ToolInputError(f"The tool {name!r} is not available in this chat.")
+    orgs = ctx.scope(params.get("organization_ids"))
+    args = {k: v for k, v in params.items() if k != "organization_ids"}
+    run = inbox_tool.run_list if name == "list_inbox_documents" else inbox_tool.run_read
+    return run(args, organization_ids=orgs)
 
 
 def _read_document(params: Dict[str, Any], ctx: ToolContext) -> Dict[str, Any]:

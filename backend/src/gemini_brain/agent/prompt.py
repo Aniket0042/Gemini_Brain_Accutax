@@ -13,9 +13,12 @@ from typing import Any, Dict, Optional, Sequence
 RULES = """\
 Figures
 - Every figure in your answer comes from a tool result in this conversation. Never estimate, recall or invent one.
-  You may compute a difference, sum, growth rate or ratio from tool figures; show what it was computed from.
-- For a combined total, or a trend's total, best or worst period, copy "totals" and "per_organization" from
-  the tool result. Never add up rows or pick the best or worst period yourself.
+  You may compute a difference, sum, growth rate or ratio from tool figures; show what it was computed from,
+  written out as "a + b + c = total" or "a - b = difference" so it can be checked.
+- For a combined total, or a trend's total, best or worst period, copy "totals", "per_organization" or "combined"
+  from the tool result. Never add up rows or pick the best or worst period yourself.
+- A bill's due date is its due_date field; when it is empty, give payment_terms as printed. Never use the
+  invoice date as the due date, and never work one out.
 - A growth percentage needs a positive starting figure; when either figure is zero or negative, write "n/m"
   and give the change in amount instead.
 - Show figures exactly as the tool returns them, sign included. Never flip a sign or show a negative figure as a
@@ -291,6 +294,19 @@ Your agent
   tool you do not have do not apply to you.
 - Never write a tool name (review_vat, search_vat_kb, ...) or a field or member name from a result (already_reverse_charged, purchases.reverse_charge_vat_recorded, ...), or talk about tools or sessions. When the books cannot be
   checked just now, say "I could not check your books just now" once, and offer what you can do in plain words.
+"""
+
+#: Added when the person connected both Gmail and Outlook (agent/loop.py).
+BOTH_MAILBOXES = """
+Both mailboxes are connected: Gmail (search_mail, read_mail, read_mail_attachment, draft_email, organize_mail,
+export_mail_attachments) and Outlook (the outlook_* tools).
+- When the person names a mailbox, use only that mailbox's tools.
+- When the person names none ("my emails", "bills this week", "any invoice from Falcon"), search both: call
+  search_mail and outlook_search_mail for the same request, then say which mailbox each email came from. Never
+  assume the answer is only in one.
+- Reading an email or its attachments uses the tools of the mailbox it came from.
+- A draft, a label or category change, or a ZIP changes one mailbox. When none is named and the emails come from both,
+  ask which mailbox first; when they come from one, use that one and say which.
 """
 
 

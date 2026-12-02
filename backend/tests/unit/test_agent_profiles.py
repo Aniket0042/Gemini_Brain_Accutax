@@ -11,7 +11,12 @@ from gemini_brain.semantic.cube_client import CubeError
 
 ORGS = [25]
 META = {25: {"name": "Org Two", "currency": "AED"}}
-KNOWN_TOOLS = set(tools.DATA_TOOLS) | {"search_vat_kb", "app_guide", "vat_penalty", "read_document"}
+KNOWN_TOOLS = set(tools.DATA_TOOLS) | {"search_vat_kb", "app_guide", "vat_penalty", "read_document",
+                                       "list_inbox_documents", "read_inbox_document",
+                                       "search_mail", "read_mail", "read_mail_attachment",
+                                       "draft_email", "organize_mail", "export_mail_attachments",
+                                       "outlook_search_mail", "outlook_read_mail", "outlook_read_attachment",
+                                       "outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments"}
 
 
 # ── Registry ─────────────────────────────────────────────────────────────────
@@ -79,7 +84,10 @@ def test_specs_offer_only_the_agents_tools(monkeypatch):
     monkeypatch.setattr(tools, "get_catalog", no_cube)
     assert [s["toolSpec"]["name"] for s in tools.specs(_ctx("vat"))] == ["search_vat_kb", "vat_penalty"]
     assert tools.specs(_ctx("cash")) == []
-    assert len(tools.specs(_ctx("accutax"))) == 3
+    # The general agent: law, guide, penalty and the two inbox tools (they read the database, not Cube).
+    assert len(tools.specs(_ctx("accutax"))) == 5
+    assert [s["toolSpec"]["name"] for s in tools.specs(_ctx("ap"))] == [
+        "search_vat_kb", "list_inbox_documents", "read_inbox_document"]
 
 
 def test_a_tool_outside_the_agent_is_refused_and_never_runs(monkeypatch):

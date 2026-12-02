@@ -102,7 +102,11 @@ _PROFILES: Tuple[AgentProfile, ...] = (
         name="AP / Bills Agent",
         role="Shows spend and what you owe by supplier, finds duplicate and odd bills, and checks the bills you upload "
              "against the books.",
-        tools=frozenset({"query_metrics", "review_vat", "list_documents", "read_document", "search_vat_kb"}),
+        tools=frozenset({"query_metrics", "review_vat", "list_documents", "read_document", "search_vat_kb",
+                         "list_inbox_documents", "read_inbox_document", "search_mail", "read_mail",
+                         "read_mail_attachment", "draft_email", "organize_mail", "export_mail_attachments",
+                         "outlook_search_mail", "outlook_read_mail", "outlook_read_attachment",
+                         "outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments"}),
         instructions=(
             "You are the AP / Bills Agent. Your job is supplier bills: spend and balances by supplier, duplicates, odd "
             "bills, and checking an uploaded bill or statement against the books. For totals by supplier (top vendors, "
@@ -111,17 +115,43 @@ _PROFILES: Tuple[AgentProfile, ...] = (
             "is owed to suppliers, call query_metrics on view payables (vendor_name and aging_bucket with outstanding "
             "and overdue_amount); payables are as of today only. For a general check, call review_vat with mode "
             "duplicates first. When a file is attached, check it against the books with list_documents before saying "
-            "whether it is recorded."
+            "whether it is recorded. For bills that came in by email or WhatsApp, call list_inbox_documents: state "
+            "open and kind bill are bills received but not yet recorded; a same_number_in_books field means a bill "
+            "with that number was entered by hand. Never call a bank or supplier statement a bill. When the "
+            "person's Gmail is connected, search_mail finds bills in their mailbox (for example 'has:attachment "
+            "newer_than:7d (invoice OR bill)'), read_mail_attachment reads its attachments (several invoices in one "
+            "email: read them together by number, and treat each file as its own bill), and list_documents checks "
+            "whether each is already in the books. When Gmail actions are offered, draft_email prepares a "
+            "draft or reply (for example asking a supplier for a missing invoice), organize_mail labels or archives "
+            "emails, and export_mail_attachments prepares a ZIP of receipts; each only shows a card the person "
+            "confirms. When Outlook is connected, the outlook_* tools do the same in Outlook (search with fields such "
+            "as has_attachments and newer_than_days; categories and folders instead of labels); use the Gmail tools "
+            "only for Gmail and the outlook_* tools only for Outlook."
         ),
         run_prompt="Check my bills for this year to date for duplicates and anything odd.",
         run_label="Duplicate and odd-bill scan",
-        suggestions=("Upload a bill and ask: is this already in the books?", "Who are our top 5 suppliers this year?",
+        suggestions=("Upload a bill and ask: is this already in the books?",
+                     "Which bills came in by email but were never recorded?", "Who are our top 5 suppliers this year?",
                      "Any bills with no supplier name or number?", "Show unusually large bills this month"),
         icon="file-check",
         plan=(("read_document", "Read your file", False),
               ("query_metrics", "Total bills by supplier", False),
               ("review_vat", "Scan bills for duplicates and odd entries", True),
               ("list_documents", "Look up bills in the books", False),
+              ("list_inbox_documents", "Check the bills that came in by email", False),
+              ("search_mail", "Search your Gmail", False),
+              ("read_mail", "Read an email", False),
+              ("read_mail_attachment", "Read an email attachment", False),
+              ("draft_email", "Prepare a Gmail draft", False),
+              ("organize_mail", "Prepare labels or archiving", False),
+              ("export_mail_attachments", "Prepare a ZIP of attachments", False),
+              ("outlook_search_mail", "Search your Outlook", False),
+              ("outlook_read_mail", "Read an Outlook email", False),
+              ("outlook_read_attachment", "Read an Outlook attachment", False),
+              ("outlook_draft_email", "Prepare an Outlook draft", False),
+              ("outlook_organize_mail", "Prepare Outlook categories or folders", False),
+              ("outlook_export_attachments", "Prepare a ZIP of Outlook attachments", False),
+              ("read_inbox_document", "Read an inbox document", False),
               ("search_vat_kb", "Check the FTA rules behind the findings", False)),
         routines=("Check every uploaded bill", "Weekly duplicate scan"),
     ),

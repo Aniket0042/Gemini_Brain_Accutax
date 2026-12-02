@@ -260,7 +260,7 @@ def finding_detail(item: Dict[str, Any], side: str) -> Dict[str, Any]:
 
 #: Bill fields an AP finding carries beyond review_vat's, and their names on the inbox card.
 _PAYABLE_FIELDS = (("due_date", "due_date"), ("outstanding", "outstanding"), ("days_overdue", "days_overdue"),
-                   ("total", "total"))
+                   ("total", "total"), ("inbox_id", "inbox_id"), ("days_waiting", "days_waiting"))
 
 
 def due_period(draft: BotDraft, subject: str) -> Optional[Dict[str, str]]:

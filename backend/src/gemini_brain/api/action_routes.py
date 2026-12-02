@@ -46,6 +46,12 @@ def _owned(action_id: str, user: CurrentUser) -> pending.PendingAction:
 
 
 def _card(action: pending.PendingAction) -> Dict[str, Any]:
+    from gemini_brain.gmail import actions as gmail_actions
+    if action.kind in gmail_actions.KINDS:
+        return {"block": gmail_actions.card(action)}
+    from gemini_brain.outlook import actions as outlook_actions
+    if action.kind in outlook_actions.KINDS:
+        return {"block": outlook_actions.card(action)}
     from gemini_brain.invoicing.blocks import card
     return {"block": card(action)}
 
@@ -63,6 +69,26 @@ def get_action(action_id: str, current_user: CurrentUser = Depends(get_current_u
 async def confirm_action(action_id: str, payload: ConfirmRequest,
                          current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
     action = _owned(action_id, current_user)
+    from gemini_brain.gmail import actions as gmail_actions
+    if action.kind in gmail_actions.KINDS:  # a Gmail action runs against the person's mailbox, not Accutax
+        if not gmail_actions.enabled():
+            raise HTTPException(403, "Gmail actions are not switched on.")
+        try:
+            done = await asyncio.to_thread(gmail_actions.confirm, action.id, user_id=current_user.user_id,
+                                           organization_id=action.organization_id, expected_version=payload.version)
+        except pending.ActionStateError as e:
+            raise _state_error(e) from None
+        return _card(done)
+    from gemini_brain.outlook import actions as outlook_actions
+    if action.kind in outlook_actions.KINDS:  # runs against the person's Outlook mailbox, not Accutax
+        if not outlook_actions.enabled():
+            raise HTTPException(403, "Outlook actions are not switched on.")
+        try:
+            done = await asyncio.to_thread(outlook_actions.confirm, action.id, user_id=current_user.user_id,
+                                           organization_id=action.organization_id, expected_version=payload.version)
+        except pending.ActionStateError as e:
+            raise _state_error(e) from None
+        return _card(done)
     if not actions.enabled_for(current_user.user_id, current_user.email):
         raise HTTPException(403, "Saving drafts from chat is not switched on for you.")
     credential = AccutaxCredential.of(current_user.accutax_token)
@@ -83,6 +109,10 @@ def discard_action(action_id: str, current_user: CurrentUser = Depends(get_curre
     action = _owned(action_id, current_user)
     from gemini_brain.invoicing import confirm
     try:
+        from gemini_brain.gmail import actions as gmail_actions
+        from gemini_brain.outlook import actions as outlook_actions
+        if action.kind in gmail_actions.KINDS or action.kind in outlook_actions.KINDS:
+            return _card(pending.discard(action.id, user_id=current_user.user_id))
         return _card(confirm.discard(action.id, user_id=current_user.user_id))
     except pending.ActionStateError as e:
         raise _state_error(e) from None

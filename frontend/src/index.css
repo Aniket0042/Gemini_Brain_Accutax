@@ -3800,6 +3800,8 @@ a.vr-bill-number:hover { text-decoration: underline; }
 .sd-card .spin { animation: sd-spin 1s linear infinite; }
 @keyframes sd-spin { to { transform: rotate(360deg); } }
 .sd-copied { margin: 6px 0 0; }
+.mail-body { max-height: 240px; overflow: auto; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); background: var(--surface-2); }
+.mail-changes { margin: 6px 0 8px; padding-left: 18px; color: var(--ink); }
 .sd-vatname { display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Sign-in / session screen ---------- */

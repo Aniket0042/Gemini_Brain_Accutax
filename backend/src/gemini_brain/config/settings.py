@@ -199,6 +199,73 @@ class GeminiBrainSettings(BaseSettings):
             "and sales invoices for monitor bots. Turn on in one environment's service only."
         ),
     )
+    mail_inbox_tools_enabled: bool = Field(
+        default=True,
+        description=(
+            "Read the Accutax inbox (mail_inbox/): the agent tools list_inbox_documents and read_inbox_document, "
+            "and the AP bot's bill_not_recorded check. They read email_uploads and email_attachments; turn off "
+            "where those tables or their columns are missing."
+        ),
+    )
+    # ── Gmail connector (gmail/): read-only mailbox access for the agent ──
+    gmail_client_id: str = Field(default="", description="Google OAuth client id (web application) for Gmail.")
+    gmail_client_secret: str = Field(default="", description="Google OAuth client secret for Gmail.")
+    gmail_redirect_uri: str = Field(
+        default="",
+        description=(
+            "Where Google sends the browser back, exactly as registered on the OAuth client: "
+            "https://<host>/api/v1/gmail/callback, or http://localhost:<port>/api/v1/gmail/callback "
+            "(Google allows plain HTTP only for localhost; reach a plain-HTTP server through an SSH tunnel)."
+        ),
+    )
+    gmail_token_key: str = Field(
+        default="",
+        description="Fernet key that encrypts stored Gmail tokens and the sign-in state. Empty = Gmail is off.",
+    )
+    gmail_token_dir: str = Field(
+        default="", description="Directory for encrypted Gmail tokens. Empty = <system temp>/accutax-gmail."
+    )
+    gmail_actions_enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets the agent prepare Gmail actions the person confirms on a card: a draft or reply saved to Gmail "
+            "Drafts, labels / archive / mark read, and a ZIP of attachments. Asks Google for gmail.modify, so people "
+            "connect Gmail again once. Never sends or deletes mail."
+        ),
+    )
+    gmail_export_dir: str = Field(
+        default="", description="Directory for ZIP exports of mail attachments. Empty = <system temp>/accutax-gmail-exports."
+    )
+    gmail_export_max_mb: int = Field(default=25, ge=1, le=200, description="Largest ZIP export of mail attachments, in MB.")
+    # ── Outlook connector (outlook/): a person's own Outlook / Microsoft 365 mailbox, through Microsoft Graph ──
+    outlook_client_id: str = Field(default="", description="Microsoft Entra application (client) id for Outlook.")
+    outlook_client_secret: str = Field(default="", description="Client secret value of that Entra application.")
+    outlook_redirect_uri: str = Field(
+        default="",
+        description=(
+            "Where Microsoft sends the browser back, exactly as registered on the Entra app (platform Web): "
+            "https://<host>/api/v1/outlook/callback, or http://localhost:<port>/api/v1/outlook/callback."
+        ),
+    )
+    outlook_tenant: str = Field(
+        default="common",
+        description="Entra sign-in audience: common (work, school and personal accounts), organizations, or a tenant id.",
+    )
+    outlook_token_key: str = Field(
+        default="",
+        description="Fernet key that encrypts stored Outlook tokens and the sign-in state. Empty = Outlook is off.",
+    )
+    outlook_token_dir: str = Field(
+        default="", description="Directory for encrypted Outlook tokens. Empty = <system temp>/accutax-outlook."
+    )
+    outlook_actions_enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets the agent prepare Outlook actions the person confirms on a card: a draft or reply saved to Outlook "
+            "Drafts, categories / folders / archive / mark read, and a ZIP of attachments. Asks Microsoft for "
+            "Mail.ReadWrite, so people connect Outlook again once. Never sends or deletes mail."
+        ),
+    )
     bot_scheduler_interval_seconds: int = Field(
         default=300,
         description="Seconds between bot scheduler cycles (at least 60).",
@@ -351,6 +418,20 @@ class GeminiBrainSettings(BaseSettings):
         default="",
         description="Bedrock model for VAT law answers. Empty = BEDROCK_MODEL_ID (the primary Sonnet model).",
     )
+    vat_kb_refresh_days: int = Field(
+        default=30,
+        ge=0,
+        description=(
+            "Build the knowledge base when the folder has none, and rebuild it when the build is older "
+            "than this many days (vat_kb/refresh.py). 0 = only by hand with the CLI."
+        ),
+    )
+    vat_kb_refresh_hour_utc: int = Field(
+        default=21,
+        ge=0,
+        le=23,
+        description="UTC hour in which an old build may be rebuilt (21 = 01:00 UAE). A missing build is made at once.",
+    )
     vat_kb_timeout_seconds: float = Field(
         default=3.0,
         ge=0.1,
@@ -460,6 +541,11 @@ class GeminiBrainSettings(BaseSettings):
     usage_platform_pause_usd: float = Field(
         default=100.0, description="Platform AI spend a day (UTC) at which AI pauses for everyone but super-admins.")
     usage_rate_per_minute: int = Field(default=5, description="Questions a user may send in one minute (USAGE_ENFORCE=hard).")
+    usage_max_running: int = Field(
+        default=1, ge=1, le=10,
+        description="Questions one user may have running at the same time in the app (USAGE_ENFORCE=hard). 1 = one at a "
+                    "time. Raise it where several people share one login, e.g. a demo or test server. The MCP connector "
+                    "stays at one at a time.")
     usage_rate_per_minute_mcp: int = Field(
         default=15, ge=1,
         description="Questions a user may send in one minute through the MCP connector, where the host model asks "

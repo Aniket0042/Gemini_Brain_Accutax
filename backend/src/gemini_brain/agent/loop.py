@@ -25,11 +25,11 @@ from gemini_brain.agent import history as thread_history
 from gemini_brain.agent import models as agent_models
 from gemini_brain.agent import audit, law, tools
 from gemini_brain.policy import injection
-from gemini_brain.agent.prompt import system_prompt
+from gemini_brain.agent.prompt import BOTH_MAILBOXES, system_prompt
 from gemini_brain.config.constants import SONNET5_ID
 from gemini_brain.config.settings import settings
 from gemini_brain.pii.redactor import redact_pii
-from gemini_brain.policy.verifier import verify_answer
+from gemini_brain.policy.verifier import fix_sums, verify_answer
 from gemini_brain.privacy import sentinel, snapshots
 from gemini_brain.privacy.masking import PLACEHOLDER_RULES, Masking
 from gemini_brain.reasoning.bedrock_client import BedrockAdapter
@@ -40,6 +40,18 @@ logger = logging.getLogger("gemini_brain.agent.loop")
 MAX_ANSWER_TOKENS = 3000
 #: Most tool calls one question over several organizations may make (agent_max_tool_calls is the floor).
 MAX_TOOL_CALLS_MULTI_ORG = 12
+
+
+def _room_for_unread_attachments(budget: int, used: int, result: Dict[str, Any], name: Any,
+                                 fixed: Optional[int]) -> int:
+    """One email can carry more invoices than one read_mail_attachment call reads: give the calls needed to read the
+    rest, plus one to check them against the books, up to MAX_TOOL_CALLS_MULTI_ORG. A caller's fixed budget stays."""
+    left = result.get("not_read") if name in ("read_mail_attachment", "outlook_read_attachment") else None
+    if fixed or not left:
+        return budget
+    from gemini_brain.gmail.tool import MAX_PER_CALL
+    calls = -(-len(left) // MAX_PER_CALL)
+    return max(budget, min(MAX_TOOL_CALLS_MULTI_ORG, used + calls + 1))
 #: Below this many seconds left, another model call would not finish in time.
 MIN_SECONDS_FOR_MODEL_CALL = 4.0
 BUDGET_USED = ("Tool budget used. Answer now with the figures you already have, "
@@ -357,6 +369,7 @@ def run_agent(
                                   documents=bool(documents or document_ids), profile=profile,
                                   writes=tools.writes_offered(ctx),
                                   write_state=_write_state(ctx))
+                    + (BOTH_MAILBOXES if _both_mailboxes(ctx) else "")
                     + (PLACEHOLDER_RULES if placeholders else "") + CANARY_RULE.format(marker=CANARY))
 
         system = build_system(masking.org_meta(org_meta) if masked else org_meta, masked)
@@ -423,6 +436,7 @@ def run_agent(
                         audit.event("injection_in_results", user_id=user_id, session_id=session_id, organization_ids=orgs,
                                     tool=use.get("name"), patterns=flags)
                     ok_results.append(result)
+                    budget = _room_for_unread_attachments(budget, used, result, use.get("name"), max_tool_calls)
                     if use.get("name") in tools.DATA_TOOLS or use.get("name") == "app_guide":
                         data.append({"tool": use.get("name"), "input": use.get("input"), "result": result})
                 results.append({"toolResult": {"toolUseId": use["toolUseId"], "content": [{"json": result}],
@@ -447,8 +461,17 @@ def run_agent(
                             sent_messages=masking.scrubber.replace_caught(masking.outbound(messages, asked)),
                             reply_model=model_text, reply_user=answer, question_index=_index_of(messages, asked))
         snapshots.save(masking)
+    sum_fixes: List[str] = []
+    if answer and status == "ok":
+        answer, sum_fixes = fix_sums(answer)  # a written-out sum whose result is wrong gets the right result
+        if sum_fixes:
+            audit.event("agent_sum_fixed", user_id=user_id, session_id=session_id, organization_ids=orgs,
+                        fixes=sum_fixes)
     report =(verify_answer(answer, _evidence(ok_results, earlier_figures, document_evidence), enforce=False)
               if answer and status == "ok" else None)
+    verification = report.to_public() if report else {}
+    if sum_fixes:
+        verification["sum_fixes"] = sum_fixes
     if answer and status == "ok" and ctx.fta_numbers:
         # The FTA sources this turn numbered: a citation that names none of them is taken out; none at all is logged.
         from gemini_brain.vat_kb.citations import enforce
@@ -461,7 +484,7 @@ def run_agent(
         answer=answer,
         status=status,
         tool_calls=calls,
-        verification=report.to_public() if report else {},
+        verification=verification,
         usage=_usage(planner, writer),
         elapsed_ms=int((time.monotonic() - started) * 1000),
         data=data,
@@ -513,6 +536,13 @@ def _notify_done(tool_done: Optional[Callable[[str, bool, int, Optional[int]], N
         tool_done(name, ok, ms, rows if isinstance(rows, int) else None)
     except Exception as e:  # noqa: BLE001 - a status line must never break the answer
         logger.debug("agent tool_done callback failed: %s", e)
+
+
+def _both_mailboxes(ctx: "tools.ToolContext") -> bool:
+    """The person connected both Gmail and Outlook, so the prompt says what to do when no mailbox is named."""
+    from gemini_brain.gmail import tool as gmail_tool
+    from gemini_brain.outlook import tool as outlook_tool
+    return bool(gmail_tool.offered(ctx) and outlook_tool.offered(ctx))
 
 
 def _write_state(ctx: "tools.ToolContext") -> str:

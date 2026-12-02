@@ -35,6 +35,10 @@ WATCHES = (
     Watch(id="unusual_bill", label="A bill far above the supplier's usual amount", side="purchases",
           rules=("large_for_supplier", "large_one_off_supplier"), default_on=True,
           desc="Compared with that supplier's past bills.", bar="Unusually large"),
+    Watch(id="bill_not_recorded", label="A bill came into the Accutax inbox but was never recorded", side="purchases",
+          rules=("received_not_recorded",), default_on=True,
+          desc="Bills forwarded by email or sent on WhatsApp that nobody turned into a bill after a few days.",
+          bar="Not recorded", kind="state"),
     Watch(id="bill_missing_details", label="A bill is missing its supplier or number, or is dated in the future",
           side="purchases", rules=("missing_supplier", "missing_number", "future_date"), default_on=False,
           desc="Bills that are hard to match to a payment.", bar="Missing details"),
@@ -77,7 +81,7 @@ A time like "9am" is "09:00". No time given: leave time out.
 Pick watches only from the list. "overdue", "late bills", "unpaid" is bill_overdue. "due this week", "due soon",
 "coming due", "what to pay" is bill_due_soon. "duplicates", "paid twice" is duplicate_bill. "new supplier",
 "new vendor" is new_supplier. "unusual", "much bigger than usual" is unusual_bill. "missing details" is
-bill_missing_details.
+bill_missing_details. "bills in the inbox", "emailed bills not entered", "not recorded" is bill_not_recorded.
 Organization names the user wrote go in org_names, exactly as written. Never invent an organization.
 Anything you are not sure about goes in unclear as a short question. Never ask more than 3.
 Never put figures, amounts or dates of transactions in any field.
@@ -105,6 +109,7 @@ COPY: Dict[str, Any] = {
         "new_supplier": "new suppliers",
         "unusual_bill": "unusual amounts",
         "bill_missing_details": "missing details",
+        "bill_not_recorded": "bills not recorded",
     },
     "rule_titles": {
         **{r: VAT_RULE_TITLES[r] for r in ("same_number", "same_total_near_date", "similar_vendor_same_day",
@@ -113,9 +118,11 @@ COPY: Dict[str, Any] = {
         "bill_overdue": "Bill is overdue",
         "bill_due_soon": "Bill is due soon",
         "new_supplier_large": "Large bill from a new supplier",
+        "received_not_recorded": "Bill received but not recorded",
     },
     "sales_rule_titles": {},
-    "dismiss_labels": {"purchases": {"bill_overdue": "I'll handle it", "bill_due_soon": "I'll handle it"}},
+    "dismiss_labels": {"purchases": {"bill_overdue": "I'll handle it", "bill_due_soon": "I'll handle it",
+                                     "received_not_recorded": "Not a bill"}},
     "side_titles": {"purchases": "Bills you received"},
     "fixed_text": "is no longer open",
 }
