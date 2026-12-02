@@ -489,11 +489,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const [usage, setUsage] = useState(null);
   const [showUsage, setShowUsage] = useState(false);
   // Gmail (read only): the popup, the status, and the result Google's sign-in came back with (?gmail=…).
-  const [showGmail, setShowGmail] = useState(false);
+  const [showMail, setShowMail] = useState(false);
+  const [mailFirst, setMailFirst] = useState('gmail');
   const [gmailStatus, setGmailStatus] = useState({ available: false, connected: false });
   const [gmailNotice, setGmailNotice] = useState('');
   // Outlook: the same, for Microsoft's sign-in (?outlook=…).
-  const [showOutlook, setShowOutlook] = useState(false);
   const [outlookStatus, setOutlookStatus] = useState({ available: false, connected: false });
   const [outlookNotice, setOutlookNotice] = useState('');
   useEffect(() => {
@@ -502,7 +502,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     if (!result) return;
     const message = params.get('outlook_message') || '';
     setOutlookNotice(result === 'connected' ? 'Outlook is connected.' : message || 'Outlook was not connected.');
-    setShowOutlook(true);
+    setMailFirst('outlook');
+    setShowMail(true);
     params.delete('outlook');
     params.delete('outlook_message');
     const rest = params.toString();
@@ -514,7 +515,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     if (!result) return;
     const message = params.get('gmail_message') || '';
     setGmailNotice(result === 'connected' ? 'Gmail is connected.' : message || 'Gmail was not connected.');
-    setShowGmail(true);
+    setMailFirst('gmail');
+    setShowMail(true);
     params.delete('gmail');
     params.delete('gmail_message');
     const rest = params.toString();
@@ -1756,10 +1758,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenUsage={() => setShowUsage(true)}
           onOpenBots={handleOpenBots}
           botsUnreadCount={botInbox.unread_count || 0}
-          onOpenGmail={gmailStatus.available ? () => setShowGmail(true) : undefined}
-          gmailConnected={!!gmailStatus.connected}
-          onOpenOutlook={outlookStatus.available ? () => setShowOutlook(true) : undefined}
-          outlookConnected={!!outlookStatus.connected}
+          onOpenMail={gmailStatus.available || outlookStatus.available ? () => {
+            setMailFirst(gmailStatus.available ? 'gmail' : 'outlook');
+            setShowMail(true);
+          } : undefined}
+          mailConnected={!!(gmailStatus.connected || outlookStatus.connected)}
         />
         {page !== 'chat' ? (
           <div className="main-stage">
@@ -1957,21 +1960,15 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           orgNames={Object.fromEntries(availableTenants.map((t) => [tenantIdOf(t), tenantNameOf(t)]))} onClose={() => { setShowUsage(false); fetchUsage(scopeOrgIds, currentUser?.authenticated || '').then(setUsage); }} />
       )}
 
-      {showGmail && (
+      {showMail && (
         <GmailModal
+          provider={mailFirst}
           token={currentUser?.authenticated || ''}
-          onClose={() => { setShowGmail(false); setGmailNotice(''); }}
-          onChange={setGmailStatus}
-          notice={gmailNotice}
-        />
-      )}
-      {showOutlook && (
-        <GmailModal
-          provider="outlook"
-          token={currentUser?.authenticated || ''}
-          onClose={() => { setShowOutlook(false); setOutlookNotice(''); }}
-          onChange={setOutlookStatus}
-          notice={outlookNotice}
+          available={{ gmail: gmailStatus.available, outlook: outlookStatus.available }}
+          connected={{ gmail: !!gmailStatus.connected, outlook: !!outlookStatus.connected }}
+          onClose={() => { setShowMail(false); setGmailNotice(''); setOutlookNotice(''); }}
+          onChange={(which, s) => (which === 'outlook' ? setOutlookStatus(s) : setGmailStatus(s))}
+          notice={mailFirst === 'outlook' ? outlookNotice : gmailNotice}
         />
       )}
       {showPrivacy && privacyAccess.admin && (

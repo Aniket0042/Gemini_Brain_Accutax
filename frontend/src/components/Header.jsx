@@ -1,6 +1,7 @@
 import React from 'react';
-import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail, Inbox } from 'lucide-react';
+import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
+import { GmailIcon, OutlookIcon } from './MailIcons';
 import { UsageMeter } from './UsageMeter';
 
 // Icon and label per theme state — cycling System → Light → Dark → System,
@@ -28,10 +29,8 @@ export const Header = ({
   onOpenPrivacy,
   onOpenBots,
   botsUnreadCount = 0,
-  onOpenGmail,
-  gmailConnected = false,
-  onOpenOutlook,
-  outlookConnected = false,
+  onOpenMail,
+  mailConnected = false,
   usage,
   onOpenUsage,
 }) => {
@@ -83,45 +82,22 @@ export const Header = ({
             <Activity size={16} color="var(--ink-soft)" />
           </button>
         )}
-        {onOpenGmail && (
+        {onOpenMail && (
           <button
             className="icon-btn"
-            style={{ ...styles.iconBtn, position: 'relative' }}
-            onClick={onOpenGmail}
-            title={gmailConnected ? 'Gmail connected (read only)' : 'Connect Gmail (read only)'}
-            aria-label="Gmail"
+            style={{ ...styles.iconBtn, position: 'relative', width: 'auto', gap: '4px', padding: '0 8px' }}
+            onClick={onOpenMail}
+            title={mailConnected ? 'Email connected (Gmail / Outlook)' : 'Connect Gmail or Outlook'}
+            aria-label="Connect email"
           >
-            <Mail size={16} color="var(--ink-soft)" />
-            {gmailConnected && (
+            <GmailIcon size={15} />
+            <OutlookIcon size={15} />
+            {mailConnected && (
               <span
                 style={{
                   position: 'absolute',
-                  bottom: '5px',
-                  right: '5px',
-                  width: '7px',
-                  height: '7px',
-                  borderRadius: '50%',
-                  backgroundColor: 'var(--success)',
-                }}
-              />
-            )}
-          </button>
-        )}
-        {onOpenOutlook && (
-          <button
-            className="icon-btn"
-            style={{ ...styles.iconBtn, position: 'relative' }}
-            onClick={onOpenOutlook}
-            title={outlookConnected ? 'Outlook connected' : 'Connect Outlook'}
-            aria-label="Outlook"
-          >
-            <Inbox size={16} color="var(--ink-soft)" />
-            {outlookConnected && (
-              <span
-                style={{
-                  position: 'absolute',
-                  bottom: '5px',
-                  right: '5px',
+                  bottom: '4px',
+                  right: '3px',
                   width: '7px',
                   height: '7px',
                   borderRadius: '50%',

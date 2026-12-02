@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Mail, X, CheckCircle2, Loader2, Unplug, ExternalLink } from 'lucide-react';
+import { X, CheckCircle2, Loader2, Unplug, ExternalLink } from 'lucide-react';
+import { GmailIcon, OutlookIcon } from './MailIcons';
 import {
   fetchGmailStatus, startGmailConnect, disconnectGmail, completeGmailConnect,
   fetchOutlookStatus, startOutlookConnect, disconnectOutlook, completeOutlookConnect,
@@ -19,10 +20,16 @@ const PROVIDERS = {
   },
 };
 
-// Connect the person's own Gmail or Outlook. The provider sends the browser back to one fixed address
-// (GMAIL_REDIRECT_URI / OUTLOOK_REDIRECT_URI); a plain-HTTP server is reached through an SSH tunnel on localhost
-// for that step, so the direct connect button only shows on the origin the provider returns to.
-export const GmailModal = ({ onClose, token = '', onChange, notice = '', provider = 'gmail' }) => {
+// One popup for both mail connectors, a tab each (Gmail, Outlook). The provider sends the browser back to one
+// fixed address (GMAIL_REDIRECT_URI / OUTLOOK_REDIRECT_URI); a plain-HTTP server is reached through an SSH tunnel
+// on localhost for that step, so the direct connect button only shows on the origin the provider returns to.
+// `available` and `connected` say which tabs exist and which show a green dot; onChange(provider, status) reports
+// a fresh status. `provider` is the tab to open first.
+export const GmailModal = ({
+  onClose, token = '', onChange, notice = '', provider: first = 'gmail',
+  available = { gmail: true, outlook: true }, connected = {},
+}) => {
+  const [provider, setProvider] = useState(first);
   const P = PROVIDERS[provider] || PROVIDERS.gmail;
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -36,8 +43,18 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '', provide
   const load = useCallback(async () => {
     const s = await P.status(token);
     setStatus(s);
-    if (onChange) onChange(s);
-  }, [token, onChange, P]);
+    if (onChange) onChange(provider, s);
+  }, [token, onChange, P, provider]);
+
+  const switchTo = (key) => {
+    if (key === provider) return;
+    setStatus(null);
+    setError('');
+    setStarted(false);
+    setPasted('');
+    setManageUrl('');
+    setProvider(key);
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -108,14 +125,26 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '', provide
       <div className="modal-content" style={{ maxWidth: '520px' }} role="dialog" aria-modal="true"
         aria-labelledby="gmail-title" onClick={(e) => e.stopPropagation()}>
         <div style={styles.head}>
-          <div style={styles.titleRow}>
-            <Mail size={18} color="var(--accent)" />
-            <h2 id="gmail-title" style={styles.title}>{P.name}</h2>
-          </div>
+          <h2 id="gmail-title" style={styles.title}>Connect your email</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 
-        {notice && <p style={styles.notice}>{notice}</p>}
+        <div style={styles.tabs} role="tablist">
+          {Object.entries(PROVIDERS).filter(([key]) => available[key] !== false).map(([key, item]) => {
+            const Logo = key === 'outlook' ? OutlookIcon : GmailIcon;
+            const on = key === provider;
+            return (
+              <button key={key} type="button" role="tab" aria-selected={on}
+                style={{ ...styles.tab, ...(on ? styles.tabOn : null) }} onClick={() => switchTo(key)}>
+                <Logo size={18} />
+                <span>{item.name}</span>
+                {connected[key] && <span style={styles.dot} aria-label="connected" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {notice && provider === first && <p style={styles.notice}>{notice}</p>}
         {!status ? (
           <p style={styles.muted}><Loader2 size={14} className="spin" /> Checking…</p>
         ) : !status.available ? (
@@ -201,6 +230,10 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '', provide
 
 const styles = {
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' },
+  tabs: { display: 'flex', gap: '8px', margin: '0 0 14px' },
+  tab: { display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--ink-soft)', fontSize: '14px', cursor: 'pointer' },
+  tabOn: { background: 'var(--bg-secondary)', color: 'var(--ink)', borderColor: 'var(--accent)' },
+  dot: { width: '7px', height: '7px', borderRadius: '50%', background: 'var(--success)' },
   titleRow: { display: 'flex', alignItems: 'center', gap: '8px' },
   title: { margin: 0, fontSize: '17px', fontWeight: 600, color: 'var(--ink)' },
   muted: { color: 'var(--ink-soft)', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px' },
