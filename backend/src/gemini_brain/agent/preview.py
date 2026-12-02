@@ -39,6 +39,12 @@ _STEP = {
     "draft_email": "Preparing a Gmail draft",
     "organize_mail": "Preparing a Gmail change",
     "export_mail_attachments": "Preparing a ZIP of attachments",
+    "outlook_search_mail": "Searching your Outlook",
+    "outlook_read_mail": "Reading an Outlook email",
+    "outlook_read_attachment": "Reading an Outlook attachment",
+    "outlook_draft_email": "Preparing an Outlook draft",
+    "outlook_organize_mail": "Preparing an Outlook change",
+    "outlook_export_attachments": "Preparing a ZIP of Outlook attachments",
 }
 
 

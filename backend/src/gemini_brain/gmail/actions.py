@@ -207,7 +207,8 @@ def _row(m: Dict[str, Any]) -> Dict[str, Any]:
 def _create(kind: str, ctx: Any, payload: Dict[str, Any], view: Dict[str, Any]) -> pending.PendingAction:
     """Store the action and show its card. A second card of the same kind in one answer replaces the first (the
     model searched again), so the person never sees two cards for one request."""
-    for old in [c for c in ctx.cards if c.get("type") == BLOCK_TYPE and (c.get("view") or {}).get("kind") == view.get("kind")]:
+    for old in [c for c in ctx.cards if c.get("type") == BLOCK_TYPE and (c.get("view") or {}).get("kind") == view.get("kind")
+                and not (c.get("view") or {}).get("provider")]:
         try:
             pending.discard(old["action_id"], user_id=ctx.user_id)
         except pending.ActionStateError:

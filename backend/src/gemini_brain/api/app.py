@@ -268,6 +268,8 @@ def create_app() -> FastAPI:
     app.include_router(mcp_router)
     from gemini_brain.api.gmail_routes import router as gmail_router
     app.include_router(gmail_router)
+    from gemini_brain.api.outlook_routes import router as outlook_router
+    app.include_router(outlook_router)
 
     return app
 

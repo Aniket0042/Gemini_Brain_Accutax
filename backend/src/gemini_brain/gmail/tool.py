@@ -153,12 +153,17 @@ def _chosen(params: Dict[str, Any], attachments: List[Dict[str, Any]]) -> List[D
 
 
 def _read_one(mid: str, att: Dict[str, Any], ctx: Any, max_rows: int) -> Dict[str, Any]:
+    content = client.attachment_bytes(ctx.user_id, mid, att["attachment_id"])
+    return read_file_bytes(content, att, ctx, max_rows)
+
+
+def read_file_bytes(content: bytes, att: Dict[str, Any], ctx: Any, max_rows: int) -> Dict[str, Any]:
+    """Read one mail attachment's bytes through the chat file reader (shared with outlook/tool.py)."""
     from gemini_brain.uploads import context as upload_context
     from gemini_brain.uploads import reader, store as upload_store
     from gemini_brain.uploads.validate import UploadRejected, inspect
 
     who = {"number": att["number"], "filename": att["filename"]}
-    content = client.attachment_bytes(ctx.user_id, mid, att["attachment_id"])
     try:
         inspected = inspect(content, att["filename"])
     except UploadRejected as e:
@@ -222,13 +227,20 @@ RESERVE_SECONDS = 20.0
 
 
 def read_attachment(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
-    from gemini_brain.uploads import store as upload_store
-
     mid = _message_id(params)
     m = client.message(ctx.user_id, mid)
-    if not m["attachments"]:
+    return read_chosen(mid, m["attachments"], params, ctx, _read_one)
+
+
+def read_chosen(mid: str, attachments: List[Dict[str, Any]], params: Dict[str, Any], ctx: Any,
+                read_one: Any) -> Dict[str, Any]:
+    """Read the attachments asked for, several per call, as separate documents (shared with outlook/tool.py).
+    `read_one(mid, attachment, ctx, max_rows)` reads one file."""
+    from gemini_brain.uploads import store as upload_store
+
+    if not attachments:
         raise ToolInputError("That email has no attachments.")
-    chosen = _chosen(params, m["attachments"])
+    chosen = _chosen(params, attachments)
     now_list, later = chosen[:MAX_PER_CALL], chosen[MAX_PER_CALL:]
     rows = MAX_ROWS if len(now_list) == 1 else MULTI_ROWS
     files: List[Dict[str, Any]] = []
@@ -238,7 +250,7 @@ def read_attachment(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
             later = now_list[i:] + later
             break
         try:
-            files.append(_read_one(mid, att, ctx, rows))
+            files.append(read_one(mid, att, ctx, rows))
         except upload_store.DailyLimitReached:
             if not files:
                 raise ToolInputError("The daily page limit for reading files is reached. Tell the person; "
@@ -256,7 +268,7 @@ def read_attachment(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
         if combined:
             out["combined"] = combined
     out["untrusted"] = untrusted
-    out["attachments_on_email"] = len(m["attachments"])
+    out["attachments_on_email"] = len(attachments)
     if later:
         out["not_read"] = [{"number": a["number"], "filename": a["filename"]} for a in later]
     return out

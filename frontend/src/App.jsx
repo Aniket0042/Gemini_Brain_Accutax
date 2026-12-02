@@ -10,7 +10,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -492,6 +492,22 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const [showGmail, setShowGmail] = useState(false);
   const [gmailStatus, setGmailStatus] = useState({ available: false, connected: false });
   const [gmailNotice, setGmailNotice] = useState('');
+  // Outlook: the same, for Microsoft's sign-in (?outlook=…).
+  const [showOutlook, setShowOutlook] = useState(false);
+  const [outlookStatus, setOutlookStatus] = useState({ available: false, connected: false });
+  const [outlookNotice, setOutlookNotice] = useState('');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('outlook');
+    if (!result) return;
+    const message = params.get('outlook_message') || '';
+    setOutlookNotice(result === 'connected' ? 'Outlook is connected.' : message || 'Outlook was not connected.');
+    setShowOutlook(true);
+    params.delete('outlook');
+    params.delete('outlook_message');
+    const rest = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+  }, []);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const result = params.get('gmail');
@@ -1241,6 +1257,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     fetchGmailStatus(token).then((g) => {
       if (!cancelled) setGmailStatus(g || { available: false, connected: false });
     });
+    fetchOutlookStatus(token).then((o) => {
+      if (!cancelled) setOutlookStatus(o || { available: false, connected: false });
+    });
     fetchPrivacyAccess(token).then((access) => {
       if (!cancelled) setPrivacyAccess(access || { admin: false });
     });
@@ -1739,6 +1758,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           botsUnreadCount={botInbox.unread_count || 0}
           onOpenGmail={gmailStatus.available ? () => setShowGmail(true) : undefined}
           gmailConnected={!!gmailStatus.connected}
+          onOpenOutlook={outlookStatus.available ? () => setShowOutlook(true) : undefined}
+          outlookConnected={!!outlookStatus.connected}
         />
         {page !== 'chat' ? (
           <div className="main-stage">
@@ -1942,6 +1963,15 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onClose={() => { setShowGmail(false); setGmailNotice(''); }}
           onChange={setGmailStatus}
           notice={gmailNotice}
+        />
+      )}
+      {showOutlook && (
+        <GmailModal
+          provider="outlook"
+          token={currentUser?.authenticated || ''}
+          onClose={() => { setShowOutlook(false); setOutlookNotice(''); }}
+          onChange={setOutlookStatus}
+          notice={outlookNotice}
         />
       )}
       {showPrivacy && privacyAccess.admin && (

@@ -46,7 +46,7 @@ def _room_for_unread_attachments(budget: int, used: int, result: Dict[str, Any],
                                  fixed: Optional[int]) -> int:
     """One email can carry more invoices than one read_mail_attachment call reads: give the calls needed to read the
     rest, plus one to check them against the books, up to MAX_TOOL_CALLS_MULTI_ORG. A caller's fixed budget stays."""
-    left = result.get("not_read") if name == "read_mail_attachment" else None
+    left = result.get("not_read") if name in ("read_mail_attachment", "outlook_read_attachment") else None
     if fixed or not left:
         return budget
     from gemini_brain.gmail.tool import MAX_PER_CALL

@@ -237,6 +237,35 @@ class GeminiBrainSettings(BaseSettings):
         default="", description="Directory for ZIP exports of mail attachments. Empty = <system temp>/accutax-gmail-exports."
     )
     gmail_export_max_mb: int = Field(default=25, ge=1, le=200, description="Largest ZIP export of mail attachments, in MB.")
+    # ── Outlook connector (outlook/): a person's own Outlook / Microsoft 365 mailbox, through Microsoft Graph ──
+    outlook_client_id: str = Field(default="", description="Microsoft Entra application (client) id for Outlook.")
+    outlook_client_secret: str = Field(default="", description="Client secret value of that Entra application.")
+    outlook_redirect_uri: str = Field(
+        default="",
+        description=(
+            "Where Microsoft sends the browser back, exactly as registered on the Entra app (platform Web): "
+            "https://<host>/api/v1/outlook/callback, or http://localhost:<port>/api/v1/outlook/callback."
+        ),
+    )
+    outlook_tenant: str = Field(
+        default="common",
+        description="Entra sign-in audience: common (work, school and personal accounts), organizations, or a tenant id.",
+    )
+    outlook_token_key: str = Field(
+        default="",
+        description="Fernet key that encrypts stored Outlook tokens and the sign-in state. Empty = Outlook is off.",
+    )
+    outlook_token_dir: str = Field(
+        default="", description="Directory for encrypted Outlook tokens. Empty = <system temp>/accutax-outlook."
+    )
+    outlook_actions_enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets the agent prepare Outlook actions the person confirms on a card: a draft or reply saved to Outlook "
+            "Drafts, categories / folders / archive / mark read, and a ZIP of attachments. Asks Microsoft for "
+            "Mail.ReadWrite, so people connect Outlook again once. Never sends or deletes mail."
+        ),
+    )
     bot_scheduler_interval_seconds: int = Field(
         default=300,
         description="Seconds between bot scheduler cycles (at least 60).",

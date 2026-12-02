@@ -439,6 +439,44 @@ export const disconnectGmail = async (token = '') => {
   return response.json();
 };
 
+// ── Outlook connector (backend outlook/): same routes under /api/v1/outlook ──────────
+export const fetchOutlookStatus = async (token = '') => {
+  try {
+    const response = await fetch('/api/v1/outlook/status', { headers: gmailHeaders(token) });
+    return response.ok ? await response.json() : { available: false, connected: false };
+  } catch {
+    return { available: false, connected: false };
+  }
+};
+
+export const startOutlookConnect = async (returnTo = '/', token = '') => {
+  const response = await fetch('/api/v1/outlook/connect', {
+    method: 'POST',
+    headers: gmailHeaders(token, true),
+    body: JSON.stringify({ return_to: returnTo }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body?.url) throw new Error((body && body.detail) || 'Outlook could not be connected');
+  return body.url;
+};
+
+export const disconnectOutlook = async (token = '') => {
+  const response = await fetch('/api/v1/outlook/disconnect', { method: 'POST', headers: gmailHeaders(token) });
+  if (!response.ok) throw new Error('Outlook could not be disconnected');
+  return response.json();
+};
+
+export const completeOutlookConnect = async (url, token = '') => {
+  const response = await fetch('/api/v1/outlook/complete', {
+    method: 'POST',
+    headers: gmailHeaders(token, true),
+    body: JSON.stringify({ url }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((body && body.detail) || 'Outlook could not be connected');
+  return body;
+};
+
 export const completeGmailConnect = async (url, token = '') => {
   const response = await fetch('/api/v1/gmail/complete', {
     method: 'POST',

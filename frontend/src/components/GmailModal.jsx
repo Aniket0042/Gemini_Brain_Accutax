@@ -1,23 +1,43 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Mail, X, CheckCircle2, Loader2, Unplug, ExternalLink } from 'lucide-react';
-import { fetchGmailStatus, startGmailConnect, disconnectGmail, completeGmailConnect } from '../services/api';
+import {
+  fetchGmailStatus, startGmailConnect, disconnectGmail, completeGmailConnect,
+  fetchOutlookStatus, startOutlookConnect, disconnectOutlook, completeOutlookConnect,
+} from '../services/api';
 
-// Connect the person's own Gmail (read only). Google sends the browser back to one fixed address
-// (GMAIL_REDIRECT_URI); a plain-HTTP server is reached through an SSH tunnel on localhost for that step,
-// so the connect button only shows on the origin Google returns to.
-export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
+// What differs between the two mail connectors: the calls, the names, and the words for labels.
+const PROVIDERS = {
+  gmail: {
+    name: 'Gmail', company: 'Google', status: fetchGmailStatus, start: startGmailConnect,
+    disconnect: disconnectGmail, complete: completeGmailConnect, labels: 'labels',
+    callback: 'http://localhost:3535/api/v1/gmail/callback?state=…&code=…',
+  },
+  outlook: {
+    name: 'Outlook', company: 'Microsoft', status: fetchOutlookStatus, start: startOutlookConnect,
+    disconnect: disconnectOutlook, complete: completeOutlookConnect, labels: 'categories, folders',
+    callback: 'http://localhost:3535/api/v1/outlook/callback?code=…&state=…',
+  },
+};
+
+// Connect the person's own Gmail or Outlook. The provider sends the browser back to one fixed address
+// (GMAIL_REDIRECT_URI / OUTLOOK_REDIRECT_URI); a plain-HTTP server is reached through an SSH tunnel on localhost
+// for that step, so the direct connect button only shows on the origin the provider returns to.
+export const GmailModal = ({ onClose, token = '', onChange, notice = '', provider = 'gmail' }) => {
+  const P = PROVIDERS[provider] || PROVIDERS.gmail;
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Plain-HTTP server: Google lands on localhost after sign-in; the person pastes that page's address here.
   const [started, setStarted] = useState(false);
   const [pasted, setPasted] = useState('');
+  // Microsoft has no revoke call: after disconnect, a link to remove the app from the account.
+  const [manageUrl, setManageUrl] = useState('');
 
   const load = useCallback(async () => {
-    const s = await fetchGmailStatus(token);
+    const s = await P.status(token);
     setStatus(s);
     if (onChange) onChange(s);
-  }, [token, onChange]);
+  }, [token, onChange, P]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -31,7 +51,7 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
     setBusy(true);
     setError('');
     try {
-      window.location.assign(await startGmailConnect('/', token));
+      window.location.assign(await P.start('/', token));
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -42,7 +62,7 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
     setBusy(true);
     setError('');
     try {
-      const url = await startGmailConnect('/', token);
+      const url = await P.start('/', token);
       window.open(url, '_blank', 'noopener');
       setStarted(true);
     } catch (e) {
@@ -56,7 +76,7 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
     setBusy(true);
     setError('');
     try {
-      await completeGmailConnect(pasted, token);
+      await P.complete(pasted, token);
       setPasted('');
       setStarted(false);
       await load();
@@ -71,7 +91,8 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
     setBusy(true);
     setError('');
     try {
-      await disconnectGmail(token);
+      const out = await P.disconnect(token);
+      if (out?.manage_url) setManageUrl(out.manage_url);
       await load();
     } catch (e) {
       setError(e.message);
@@ -89,7 +110,7 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
         <div style={styles.head}>
           <div style={styles.titleRow}>
             <Mail size={18} color="var(--accent)" />
-            <h2 id="gmail-title" style={styles.title}>Gmail</h2>
+            <h2 id="gmail-title" style={styles.title}>{P.name}</h2>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
@@ -98,7 +119,7 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
         {!status ? (
           <p style={styles.muted}><Loader2 size={14} className="spin" /> Checking…</p>
         ) : !status.available ? (
-          <p style={styles.muted}>Gmail is not set up on this server.</p>
+          <p style={styles.muted}>{P.name} is not set up on this server.</p>
         ) : status.connected ? (
           <>
             <div style={styles.okRow}>
@@ -109,52 +130,52 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
               Ask things like &ldquo;which bills came in by email this week?&rdquo; or &ldquo;read the DEWA bill and
               tell me if it is in the books&rdquo;.{' '}
               {status.actions
-                ? <>It can also prepare a draft or reply, label or archive emails, or a ZIP of receipts: each waits for
+                ? <>It can also prepare a draft or reply, organize emails ({P.labels}, archive, read), or a ZIP of receipts: each waits for
                   you to click on its card. It never sends or deletes mail.</>
                 : <>The assistant can only read your mail: it never sends, deletes or changes anything.</>}
             </p>
             {status.needs_reconnect && (
               <p style={styles.note}>
-                To let the assistant prepare drafts and labels, disconnect and connect Gmail again, and allow the new
-                permission in Google.
+                To let the assistant prepare drafts and {P.labels}, disconnect and connect {P.name} again, and allow the
+                new permission in {P.company}.
               </p>
             )}
             <button className="control-btn" style={styles.secondary} onClick={disconnect} disabled={busy}>
-              <Unplug size={14} /> Disconnect Gmail
+              <Unplug size={14} /> Disconnect {P.name}
             </button>
           </>
         ) : (
           <>
             <p style={styles.body}>
               {status.actions_available
-                ? <>Let the assistant read your Gmail to find bills and statements, and prepare drafts, labels and
+                ? <>Let the assistant read your {P.name} to find bills and statements, and prepare drafts, {P.labels} and
                   ZIPs of receipts that you confirm with a click. It never sends or deletes mail, and you can
                   disconnect at any time.</>
-                : <>Let the assistant read your Gmail to find bills and statements. Read only: it never sends, deletes
+                : <>Let the assistant read your {P.name} to find bills and statements. Read only: it never sends, deletes
                   or changes anything, and you can disconnect at any time.</>}
             </p>
             {sameOrigin ? (
               <button className="control-btn" style={styles.primary} onClick={connect} disabled={busy}>
-                {busy ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect Gmail
+                {busy ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect {P.name}
               </button>
             ) : (
               <>
                 <button className="control-btn" style={styles.primary} onClick={connectInNewTab} disabled={busy}>
-                  {busy && !started ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect Gmail
+                  {busy && !started ? <Loader2 size={14} className="spin" /> : <ExternalLink size={14} />} Connect {P.name}
                 </button>
                 {started && (
                   <div style={{ ...styles.note, marginTop: '14px' }}>
                     <p style={{ margin: '0 0 8px' }}>
-                      In the Google tab: choose your Gmail, allow reading email. Google then opens a page that does not
+                      In the {P.company} tab: choose your {P.name} account and allow access. {P.company} then opens a page that does not
                       load (<code>localhost</code>). Copy that page&apos;s full address from the address bar and paste it here.
                     </p>
                     <input
                       type="text"
                       value={pasted}
                       onChange={(e) => setPasted(e.target.value)}
-                      placeholder="http://localhost:3535/api/v1/gmail/callback?state=…&code=…"
+                      placeholder={P.callback}
                       style={styles.input}
-                      aria-label="Address of the page Google opened"
+                      aria-label={`Address of the page ${P.company} opened`}
                     />
                     <button className="control-btn" style={{ ...styles.primary, marginTop: '10px' }} onClick={finish}
                       disabled={busy || !pasted.includes('code=')}>
@@ -165,6 +186,12 @@ export const GmailModal = ({ onClose, token = '', onChange, notice = '' }) => {
               </>
             )}
           </>
+        )}
+        {manageUrl && !status?.connected && (
+          <p style={styles.note}>
+            Disconnected here. To remove Accutax AI from your Microsoft account as well, open{' '}
+            <a href={manageUrl} target="_blank" rel="noopener noreferrer">your app permissions</a>.
+          </p>
         )}
         {error && <p style={styles.error}>{error}</p>}
       </div>

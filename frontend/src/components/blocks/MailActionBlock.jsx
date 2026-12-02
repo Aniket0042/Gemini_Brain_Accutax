@@ -3,15 +3,16 @@ import { AlertTriangle, Archive, Check, Download, ExternalLink, FileArchive, Loa
 import { discardDraft, fetchDraft, saveDraft } from '../../services/salesDrafts';
 
 /**
- * MailActionBlock — a Gmail action the assistant prepared (backend gmail/actions.py): a draft or reply, a change
- * to emails (labels, archive, read), or a ZIP of attachments. Nothing changes in Gmail until the person clicks the
- * button; the server then runs it once, as them. A draft is only saved to Gmail Drafts, never sent.
+ * MailActionBlock — a Gmail or Outlook action the assistant prepared (backend gmail/actions.py, outlook/actions.py):
+ * a draft or reply, a change to emails (labels or categories, folders, archive, read), or a ZIP of attachments.
+ * Nothing changes in the mailbox until the person clicks the button; the server then runs it once, as them. A draft
+ * is only saved to Drafts, never sent. view.provider is 'outlook' for Outlook; absent means Gmail.
  */
-const LABELS = {
-  draft: { title: 'Gmail draft', button: 'Save to Gmail Drafts', busy: 'Saving…', done: 'Saved to Drafts', icon: Mail },
-  organize: { title: 'Change emails', button: 'Apply in Gmail', busy: 'Applying…', done: 'Applied', icon: Archive },
+const labelsFor = (M) => ({
+  draft: { title: `${M} draft`, button: `Save to ${M} Drafts`, busy: 'Saving…', done: 'Saved to Drafts', icon: Mail },
+  organize: { title: 'Change emails', button: `Apply in ${M}`, busy: 'Applying…', done: 'Applied', icon: Archive },
   export: { title: 'ZIP of attachments', button: 'Download ZIP', busy: 'Preparing…', done: 'Downloaded', icon: FileArchive },
-};
+});
 
 function size(bytes) {
   const n = Number(bytes) || 0;
@@ -51,6 +52,8 @@ export function MailActionBlock({ block, token }) {
 
   if (!card?.view) return null;
   const v = card.view;
+  const M = v.provider === 'outlook' ? 'Outlook' : 'Gmail';
+  const LABELS = labelsFor(M);
   const kind = LABELS[v.kind] ? v.kind : 'draft';
   const L = LABELS[kind];
   const Icon = L.icon;
@@ -83,7 +86,7 @@ export function MailActionBlock({ block, token }) {
   return (
     <section className={`sd-card sd-status-${status}`} aria-label={L.title}>
       <header className="sd-head">
-        <h3 className="sd-title"><Icon size={15} aria-hidden="true" />{kind === 'draft' && v.reply ? 'Gmail reply (draft)' : L.title}</h3>
+        <h3 className="sd-title"><Icon size={15} aria-hidden="true" />{kind === 'draft' && v.reply ? `${M} reply (draft)` : L.title}</h3>
         {badge && <span className={`sd-badge sd-badge-${status}`}>{status === 'done' && <Check size={12} aria-hidden="true" />}{badge}</span>}
       </header>
 
@@ -100,7 +103,7 @@ export function MailActionBlock({ block, token }) {
 
       {kind === 'organize' && (
         <>
-          {v.query && <p className="sd-faint">Gmail search: <code>{v.query}</code></p>}
+          {v.query && <p className="sd-faint">{M} search: <code>{v.query}</code></p>}
           <ul className="mail-changes">{(v.changes || []).map((c, i) => <li key={i}>{c}</li>)}</ul>
           <table className="sd-lines">
             <thead><tr><th>Date</th><th>From</th><th>Subject</th></tr></thead>
@@ -117,7 +120,7 @@ export function MailActionBlock({ block, token }) {
       {kind === 'export' && (
         <>
           <p className="sd-sub">{(v.files || []).length} file(s) from {v.emails} email(s), about {size(v.total_bytes)}</p>
-          {v.query && <p className="sd-faint">Gmail search: <code>{v.query}</code>{(v.extensions || []).length > 0 && <> · only {v.extensions.join(', ')}</>}</p>}
+          {v.query && <p className="sd-faint">{M} search: <code>{v.query}</code>{(v.extensions || []).length > 0 && <> · only {v.extensions.join(', ')}</>}</p>}
           <table className="sd-lines">
             <thead><tr><th>File</th><th className="sd-num">Size</th></tr></thead>
             <tbody>
@@ -152,7 +155,7 @@ export function MailActionBlock({ block, token }) {
       {kind !== 'export' && status === 'done' && result.open_url && (
         <div className="report-actions sd-actions">
           <a className="report-action" href={result.open_url} target="_blank" rel="noreferrer">
-            <ExternalLink size={14} aria-hidden="true" />{kind === 'draft' ? 'Open Gmail Drafts' : 'Open in Gmail'}
+            <ExternalLink size={14} aria-hidden="true" />{kind === 'draft' ? `Open ${M} Drafts` : `Open in ${M}`}
           </a>
         </div>
       )}
@@ -167,8 +170,8 @@ export function MailActionBlock({ block, token }) {
       {kind === 'export' && status === 'done' && !zipLive && <p className="sd-faint sd-foot">The download link expired. Ask again for a new ZIP.</p>}
       {open && (
         <p className="sd-faint sd-foot">
-          {kind === 'draft' ? 'Nothing is sent. The draft waits in Gmail Drafts until you send it yourself.'
-            : kind === 'organize' ? 'Nothing changes in Gmail until you click Apply.'
+          {kind === 'draft' ? `Nothing is sent. The draft waits in ${M} Drafts until you send it yourself.`
+            : kind === 'organize' ? `Nothing changes in ${M} until you click Apply.`
               : 'Click Download ZIP to get the files. You can download it again for one hour.'}
         </p>
       )}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail } from 'lucide-react';
+import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail, Inbox } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
 import { UsageMeter } from './UsageMeter';
 
@@ -30,6 +30,8 @@ export const Header = ({
   botsUnreadCount = 0,
   onOpenGmail,
   gmailConnected = false,
+  onOpenOutlook,
+  outlookConnected = false,
   usage,
   onOpenUsage,
 }) => {
@@ -91,6 +93,30 @@ export const Header = ({
           >
             <Mail size={16} color="var(--ink-soft)" />
             {gmailConnected && (
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: '5px',
+                  right: '5px',
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--success)',
+                }}
+              />
+            )}
+          </button>
+        )}
+        {onOpenOutlook && (
+          <button
+            className="icon-btn"
+            style={{ ...styles.iconBtn, position: 'relative' }}
+            onClick={onOpenOutlook}
+            title={outlookConnected ? 'Outlook connected' : 'Connect Outlook'}
+            aria-label="Outlook"
+          >
+            <Inbox size={16} color="var(--ink-soft)" />
+            {outlookConnected && (
               <span
                 style={{
                   position: 'absolute',

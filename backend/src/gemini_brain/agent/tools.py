@@ -181,6 +181,12 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
         from gemini_brain.gmail import actions as gmail_actions
         if gmail_actions.offered(ctx):
             out += list(gmail_actions.SPECS)
+    from gemini_brain.outlook import tool as outlook_tool
+    if outlook_tool.offered(ctx):
+        out += list(outlook_tool.SPECS)
+        from gemini_brain.outlook import actions as outlook_actions
+        if outlook_actions.offered(ctx):
+            out += list(outlook_actions.SPECS)
     if ctx.document_ids:
         out.append(READ_DOCUMENT_SPEC)
     if ctx.write_actions:
@@ -246,6 +252,18 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
             if not gmail_actions.offered(ctx):
                 return {"error": "Gmail actions are not available in this chat. Tell the person."}, False
             res = gmail_actions.run(name, params, ctx)
+            return res, "error" not in res
+        if name in ("outlook_search_mail", "outlook_read_mail", "outlook_read_attachment"):
+            from gemini_brain.outlook import tool as outlook_tool
+            if not outlook_tool.offered(ctx):
+                return {"error": "Outlook is not connected in this chat. Tell the person to connect Outlook first."}, False
+            res = outlook_tool.run(name, params, ctx)
+            return res, "error" not in res
+        if name in ("outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments"):
+            from gemini_brain.outlook import actions as outlook_actions
+            if not outlook_actions.offered(ctx):
+                return {"error": "Outlook actions are not available in this chat. Tell the person."}, False
+            res = outlook_actions.run(name, params, ctx)
             return res, "error" not in res
         if name in WRITE_RUNNERS:
             import importlib
