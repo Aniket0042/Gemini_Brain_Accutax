@@ -405,3 +405,18 @@ def test_callback_redirects_only_on_this_site(on):
     with patch.object(oauth, "exchange", side_effect=oauth.OutlookAuthError("expired")):
         r = api.get("/api/v1/outlook/callback?code=c&state=s", follow_redirects=False)
     assert r.headers["location"].startswith("/?outlook=error")
+
+
+# ---- both mailboxes ------------------------------------------------------------------------------------------------
+
+def test_prompt_says_to_search_both_only_when_both_are_connected(on):
+    from gemini_brain import gmail
+    from gemini_brain.agent import loop
+    from gemini_brain.gmail import store as gmail_store
+    with patch.multiple(settings, gmail_client_id="g", gmail_client_secret="g", gmail_redirect_uri="http://x/cb",
+                        gmail_token_key=Fernet.generate_key().decode(), gmail_token_dir=str(on / "gtok")):
+        assert not loop._both_mailboxes(ctx())  # Outlook only
+        gmail_store.save(5, {"refresh_token": "rt", "scope": gmail.READ_SCOPE})
+        assert loop._both_mailboxes(ctx())
+    from gemini_brain.agent.prompt import BOTH_MAILBOXES
+    assert "search both" in BOTH_MAILBOXES and "outlook_search_mail" in BOTH_MAILBOXES

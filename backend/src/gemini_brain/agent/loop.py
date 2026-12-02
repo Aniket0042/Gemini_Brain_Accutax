@@ -25,7 +25,7 @@ from gemini_brain.agent import history as thread_history
 from gemini_brain.agent import models as agent_models
 from gemini_brain.agent import audit, law, tools
 from gemini_brain.policy import injection
-from gemini_brain.agent.prompt import system_prompt
+from gemini_brain.agent.prompt import BOTH_MAILBOXES, system_prompt
 from gemini_brain.config.constants import SONNET5_ID
 from gemini_brain.config.settings import settings
 from gemini_brain.pii.redactor import redact_pii
@@ -369,6 +369,7 @@ def run_agent(
                                   documents=bool(documents or document_ids), profile=profile,
                                   writes=tools.writes_offered(ctx),
                                   write_state=_write_state(ctx))
+                    + (BOTH_MAILBOXES if _both_mailboxes(ctx) else "")
                     + (PLACEHOLDER_RULES if placeholders else "") + CANARY_RULE.format(marker=CANARY))
 
         system = build_system(masking.org_meta(org_meta) if masked else org_meta, masked)
@@ -535,6 +536,13 @@ def _notify_done(tool_done: Optional[Callable[[str, bool, int, Optional[int]], N
         tool_done(name, ok, ms, rows if isinstance(rows, int) else None)
     except Exception as e:  # noqa: BLE001 - a status line must never break the answer
         logger.debug("agent tool_done callback failed: %s", e)
+
+
+def _both_mailboxes(ctx: "tools.ToolContext") -> bool:
+    """The person connected both Gmail and Outlook, so the prompt says what to do when no mailbox is named."""
+    from gemini_brain.gmail import tool as gmail_tool
+    from gemini_brain.outlook import tool as outlook_tool
+    return bool(gmail_tool.offered(ctx) and outlook_tool.offered(ctx))
 
 
 def _write_state(ctx: "tools.ToolContext") -> str:

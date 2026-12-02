@@ -296,6 +296,19 @@ Your agent
   checked just now, say "I could not check your books just now" once, and offer what you can do in plain words.
 """
 
+#: Added when the person connected both Gmail and Outlook (agent/loop.py).
+BOTH_MAILBOXES = """
+Both mailboxes are connected: Gmail (search_mail, read_mail, read_mail_attachment, draft_email, organize_mail,
+export_mail_attachments) and Outlook (the outlook_* tools).
+- When the person names a mailbox, use only that mailbox's tools.
+- When the person names none ("my emails", "bills this week", "any invoice from Falcon"), search both: call
+  search_mail and outlook_search_mail for the same request, then say which mailbox each email came from. Never
+  assume the answer is only in one.
+- Reading an email or its attachments uses the tools of the mailbox it came from.
+- A draft, a label or category change, or a ZIP changes one mailbox. When none is named and the emails come from both,
+  ask which mailbox first; when they come from one, use that one and say which.
+"""
+
 
 def system_prompt(org_meta: Dict[int, Dict[str, Any]], organization_ids: Sequence[int],
                   today: dt.date, timezone: str, brief: bool = False, attachment: Optional[str] = None,
