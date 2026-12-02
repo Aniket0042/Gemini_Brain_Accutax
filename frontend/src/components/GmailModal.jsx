@@ -118,7 +118,7 @@ export const GmailModal = ({
     }
   };
 
-  const sameOrigin = !status?.connect_origin || status.connect_origin === window.location.origin;
+  const sameOrigin = !status?.connect_origin || status.direct || status.connect_origin === window.location.origin;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
