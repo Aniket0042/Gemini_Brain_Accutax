@@ -127,3 +127,12 @@ def test_gateway_mode_uses_the_gateway_user_not_the_bearer(client, monkeypatch):
     with patch.object(auth, "get_auth_context", side_effect=AssertionError("bearer path must not run")):
         r = client.post("/api/v1/insight/generate", json=body)
     assert r.status_code == 200, r.text
+
+
+def test_insight_model_defaults_to_the_ai_fast_model(monkeypatch):
+    from gemini_brain.config.settings import settings as ai_settings
+    from gemini_brain.insights.config import InsightSettings
+    monkeypatch.delenv("INSIGHT_BEDROCK_MODEL_ID", raising=False)
+    assert InsightSettings(_env_file=None).bedrock_model_id == ai_settings.bedrock_model_id_fast
+    monkeypatch.setenv("INSIGHT_BEDROCK_MODEL_ID", "some.other-model")
+    assert InsightSettings(_env_file=None).bedrock_model_id == "some.other-model"
