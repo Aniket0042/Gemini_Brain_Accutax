@@ -1692,6 +1692,18 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
   const hasStartedChat = conversation.length > 0;
+  // Header title: the first message, unless the user renamed this chat in the
+  // sidebar. An automatic title is the first 50 characters of the first
+  // message, so a saved title that is not a prefix of it is a rename.
+  const firstMessageTitle = hasStartedChat
+    ? (conversation[0].content || (conversation[0].bot ? `${conversation[0].bot.name} turned on` : ''))
+    : '';
+  const activeHistoryTitle = activeHistoryId
+    ? (chatHistory.find((e) => e.id === activeHistoryId)?.title || '').trim()
+    : '';
+  const sessionTitle = activeHistoryTitle && !firstMessageTitle.startsWith(activeHistoryTitle)
+    ? activeHistoryTitle
+    : firstMessageTitle;
   const userName = currentUser?.email?.split('@')[0] || 'there';
   const showCanvas = canvasOpen && (canvasSpec || canvasArtifact);
   const showFilePreview = Boolean(previewFile);
@@ -1739,7 +1751,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       <div className={`main-content${showCanvas || showFilePreview ? ' has-canvas' : ''}`}>
         <div className="chat-column">
         <Header
-          sessionTitle={hasStartedChat ? (conversation[0].content || (conversation[0].bot ? `${conversation[0].bot.name} turned on` : '')) : ''}
+          sessionTitle={sessionTitle}
           onNewSession={handleClearConversation}
           onToggleSidebar={() => setSidebarCollapsed(prev => !prev)}
           theme={theme}
