@@ -25,7 +25,7 @@ API = "https://graph.microsoft.com/v1.0/me"
 HTTP_TIMEOUT = 20
 PREFER = 'IdType="ImmutableId", outlook.body-content-type="text"'
 _SELECT = ("id,conversationId,subject,from,receivedDateTime,bodyPreview,hasAttachments,isRead,categories,"
-           "parentFolderId,flag")
+           "parentFolderId,flag,internetMessageId")
 #: Folders a person names that Outlook knows by a fixed name. Deleted items and junk are never a destination.
 WELL_KNOWN = {"inbox": "inbox", "archive": "archive", "drafts": "drafts", "sent": "sentitems",
               "sent items": "sentitems", "sentitems": "sentitems", "deleted items": "deleteditems",
@@ -204,6 +204,40 @@ def build_query(criteria: Dict[str, Any], today: Optional[dt.date] = None) -> Tu
     return {"$filter": " and ".join(filters), "$orderby": "receivedDateTime desc"}, description
 
 
+#: Outlook's search does not split attachment names on "_" (Nimbus_Invoice_NCH-26-0310.pdf is one word to it), so
+#: words found only in a file name are matched here, over the recent emails with files.
+FILE_NAME_DAYS = 90
+FILE_NAME_SCAN = 50
+
+
+def _words(text: str) -> List[str]:
+    return [w for w in re.split(r"[^0-9a-z]+", str(text or "").lower()) if w]
+
+
+def _by_file_name(user_id: int, criteria: Dict[str, Any], path: str, seen: set) -> List[Dict[str, Any]]:
+    """Recent emails with files whose file names (with the subject and sender name) hold every word of the text."""
+    words = _words(criteria.get("text"))
+    if not words or criteria.get("from") or criteria.get("subject"):
+        return []
+    rest = {k: v for k, v in criteria.items() if k not in ("text", "folder")}
+    if not (_day(rest.get("after")) or rest.get("newer_than_days")):
+        rest["newer_than_days"] = FILE_NAME_DAYS
+    params, _ = build_query({**rest, "has_attachments": True})
+    params.update({"$top": str(FILE_NAME_SCAN), "$select": _SELECT,
+                   "$expand": "attachments($select=name,isInline,contentType)"})
+    out = []
+    for m in _request(user_id, "GET", path, params).get("value") or []:
+        if (m.get("internetMessageId") or m.get("id")) in seen:
+            continue  # $search gives regular ids and $filter immutable ones: the same email is matched by its header id
+        who = ((m.get("from") or {}).get("emailAddress") or {}).get("name") or ""
+        have = set(_words(" ".join([a.get("name") or "" for a in m.get("attachments") or []]
+                                   + [m.get("subject") or "", who])))
+        if all(w in have for w in words):
+            m.pop("attachments", None)
+            out.append(m)
+    return out
+
+
 def search(user_id: int, criteria: Dict[str, Any], max_results: int) -> Dict[str, Any]:
     params, description = build_query(criteria)
     params.update({"$top": str(max_results), "$select": _SELECT})
@@ -216,6 +250,11 @@ def search(user_id: int, criteria: Dict[str, Any], max_results: int) -> Dict[str
         path = f"/mailFolders/{_q(fid)}/messages"
         description += f", folder {folder}"
     found = _request(user_id, "GET", path, params).get("value") or []
+    if criteria.get("text") and len(found) < max_results:
+        extra = _by_file_name(user_id, criteria, path, {m.get("internetMessageId") or m.get("id") for m in found})
+        if extra:
+            found = (found + extra)[:max_results]
+            description += ", or in attachment names"
     with_files = [m for m in found if m.get("hasAttachments")]
     lists: Dict[str, List[Dict[str, Any]]] = {}
     if with_files:
