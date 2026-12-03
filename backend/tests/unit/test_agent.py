@@ -437,6 +437,37 @@ def test_when_it_is_still_unchecked_after_one_nudge_the_answer_says_it_is_unconf
     assert result.answer.endswith(loop.UNCHECKED_BOOKS) and result.usage["llm_calls"] == 2
 
 
+# --- a card the answer mentions must have been made this turn -------------------------------------------------
+
+@pytest.mark.parametrize("text,expected", [
+    ("I've prepared it. A card is shown below — click its button to apply the change in Outlook.", True),
+    ("Nothing changes until you click it.", True),
+    ("Click **Apply** on the card.", True),
+    ("Click Download ZIP to get the files.", True),
+    ("The category was removed from 3 emails.", False),
+    ("I cannot delete emails; do it in Outlook.", False),
+])
+def test_what_counts_as_a_claim_about_a_card(text, expected):
+    assert loop.claims_card_unmade(text, []) is expected
+
+
+def test_a_card_claim_is_fine_when_a_card_was_made():
+    assert not loop.claims_card_unmade("A card is shown below.", [{"type": "mail_action"}])
+
+
+def test_a_card_claim_without_a_card_is_sent_back_once(agent):
+    FakeAdapter.script = [final("A card is shown below — click its button."), final("A card is shown below.")]
+    result = loop.run_agent("Remove the category Bills from all mails", ORGS, META)
+    assert "no tool made a card" in (FakeAdapter.log[1]["last"] or "")
+    assert result.answer.endswith(loop.NO_CARD) and result.usage["llm_calls"] == 2
+
+
+def test_a_card_from_an_earlier_answer_gets_no_warning(agent):
+    FakeAdapter.script = [final("A card is shown below."), final("Click Apply on the card shown in the earlier answer.")]
+    result = loop.run_agent("Did you prepare it?", ORGS, META)
+    assert not result.answer.endswith(loop.NO_CARD)
+
+
 # ── make_chart (agent/chart_tool.py) ──────────────────────────────────────────
 
 def test_make_chart_is_offered_only_when_the_request_allows_it(monkeypatch):
