@@ -2034,7 +2034,7 @@ const styles = {
     flexDirection: 'column',
   },
   chatContent: {
-    maxWidth: 'var(--content-width)',
+    maxWidth: 'var(--chat-width)',
     width: '100%',
     margin: '0 auto',
   },
@@ -2115,7 +2115,7 @@ const styles = {
     zIndex: 40,
   },
   inputInnerWrapper: {
-    maxWidth: '850px',
+    maxWidth: 'var(--chat-width)',
     width: '100%',
     margin: '0 auto',
   },
@@ -2126,7 +2126,7 @@ const styles = {
     justifyContent: 'center',
     minHeight: '20px',
     marginTop: '6px',
-    maxWidth: 'var(--content-width)',
+    maxWidth: 'var(--chat-width)',
     width: '100%',
     margin: '6px auto 0',
   },

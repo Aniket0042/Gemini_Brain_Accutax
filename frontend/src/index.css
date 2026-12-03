@@ -92,6 +92,8 @@
 
   /* ── Content measure ──────────────────────────────────────── */
   --content-width: 760px;
+  /* The conversation and the message box: wider than the welcome screen so tables fit. */
+  --chat-width: 1040px;
 
   /* ── Control sizing ───────────────────────────────────────────
      Three heights, used everywhere instead of ad hoc padding:
