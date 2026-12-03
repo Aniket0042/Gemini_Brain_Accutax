@@ -91,7 +91,30 @@ export function paletteVariables(values, theme) {
     '--info': secondary,
     '--info-ink': infoText,
     '--info-soft': mix(secondary, 14, surface),
+
+    // brand colours written as fixed hex before palettes existed (user bubble, New Session button)
+    '--brand': primary,
+    '--brand-deep': mix(primary, 68, '#000000'),
+    '--brand-rgb': rgbTriplet(primary),
   };
+}
+
+// Chart colours arrive as hex strings (the backend resolves them per chart), so CSS variables cannot reach them.
+// While a palette is on, the brand teal becomes Primary, the second hue (blue) Secondary and the red Negative,
+// the same roles the dashboard uses. Other hues stay as they are, so series remain distinguishable.
+const CHART_ROLES = {
+  '#0e8a75': 'primary',
+  '#109383': 'primary',
+  '#2a78d6': 'secondary',
+  '#e34948': 'neg',
+};
+let activeValues = null;
+
+/** The colour to paint for a chart colour, given the palette now on the page. */
+export function chartColor(color) {
+  if (!activeValues || typeof color !== 'string') return color;
+  const role = CHART_ROLES[color.toLowerCase()];
+  return role ? activeValues[role] : color;
 }
 
 export function loadPalette() {
@@ -120,15 +143,30 @@ export function applyPalette(palette, theme = currentTheme()) {
   const root = document.documentElement;
   for (const name of applied) root.style.removeProperty(name);
   applied = [];
+  const before = activeValues;
   if (!palette || isDefaultFor(palette, theme)) {
     root.removeAttribute('data-palette');
-    return;
+    activeValues = null;
+  } else {
+    for (const [name, value] of Object.entries(paletteVariables(palette[theme], theme))) {
+      root.style.setProperty(name, value);
+      applied.push(name);
+    }
+    root.setAttribute('data-palette', palette.id);
+    activeValues = { ...palette[theme] };
   }
-  for (const [name, value] of Object.entries(paletteVariables(palette[theme], theme))) {
-    root.style.setProperty(name, value);
-    applied.push(name);
+  if (JSON.stringify(before) !== JSON.stringify(activeValues)) {
+    paletteVersion += 1;
+    window.dispatchEvent(new CustomEvent('palettechange'));
   }
-  root.setAttribute('data-palette', palette.id);
+}
+
+let paletteVersion = 0;
+/** For useSyncExternalStore: changes whenever the colours on the page change. */
+export const getPaletteVersion = () => paletteVersion;
+export function subscribePalette(callback) {
+  window.addEventListener('palettechange', callback);
+  return () => window.removeEventListener('palettechange', callback);
 }
 
 const decode = (text) => {

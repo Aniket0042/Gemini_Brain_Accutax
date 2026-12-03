@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -18,6 +18,7 @@ import {
   LabelList,
 } from 'recharts';
 import { OTHER_COLOR, resolveChartColors } from './chartTheme';
+import { chartColor, getPaletteVersion, subscribePalette } from '../../theme/palette';
 
 function formatTick(v) {
   const n = Number(v);
@@ -190,10 +191,17 @@ export function LiveChart({ chart, height = 260, variant = 'card' }) {
   const series = (normalized?.series || []).filter((s) => Array.isArray(s.data) && s.data.length > 0);
   const chartType = (normalized?.chart_type || 'bar').toLowerCase();
   const rows = useMemo(() => toRows(categories, series), [categories, series]);
-  const { seriesColors, pointColors } = useMemo(
-    () => (normalized ? resolveChartColors(normalized) : { seriesColors: [], pointColors: null }),
-    [normalized],
-  );
+  // The dashboard's colour palette (theme/palette.js) recolours the brand hues; re-resolve when it changes.
+  const paletteVersion = useSyncExternalStore(subscribePalette, getPaletteVersion);
+  const { seriesColors, pointColors } = useMemo(() => {
+    if (!normalized) return { seriesColors: [], pointColors: null };
+    const resolved = resolveChartColors(normalized);
+    return {
+      seriesColors: resolved.seriesColors.map(chartColor),
+      pointColors: resolved.pointColors ? resolved.pointColors.map(chartColor) : null,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [normalized, paletteVersion]);
   // Card width, so the horizontal-bar label column can shrink in narrow
   // layouts instead of leaving no room for the bars.
   const wrapRef = useRef(null);
