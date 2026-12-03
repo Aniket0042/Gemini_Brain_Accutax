@@ -330,6 +330,8 @@ def file_check(expected: str, got: Optional[str]) -> Dict[str, Any]:
 _PATH = "agent"
 #: Picker model key to answer with (agent/models.py); the default model when empty.
 _MODEL = ""
+#: Offer the make_chart tool (--chart-tool), as CHART_TOOL_ENABLED does in the app.
+_CHART_TOOL = False
 _STORE: Optional[_MemoryStore] = None
 
 
@@ -345,14 +347,17 @@ def ask_agent(question: str, orgs: List[int], meta: Dict[int, Dict[str, Any]], s
         "model_id": picked.bedrock_id(), "answer_model_id": picked.bedrock_id()}
     result = run_agent(question, orgs, {o: meta[o] for o in orgs}, history=thread.messages, turn_specs=thread.specs,
                        earlier_figures=thread.figures, attachment=preview.attachment(question, delivery),
-                       subject="replay-agent", **model_ids)
+                       subject="replay-agent", chart_tool=_CHART_TOOL, **model_ids)
+    # What the app attaches: the wording's delivery plus a chart the model asked for with make_chart.
+    delivery = preview.with_chart_request(delivery, result.chart_request)
     if session_id and _STORE:
         _STORE.save_message_by_session(session_id, "user", question)
         _STORE.save_message_by_session(session_id, "assistant", result.answer)
         preview.record_turn(session_id, question, result.tool_calls, delivery, result.data)
     return {"answer": result.answer, "status": result.status, "token_usage": result.usage,
             "routing_info": {"path": "agent"}, "tool_calls": result.tool_calls, "verification": result.verification,
-            "attachment": preview.attachment(question, delivery)}
+            "attachment": preview.attachment(question, delivery),
+            "chart": bool(delivery is not None and delivery.wants_chart), "chart_request": result.chart_request}
 
 
 def ask(question: str, orgs: List[int], meta: Dict[int, Dict[str, Any]], session_id: Optional[str]) -> Dict[str, Any]:
@@ -431,6 +436,12 @@ def run_case(case: Dict[str, Any], meta: Dict[int, Dict[str, Any]], sessions: Di
         checks["carry"] = carry_check(expect["carry"], result.get("tool_calls") or [], today)
     if expect.get("clarify"):
         checks["asks"] = "?" in answer and not _data_calls(result.get("tool_calls") or [])
+    if "chart" in expect:  # a chart-intent case: did the answer get a chart, and no refusal
+        said_no = bool(re.search(r"(can(?:no|')t|not able to|unable to) (?:generate|make|create|draw|show)[^.]*"
+                                 r"(?:chart|graph|graphic|visual)", answer.lower()))
+        checks["chart"] = {"ok": bool(result.get("chart")) == bool(expect["chart"]) and not (expect["chart"] and said_no),
+                           "got": bool(result.get("chart")), "via_tool": bool(result.get("chart_request")),
+                           "refused": said_no}
     if expect.get("file"):
         checks["file"] = file_check(expect["file"], result.get("attachment"))
     return {
@@ -452,12 +463,14 @@ def main() -> int:
     parser.add_argument("--out", default=str(Path(__file__).parent), help="Directory for the report")
     parser.add_argument("--model", default="", help="Picker model key to answer with, e.g. haiku-4.5 "
                                                      "(agent/models.py); default: the default model")
+    parser.add_argument("--chart-tool", action="store_true", help="Offer the make_chart tool (CHART_TOOL_ENABLED)")
     parser.add_argument("--path", choices=("agent",), default="agent",
                         help="Answer path to replay; only the agent is left")
     args = parser.parse_args()
-    global _PATH, _STORE, _MODEL
+    global _PATH, _STORE, _MODEL, _CHART_TOOL
     _PATH = args.path
     _MODEL = args.model
+    _CHART_TOOL = args.chart_tool
 
     spec = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     by_id = {c["id"]: c for c in spec["cases"]}
@@ -537,7 +550,7 @@ def followup_summary(report: List[Dict[str, Any]]) -> List[str]:
     """Pass counts of the follow-up checks (carry, asks, file) per category; [] for sets without them."""
     counts: Dict[str, Dict[str, List[int]]] = {}
     for r in report:
-        for check in ("carry", "asks", "file"):
+        for check in ("carry", "asks", "file", "chart"):
             value = r["checks"].get(check)
             if value is None:
                 continue

@@ -272,7 +272,7 @@ const styles = {
   },
   compactWrapper: {
     width: '100%',
-    maxWidth: 'var(--content-width)',
+    maxWidth: 'var(--chat-width)',
     margin: '0 auto',
     display: 'flex',
     flexDirection: 'column',

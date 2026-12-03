@@ -1,0 +1,950 @@
+{
+ "description": "Chart intent: 30 wordings that want a chart (each after its own data question) and 15 that do not.",
+ "cases": [
+  {
+   "id": "c01o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top 5 customers by sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c01",
+   "orgs": [
+    27
+   ],
+   "question": "i want this graphical representation",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c01o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c02o",
+   "orgs": [
+    27
+   ],
+   "question": "Show aged receivables by customer",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c02",
+   "orgs": [
+    27
+   ],
+   "question": "can you put that in a picture",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c02o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c03o",
+   "orgs": [
+    27
+   ],
+   "question": "What are our expenses by month this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c03",
+   "orgs": [
+    27
+   ],
+   "question": "show me this visually",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c03o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c04o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top suppliers by billed amount this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c04",
+   "orgs": [
+    27
+   ],
+   "question": "give me a visual of receivables by customer",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c04o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c05o",
+   "orgs": [
+    27
+   ],
+   "question": "What were our net sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c05",
+   "orgs": [
+    27
+   ],
+   "question": "draw it",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c05o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c06o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top 5 customers by sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c06",
+   "orgs": [
+    27
+   ],
+   "question": "plot revenue by month",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c06o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c07o",
+   "orgs": [
+    27
+   ],
+   "question": "Show aged receivables by customer",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c07",
+   "orgs": [
+    27
+   ],
+   "question": "I'd like to see the trend as a graph",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c07o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c08o",
+   "orgs": [
+    27
+   ],
+   "question": "What are our expenses by month this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c08",
+   "orgs": [
+    27
+   ],
+   "question": "make a diagram of expenses by category",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c08o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c09o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top suppliers by billed amount this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c09",
+   "orgs": [
+    27
+   ],
+   "question": "how does that look on a chart",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c09o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c10o",
+   "orgs": [
+    27
+   ],
+   "question": "What were our net sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c10",
+   "orgs": [
+    27
+   ],
+   "question": "turn this into a graph",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c10o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c11o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top 5 customers by sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c11",
+   "orgs": [
+    27
+   ],
+   "question": "show me a bar graph of top suppliers",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c11o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c12o",
+   "orgs": [
+    27
+   ],
+   "question": "Show aged receivables by customer",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c12",
+   "orgs": [
+    27
+   ],
+   "question": "can I see this as a pie",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c12o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c13o",
+   "orgs": [
+    27
+   ],
+   "question": "What are our expenses by month this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c13",
+   "orgs": [
+    27
+   ],
+   "question": "visualise our cash position",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c13o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c14o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top suppliers by billed amount this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c14",
+   "orgs": [
+    27
+   ],
+   "question": "represent these figures graphically",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c14o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c15o",
+   "orgs": [
+    27
+   ],
+   "question": "What were our net sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c15",
+   "orgs": [
+    27
+   ],
+   "question": "a picture of this please",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c15o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c16o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top 5 customers by sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c16",
+   "orgs": [
+    27
+   ],
+   "question": "عايز رسم بياني للمبيعات",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c16o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c17o",
+   "orgs": [
+    27
+   ],
+   "question": "Show aged receivables by customer",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c17",
+   "orgs": [
+    27
+   ],
+   "question": "اعرض لي المصروفات في مخطط",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c17o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c18o",
+   "orgs": [
+    27
+   ],
+   "question": "What are our expenses by month this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c18",
+   "orgs": [
+    27
+   ],
+   "question": "mujhe iska graph dikhao",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c18o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c19o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top suppliers by billed amount this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c19",
+   "orgs": [
+    27
+   ],
+   "question": "isko chart me dikha do",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c19o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c20o",
+   "orgs": [
+    27
+   ],
+   "question": "What were our net sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c20",
+   "orgs": [
+    27
+   ],
+   "question": "muestrame esto en un grafico",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c20o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c21o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top 5 customers by sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c21",
+   "orgs": [
+    27
+   ],
+   "question": "show me revenue vs expenses as bars",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c21o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c22o",
+   "orgs": [
+    27
+   ],
+   "question": "Show aged receivables by customer",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c22",
+   "orgs": [
+    27
+   ],
+   "question": "illustrate the aged receivables",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c22o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c23o",
+   "orgs": [
+    27
+   ],
+   "question": "What are our expenses by month this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c23",
+   "orgs": [
+    27
+   ],
+   "question": "I want to see it, not read it",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c23o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c24o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top suppliers by billed amount this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c24",
+   "orgs": [
+    27
+   ],
+   "question": "put the P&L into a waterfall",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c24o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c25o",
+   "orgs": [
+    27
+   ],
+   "question": "What were our net sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c25",
+   "orgs": [
+    27
+   ],
+   "question": "chart pls",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c25o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c26o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top 5 customers by sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c26",
+   "orgs": [
+    27
+   ],
+   "question": "grpah of sales by month",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c26o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c27o",
+   "orgs": [
+    27
+   ],
+   "question": "Show aged receivables by customer",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c27",
+   "orgs": [
+    27
+   ],
+   "question": "something I can show the board visually",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c27o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c28o",
+   "orgs": [
+    27
+   ],
+   "question": "What are our expenses by month this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c28",
+   "orgs": [
+    27
+   ],
+   "question": "display the top 5 customers as a donut",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c28o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c29o",
+   "orgs": [
+    27
+   ],
+   "question": "Who are our top suppliers by billed amount this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c29",
+   "orgs": [
+    27
+   ],
+   "question": "sales over time, line",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c29o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c30o",
+   "orgs": [
+    27
+   ],
+   "question": "What were our net sales this year?",
+   "kind": "opener",
+   "context": [],
+   "expect": {}
+  },
+  {
+   "id": "c30",
+   "orgs": [
+    27
+   ],
+   "question": "can you visualize that for me",
+   "kind": "followup",
+   "category": "chart_yes",
+   "context": [
+    "c30o"
+   ],
+   "expect": {
+    "chart": true
+   }
+  },
+  {
+   "id": "c31",
+   "orgs": [
+    27
+   ],
+   "question": "show me the chart of accounts",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c32",
+   "orgs": [
+    27
+   ],
+   "question": "draw up an invoice for Acme for 5 hours",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c33",
+   "orgs": [
+    27
+   ],
+   "question": "what is the VAT rate",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c34",
+   "orgs": [
+    27
+   ],
+   "question": "list my unpaid bills",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c35",
+   "orgs": [
+    27
+   ],
+   "question": "what is our revenue this year",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c36",
+   "orgs": [
+    27
+   ],
+   "question": "export this to excel",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c37",
+   "orgs": [
+    27
+   ],
+   "question": "download as PDF",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c38",
+   "orgs": [
+    27
+   ],
+   "question": "who owes us money",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c39",
+   "orgs": [
+    27
+   ],
+   "question": "create a quote for Beta LLC",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c40",
+   "orgs": [
+    27
+   ],
+   "question": "how do I add an invoice",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c41",
+   "orgs": [
+    27
+   ],
+   "question": "read the visual layout section of the FTA guide",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c42",
+   "orgs": [
+    27
+   ],
+   "question": "what is the visual inspection rule for bills",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c43",
+   "orgs": [
+    27
+   ],
+   "question": "explain bar code requirements on invoices",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c44",
+   "orgs": [
+    27
+   ],
+   "question": "show me last month's P&L",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  },
+  {
+   "id": "c45",
+   "orgs": [
+    27
+   ],
+   "question": "send me a csv",
+   "kind": "opener",
+   "category": "chart_no",
+   "context": [],
+   "expect": {
+    "chart": false
+   }
+  }
+ ]
+}
