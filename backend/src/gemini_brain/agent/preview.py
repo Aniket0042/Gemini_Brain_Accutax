@@ -173,12 +173,14 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
                                {"phase": "done", "tool": name, "ok": ok, "ms": ms, "rows": rows}),
                            brief=brief, attachment=attached, documents=doc_prompt, document_ids=doc_ids,
                            document_evidence=doc_evidence, user_id=user_id, session_id=session_id, profile=profile,
-                           dismissed=dismissed, **_write_access(accutax_token, user_id, user_email),
+                           dismissed=dismissed, chart_tool=channel != "mcp" and settings.chart_tool_enabled,
+                           **_write_access(accutax_token, user_id, user_email),
                            **({"authorize":authorize} if authorize else {}), **model_ids,
                            # The MCP host asks fuller questions and waits longer than the app's chat.
                            **({"deadline_seconds": settings.agent_deadline_seconds_mcp} if channel == "mcp" else {}))
     finally:
         traces = _collect_traces(rid)
+    delivery = with_chart_request(delivery, getattr(result, "chart_request", None))
     data = getattr(result, "data", None) or []
     if authorize:
         authorize()
@@ -440,6 +442,20 @@ def _without_tables(text: str, data: Sequence[Dict[str, Any]] = ()) -> str:
     except Exception as e:  # noqa: BLE001
         logger.warning("agent preview: tables not removed: %s", e)
         return text
+
+
+def with_chart_request(delivery: Any, request: Optional[Dict[str, Any]]) -> Any:
+    """The delivery plus the chart the model asked for with make_chart (agent/chart_tool.py); the wording's own
+    delivery wins where it already names a chart kind. Unchanged when the model asked for none."""
+    if not request:
+        return delivery
+    from gemini_brain.artifacts.delivery import Delivery
+    if delivery is None or delivery.mode == "none":
+        return Delivery(mode="chart", chart_hint=request.get("chart_type"))
+    if delivery.wants_chart:
+        return delivery if delivery.chart_hint or not request.get("chart_type") else Delivery(
+            mode=delivery.mode, format=delivery.format, chart_hint=request["chart_type"])
+    return Delivery(mode="both", format=delivery.format, chart_hint=request.get("chart_type"))
 
 
 def attachment(question: str, delivery: Any = None) -> Optional[str]:

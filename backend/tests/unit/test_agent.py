@@ -435,3 +435,67 @@ def test_when_it_is_still_unchecked_after_one_nudge_the_answer_says_it_is_unconf
     FakeAdapter.script = [final("The statement matches the books."), final("The statement matches the books.")]
     result = loop.run_agent("Does it match?", ORGS, META, documents="<file>", document_ids=("a",))
     assert result.answer.endswith(loop.UNCHECKED_BOOKS) and result.usage["llm_calls"] == 2
+
+
+# ── make_chart (agent/chart_tool.py) ──────────────────────────────────────────
+
+def test_make_chart_is_offered_only_when_the_request_allows_it(monkeypatch):
+    monkeypatch.setattr(tools, "get_catalog", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no cube")))
+    assert "make_chart" not in [s["toolSpec"]["name"] for s in tools.specs(_ctx())]
+    on = _ctx()
+    on.chart_tool = True
+    assert "make_chart" in [s["toolSpec"]["name"] for s in tools.specs(on)]
+    # a specialist with a fixed tool list still gets it: it is a control tool
+    on.allowed_tools = frozenset({"query_metrics"})
+    assert "make_chart" in [s["toolSpec"]["name"] for s in tools.specs(on)]
+
+
+def test_make_chart_runs_only_when_offered():
+    off = _ctx()
+    assert tools.execute("make_chart", {}, off)[1] is False
+    off.chart_tool = True
+    result, ok = tools.execute("make_chart", {"chart_type": "bar"}, off)
+    assert ok and "attached below" in result["note"]
+
+
+def test_a_make_chart_call_is_recorded_and_asks_for_figures(monkeypatch, agent):
+    def execute(name, params, ctx):
+        if name == "make_chart":
+            return {"ok": True, "note": "chart"}, True
+        return {"rows": [{"organization_id": 24, "revenue": "5809352.00"}], "row_count": 1}, True
+
+    monkeypatch.setattr(loop.tools, "execute", execute)
+    # The model calls make_chart but fetches nothing: it is sent back once for figures.
+    FakeAdapter.script = [tool_use("make_chart", {"chart_type": "pie"}), final("Chart attached below."),
+                          tool_use("query_metrics", {}, uid="t2"), final("Chart attached below: AED 5,809,352.")]
+    result = loop.run_agent("i want this graphical representation", ORGS, META, chart_tool=True)
+    assert result.chart_request == {"chart_type": "pie", "title": None}
+    assert result.data and "fetched none" in (FakeAdapter.log[2]["last"] or "")
+    assert "call make_chart" in str(FakeAdapter.log[0]["system"])
+
+
+def test_no_chart_request_without_the_tool(agent):
+    FakeAdapter.script = [tool_use("query_metrics", {}), final("Revenue was AED 5,809,352.")]
+    result = loop.run_agent("Revenue this year?", ORGS, META)
+    assert result.chart_request is None and "Charts\n- No chart is attached yet" not in FakeAdapter.log[0]["system"]
+
+
+def test_an_unknown_chart_type_is_dropped():
+    from gemini_brain.agent import chart_tool
+    calls = [{"name": "make_chart", "ok": True, "input": {"chart_type": "radar", "title": " Receivables "}}]
+    assert chart_tool.request_from(calls) == {"chart_type": None, "title": "Receivables"}
+    assert chart_tool.request_from([{"name": "make_chart", "ok": False, "input": {}}]) is None
+
+
+def test_the_chart_request_joins_the_wording_delivery():
+    from gemini_brain.agent.preview import with_chart_request
+    from gemini_brain.artifacts.delivery import Delivery, detect_delivery
+    none = detect_delivery("how are we doing")
+    assert with_chart_request(none, None) is none
+    assert with_chart_request(none, {"chart_type": "line", "title": None}) == Delivery(mode="chart", chart_hint="line")
+    assert with_chart_request(None, {"chart_type": None, "title": None}).wants_chart
+    excel = detect_delivery("i want excel sheet")
+    both = with_chart_request(excel, {"chart_type": None, "title": None})
+    assert both.mode == "both" and both.format == "xlsx"
+    pie = detect_delivery("show a pie chart")
+    assert with_chart_request(pie, {"chart_type": "bar", "title": None}).chart_hint == "pie"

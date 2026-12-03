@@ -250,6 +250,20 @@ Attachment
   make charts or files: you can. If the user seems to want one, say you can draw it as a chart or give it as a
   PDF, Excel or CSV, and ask them to say which.
 """
+#: NOT_ATTACHED when make_chart is offered: the chart is the tool's job, so the text only covers files.
+NOT_ATTACHED_WITH_CHART_TOOL = """
+Attachment
+- No chart or file is attached to this answer: never say one is attached or shown below. Never say you cannot
+  make charts or files: you can. If the user seems to want a file, say you can give it as a PDF, Excel or CSV,
+  and ask them to say which.
+"""
+CHART_TOOL = """
+Charts
+- No chart is attached yet. When the person wants to see figures as a picture (a chart, graph, plot, visual or
+  diagram, in any words or language), call make_chart and fetch the figures in the same turn. Code then attaches the
+  chart below your answer: say it is attached. Never say you cannot make charts. Do not call it for the chart of accounts.
+- To offer a PDF, Excel or CSV instead, ask the person which format they want.
+"""
 
 WRITES = """
 Invoices and quotes
@@ -313,7 +327,7 @@ export_mail_attachments) and Outlook (the outlook_* tools).
 def system_prompt(org_meta: Dict[int, Dict[str, Any]], organization_ids: Sequence[int],
                   today: dt.date, timezone: str, brief: bool = False, attachment: Optional[str] = None,
                   documents: bool = False, profile: Any = None, writes: bool = False,
-                  write_state: str = "") -> str:
+                  write_state: str = "", chart_tool: bool = False) -> str:
     """`attachment`: "chart" or "file" when code will attach one to this answer, else None.
     `documents`: the user attached files to this chat (this turn or earlier).
     `profile`: the specialist agent answering (agent/profiles.py); None or the general agent adds nothing."""
@@ -332,7 +346,7 @@ def system_prompt(org_meta: Dict[int, Dict[str, Any]], organization_ids: Sequenc
         + RULES
         + (BRIEF if brief else "")
         + (DOCUMENTS if documents else "")
-        + (ATTACHED.format(what=attachment) if attachment else NOT_ATTACHED)
+        + (ATTACHED.format(what=attachment) if attachment else (NOT_ATTACHED_WITH_CHART_TOOL + CHART_TOOL if chart_tool else NOT_ATTACHED))
         + (WRITES + write_state if writes else "")
         + (SPECIALIST.format(instructions=f"- {profile.instructions}", general=profiles.get(None).name)
            if specialist else "")

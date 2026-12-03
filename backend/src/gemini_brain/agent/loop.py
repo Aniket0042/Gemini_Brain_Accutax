@@ -107,6 +107,8 @@ class AgentResult:
     usage: Dict[str, Any] = field(default_factory=dict)
     elapsed_ms: int = 0
     route: str = "tools"                          # "tools" | "law"
+    #: The chart the model asked for with make_chart ({"chart_type", "title"}), else None.
+    chart_request: Optional[Dict[str, Any]] = None
     #: Successful figure-tool and app_guide results, in call order: {"tool", "input", "result"}.
     #: Used to build files and links into the app.
     data: List[Dict[str, Any]] = field(default_factory=list)
@@ -275,6 +277,7 @@ def run_agent(
     dismissed: Sequence[str] = (),
     accutax_credential: Any = None,
     write_actions: bool = False,
+    chart_tool: bool = False,
 ) -> AgentResult:
     """Answer one question. Never raises. `progress(tool_name, tool_input)` is called before each tool runs.
     `history`: the thread's earlier messages; `turn_specs`: what its turns queried (history.add_spec);
@@ -301,7 +304,8 @@ def run_agent(
                             session_id=session_id, document_ids=tuple(document_ids), authorize=authorize,
                             allowed_tools=getattr(profile, "tools", None), dismissed=frozenset(dismissed or ()),
                             org_names={o: str((org_meta.get(o) or {}).get("name") or "") for o in orgs},
-                            accutax=accutax_credential, write_actions=bool(write_actions and accutax_credential))
+                            accutax=accutax_credential, write_actions=bool(write_actions and accutax_credential),
+                            chart_tool=bool(chart_tool and not attachment))
     planner_id = model_id or settings.agent_model_id or SONNET5_ID
     writer_id = answer_model_id or settings.agent_answer_model_id or planner_id
     planner = BedrockAdapter(planner_id, label="agent")
@@ -367,7 +371,7 @@ def run_agent(
         def build_system(meta: Dict[int, Dict[str, Any]], placeholders: bool) -> str:
             return (system_prompt(meta, orgs, today, settings.report_timezone, brief=brief, attachment=attachment,
                                   documents=bool(documents or document_ids), profile=profile,
-                                  writes=tools.writes_offered(ctx),
+                                  writes=tools.writes_offered(ctx), chart_tool=ctx.chart_tool,
                                   write_state=_write_state(ctx))
                     + (BOTH_MAILBOXES if _both_mailboxes(ctx) else "")
                     + (PLACEHOLDER_RULES if placeholders else "") + CANARY_RULE.format(marker=CANARY))
@@ -402,9 +406,10 @@ def run_agent(
                         message["content"] = [{"text": "(empty)"}]
                     messages.append({"role": "user", "content": [{"text": SHORTER}]})
                     continue
-                if attachment and not data and not asked_fetch and used < budget:
+                wants = attachment or ("chart" if chart_request(calls) else None)
+                if wants and not data and not asked_fetch and used < budget:
                     asked_fetch = True
-                    messages.append({"role": "user", "content": [{"text": FETCH_FOR_ATTACHMENT.format(what=attachment)}]})
+                    messages.append({"role": "user", "content": [{"text": FETCH_FOR_ATTACHMENT.format(what=wants)}]})
                     continue
                 if has_files and claims_books_unchecked(answer, data):
                     if not asked_books and used < budget:
@@ -488,11 +493,18 @@ def run_agent(
         usage=_usage(planner, writer),
         elapsed_ms=int((time.monotonic() - started) * 1000),
         data=data,
+        chart_request=chart_request(calls),
         blocks=([fta] if fta else []) + list(ctx.cards),
         privacy=masking.stats() if masking is not None else {},
         ai_view=ai_view(model_text) if status == "ok" else {},
         capture=getattr(masking, "capture", None),
     )
+
+
+def chart_request(calls: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The chart the model asked for with make_chart in this run, or None."""
+    from gemini_brain.agent import chart_tool
+    return chart_tool.request_from(calls)
 
 
 def _index_of(messages: Sequence[Dict[str, Any]], message: Optional[Dict[str, Any]]) -> Optional[int]:
