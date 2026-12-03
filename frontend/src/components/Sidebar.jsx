@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Sparkles, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, MessageSquare, Bot } from 'lucide-react';
+import { Sparkles, Zap, Check, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, MessageSquare, Bot } from 'lucide-react';
 import { initials } from './bots/botText';
 import './bots/bots-pages.css';
 
@@ -58,6 +58,11 @@ function readHistoryFilter() {
   }
 }
 
+const MODE_MODELS = [
+  { key: 'sonnet-5', title: 'AccuTax Pro', desc: 'Best for financial analysis & tax' },
+  { key: 'haiku-4.5', title: 'AccuTax Fast', desc: 'Instant answers & lookups' },
+];
+
 function describeScope(names) {
   if (names.length === 0) return 'this selection';
   if (names.length <= 2) return names.join(' and ');
@@ -81,7 +86,20 @@ export const Sidebar = ({
   onOpenChats,
   onOpenBots,
   onOpenBot,
+  // Which model answers: the server's catalog (GET /models) and the current pick.
+  modelCatalog = null,
+  model = '',
+  onModelChange,
 }) => {
+  // Pro answers with Sonnet 5 and Fast with Haiku 4.5. A mode shows only when the
+  // server offers its model, so a deployment with one model lists one mode.
+  const offered = ((modelCatalog && modelCatalog.models) || []).map((m) => m.key);
+  const modes = MODE_MODELS.filter((m) => m.key === MODE_MODELS[0].key || offered.includes(m.key));
+  const activeMode = modes.find((m) => m.key === model) || modes[0];
+  const handlePickMode = (mode) => {
+    setDropdownOpen(false);
+    if (onModelChange && mode.key !== activeMode.key) onModelChange(mode.key);
+  };
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [menuOpenSessionId, setMenuOpenSessionId] = useState(null);
@@ -292,8 +310,8 @@ export const Sidebar = ({
             onClick={() => setDropdownOpen(!dropdownOpen)}
           >
             <Sparkles size={16} color="var(--accent)" />
-            <span style={styles.tenantName}>AccuTax Pro</span>
-            <span style={styles.recommendedBadge}>Recommended</span>
+            <span style={styles.tenantName}>{activeMode.title}</span>
+            {activeMode.key === MODE_MODELS[0].key && <span style={styles.recommendedBadge}>Recommended</span>}
             <ChevronDown 
               size={14} 
               color="var(--ink-soft)" 
@@ -303,31 +321,30 @@ export const Sidebar = ({
 
           {dropdownOpen && (
             <div style={styles.dropdownMenu}>
-              <div style={styles.modelItem}>
-                <Sparkles size={14} color="var(--accent)" style={styles.modelIcon} />
-                <div style={styles.modelTextGroup}>
-                  <div style={styles.modelTitle}>AccuTax Pro</div>
-                  <div style={styles.modelDesc}>Best for financial analysis & tax</div>
-                </div>
-              </div>
-              <div style={styles.modelItem}>
-                <div style={styles.modelIconWrapper}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{color: "var(--ink-soft)"}}><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
-                </div>
-                <div style={styles.modelTextGroup}>
-                  <div style={styles.modelTitle}>AccuTax Agent</div>
-                  <div style={styles.modelDesc}>Multi-step tasks & automation</div>
-                </div>
-              </div>
-              <div style={styles.modelItem}>
-                <div style={styles.modelIconWrapper}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{color: "var(--ink-soft)"}}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                </div>
-                <div style={styles.modelTextGroup}>
-                  <div style={styles.modelTitle}>AccuTax Fast</div>
-                  <div style={styles.modelDesc}>Instant answers & lookups</div>
-                </div>
-              </div>
+              {modes.map((mode) => {
+                const selected = mode.key === activeMode.key;
+                return (
+                  <button
+                    key={mode.key}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    style={{ ...styles.modelItem, ...(selected ? styles.modelItemSelected : {}) }}
+                    onClick={() => handlePickMode(mode)}
+                  >
+                    <div style={styles.modelIconWrapper}>
+                      {mode.key === 'sonnet-5'
+                        ? <Sparkles size={14} color="var(--accent)" />
+                        : <Zap size={14} color="var(--ink-soft)" />}
+                    </div>
+                    <div style={styles.modelTextGroup}>
+                      <div style={styles.modelTitle}>{mode.title}</div>
+                      <div style={styles.modelDesc}>{mode.desc}</div>
+                    </div>
+                    {selected && <Check size={14} color="var(--accent)" style={{ marginLeft: 'auto', flexShrink: 0 }} />}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -624,7 +641,16 @@ const styles = {
     marginRight: '6px',
     alignSelf: 'center',
   },
+  modelItemSelected: {
+    background: 'var(--surface-2, rgba(127,127,127,0.12))',
+  },
   modelItem: {
+    width: '100%',
+    border: 'none',
+    background: 'transparent',
+    textAlign: 'left',
+    font: 'inherit',
+    color: 'inherit',
     padding: '8px 10px',
     display: 'flex',
     alignItems: 'flex-start',
