@@ -172,3 +172,17 @@ def test_human_axis_value_matches_canvas_formatting():
     assert _human_axis_value(-400_000) == "-400K"
     assert _human_axis_value(0) == "0"
     assert _human_axis_value(250) == "250"
+
+
+def test_xlsx_chart_labels_show_only_the_value_and_axes_are_shown():
+    import zipfile
+
+    content = RENDERERS["xlsx"](_pl_spec())
+    z = zipfile.ZipFile(io.BytesIO(content))
+    xml = "".join(z.read(n).decode("utf8") for n in z.namelist() if n.startswith("xl/charts/chart"))
+    # no part of a label is left to Excel's default (it shows the series and category names)
+    for tag in ("showSerName", "showCatName", "showLegendKey"):
+        assert f'<c:{tag} val="1"' not in xml
+    if "<c:dLbls>" in xml:
+        assert '<c:showSerName val="0"' in xml and '<c:showCatName val="0"' in xml
+    assert '<c:delete val="1"' not in xml  # the axes are drawn
