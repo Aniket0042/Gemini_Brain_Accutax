@@ -16,8 +16,10 @@ class InsightSettings(BaseSettings):
     auth_http_timeout_seconds: float = 5.0
     auth_cache_ttl_seconds: int = 300
 
-    # The model the standalone engine ran with. Region, credentials and retries: the AI's Bedrock client.
-    bedrock_model_id: str = "apac.anthropic.claude-3-5-sonnet-20241022-v2:0"
+    # Empty: the AI's fast model (BEDROCK_MODEL_ID_FAST, Haiku-class). Insights are short summaries, so the cheaper
+    # model is enough. The standalone engine's Claude 3.5 Sonnet v2 has reached end of life on Bedrock.
+    # Region, credentials and retries: the AI's Bedrock client.
+    bedrock_model_id: str = ""
     bedrock_max_tokens: int = 2000
 
     cache_ttl_seconds: int = 900
@@ -27,6 +29,7 @@ class InsightSettings(BaseSettings):
 
     def model_post_init(self, __context) -> None:
         self.accutax_base_url = self.accutax_base_url or ai_settings.accutax_base_url
+        self.bedrock_model_id = self.bedrock_model_id or ai_settings.bedrock_model_id_fast
 
 
 @lru_cache
