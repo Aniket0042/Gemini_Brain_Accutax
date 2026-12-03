@@ -472,6 +472,8 @@ def render_xlsx(spec: Dict[str, Any]) -> bytes:
     from openpyxl.chart import AreaChart, BarChart, DoughnutChart, LineChart, PieChart, Reference
     from openpyxl.chart.label import DataLabelList
     from openpyxl.chart.marker import DataPoint
+    from openpyxl.chart.shapes import GraphicalProperties
+    from openpyxl.drawing.line import LineProperties
     from openpyxl.worksheet.table import Table as ExcelTable, TableStyleInfo
 
     from gemini_brain.artifacts.ir import infer_unit
@@ -488,6 +490,18 @@ def render_xlsx(spec: Dict[str, Any]) -> bytes:
         top=Side(style="thin", color=theme.bare(theme.GRID_LINE)),
         bottom=Side(style="thin", color=theme.bare(theme.GRID_LINE)),
     )
+
+    def _data_labels(show_val: bool = False, show_percent: bool = False) -> "DataLabelList":
+        """Labels with every part set: a flag left unset is shown by Excel, which printed the series name and the
+        category name beside every bar."""
+        labels = DataLabelList()
+        labels.showVal = show_val
+        labels.showPercent = show_percent
+        labels.showSerName = False
+        labels.showCatName = False
+        labels.showLegendKey = False
+        labels.showLeaderLines = False
+        return labels
 
     def _native_chart(ws, chart_spec: Dict[str, Any], start_row: int) -> int:
         """Write a small backing table + a native chart object. Returns rows used."""
@@ -541,6 +555,11 @@ def render_xlsx(spec: Dict[str, Any]) -> bytes:
             chart.holeSize = 55
         chart.title = chart_spec.get("title") or None
         chart.height, chart.width = 9, 18
+        if not isinstance(chart, (PieChart, DoughnutChart)):
+            # openpyxl 3.1 writes axes as deleted unless told otherwise: the categories and values vanish.
+            chart.x_axis.delete = False
+            chart.y_axis.delete = False
+            chart.y_axis.majorGridlines.spPr = GraphicalProperties(ln=LineProperties(solidFill=theme.bare(theme.GRID_LINE)))
         data_ref = Reference(ws, min_col=data_min_col, max_col=data_max_col, min_row=header_row, max_row=last_row)
         cats_ref = Reference(ws, min_col=1, min_row=header_row + 1, max_row=last_row)
         chart.add_data(data_ref, titles_from_data=True)
@@ -557,13 +576,11 @@ def render_xlsx(spec: Dict[str, Any]) -> bytes:
                 point = DataPoint(idx=p_i)
                 point.graphicalProperties.solidFill = theme.bare(p_color)
                 bar_series.dPt.append(point)
-            bar_series.dLbls = DataLabelList()
-            bar_series.dLbls.showVal = True
+            bar_series.dLbls = _data_labels(show_val=True)
             ws.add_chart(chart, f"{get_column_letter(last_col + 2)}{start_row}")
             return last_row - start_row + 1
         if ctype in ("bar", "hbar") and len(series) == 1 and len(cats) <= 15:
-            chart.dataLabels = DataLabelList()
-            chart.dataLabels.showVal = True
+            chart.dataLabels = _data_labels(show_val=True)
         for s_i, xl_series in enumerate(chart.series):
             color = theme.bare(series_colors[s_i] if s_i < len(series_colors) else theme.OTHER_COLOR)
             if ctype == "line":
@@ -580,8 +597,7 @@ def render_xlsx(spec: Dict[str, Any]) -> bytes:
                     point.graphicalProperties.line.solidFill = theme.bare(theme.WHITE)
                     xl_series.dPt.append(point)
         if ctype in ("pie", "donut"):
-            chart.dataLabels = DataLabelList()
-            chart.dataLabels.showPercent = True
+            chart.dataLabels = _data_labels(show_percent=True)
         ws.add_chart(chart, f"{get_column_letter(last_col + 2)}{start_row}")
         return last_row - start_row + 1
 
