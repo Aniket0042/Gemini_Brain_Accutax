@@ -579,13 +579,13 @@ const styles = {
   userBubble: {
     padding: '8px 16px',
     borderRadius: '16px 16px 0 16px',
-    backgroundColor: '#109383',
+    backgroundColor: 'var(--brand, #109383)',
     color: '#FFFFFF',
     fontSize: '0.875rem',
     lineHeight: '1.5',
     textAlign: 'left',
     wordBreak: 'break-word',
-    boxShadow: '0 1px 4px rgba(16, 147, 131, 0.15)',
+    boxShadow: '0 1px 4px rgba(var(--brand-rgb, 16, 147, 131), 0.15)',
   },
   userFooter: {
     display: 'flex',

@@ -176,7 +176,7 @@ const styles = {
   toggleChipActive: {
     background: 'var(--accent-soft, #e1f1ec)',
     color: 'var(--accent-ink, #0a5c52)',
-    borderColor: 'rgba(14, 138, 117, 0.25)',
+    borderColor: 'rgba(var(--brand-rgb, 14, 138, 117), 0.25)',
   },
   expandedWrapper: {
     display: 'flex',

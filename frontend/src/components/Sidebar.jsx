@@ -585,7 +585,7 @@ const styles = {
     width: '100%',
     height: '36px',
     padding: '0 12px',
-    background: 'linear-gradient(115deg, #0A5C52 60%, #109383)',
+    background: 'linear-gradient(115deg, var(--brand-deep, #0A5C52) 60%, var(--brand, #109383))',
     color: 'var(--surface)',
     border: 'none',
     borderRadius: '18px',
