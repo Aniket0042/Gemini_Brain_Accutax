@@ -78,6 +78,18 @@ _BOOKS_CLAIM = re.compile(
 _BOOKS_TOOLS = ("list_documents", "review_vat")
 CHECK_THE_BOOKS = ("You said whether this file's bill is in the books, but you did not check the books in this turn. Call "
                    "list_documents now (type bills: by document number, then by supplier and total), then answer again.")
+#: An answer that says a card (draft, change, ZIP, invoice) is shown for the person to click. Code makes cards only from
+#: tool calls, so with no card made this turn the claim is false: the model wrote it from earlier turns' wording.
+_CARD_CLAIM = re.compile(
+    r"\b(card\s+(is\s+)?(shown|below|ready)|(a|the)\s+card\s+(below|is\s+shown)|click\s+(its|the)\s+button|"
+    r"nothing\s+changes\s+until\s+you\s+click|click\s+\*{0,2}(apply|save\s+to|download\s+zip))", re.I)
+#: Words that point at a card from an earlier answer, which may be right to mention.
+_EARLIER_CARD = re.compile(r"\b(earlier|previous|above|already\s+shown)\b", re.I)
+MAKE_THE_CARD = ("You said a card is shown, but no tool made a card in this turn: cards come only from tool calls, and "
+                 "the person sees none. Call the tools now (search for the emails or records first, then the tool that "
+                 "prepares the change), then answer. If you meant a card from an earlier answer, say that plainly.")
+NO_CARD = ("\n\nNo card was made for this request, so nothing is ready to click. Please ask again, naming the emails or "
+           "records to change.")
 #: A secret marker in the system prompt, new for each process (so prompt caching still works within one). If an answer
 #: shows it, the prompt was leaked and the answer is replaced.
 CANARY = "MK-" + secrets.token_hex(8)
@@ -383,6 +395,7 @@ def run_agent(
             sent_system = system if masked else shadow_system
         specs = tools.specs(ctx)
         used, asked_shorter, asked_fetch, asked_books, adapter = 0, False, False, False, planner
+        asked_card = False
         has_files = bool(documents or document_ids)
         while True:
             if deadline - time.monotonic() < MIN_SECONDS_FOR_MODEL_CALL:
@@ -419,6 +432,15 @@ def run_agent(
                     answer += UNCHECKED_BOOKS
                     audit.event("unchecked_books_claim", user_id=user_id, session_id=session_id, organization_ids=orgs,
                                 tools=[c.get("name") for c in calls])
+                if claims_card_unmade(answer, ctx.cards):
+                    if not asked_card and used < budget:
+                        asked_card = True
+                        messages.append({"role": "user", "content": [{"text": MAKE_THE_CARD}]})
+                        continue
+                    if not _EARLIER_CARD.search(answer):
+                        answer += NO_CARD
+                    audit.event("card_claim_without_card", user_id=user_id, session_id=session_id,
+                                organization_ids=orgs, tools=[c.get("name") for c in calls])
                 break
             # Tools run on real values: placeholders the model wrote in its inputs are put back first.
             real = {u["toolUseId"]: masking.rehydrate_json(u.get("input")) if masked else u.get("input") for u in uses}
@@ -515,6 +537,11 @@ def _index_of(messages: Sequence[Dict[str, Any]], message: Optional[Dict[str, An
 def claims_books_unchecked(answer: str, data: Sequence[Dict[str, Any]]) -> bool:
     """True when the answer says whether a bill is in the books and no tool looked at the books this turn."""
     return bool(_BOOKS_CLAIM.search(answer or "")) and not any(d.get("tool") in _BOOKS_TOOLS for d in data or [])
+
+
+def claims_card_unmade(answer: str, cards: Sequence[Dict[str, Any]]) -> bool:
+    """True when the answer says a card is shown to click and no card was made this turn."""
+    return bool(_CARD_CLAIM.search(answer or "")) and not cards
 
 
 def _law_verification(law_answer: Any) -> Dict[str, Any]:
