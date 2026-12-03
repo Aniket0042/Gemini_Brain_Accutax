@@ -1731,6 +1731,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <Sidebar
           onNewSession={handleClearConversation}
+          modelCatalog={modelCatalog}
+          model={model}
+          onModelChange={handleModelChange}
           chatHistory={historySections.inScope}
           otherScopeHistory={historySections.otherScope}
           scopeNames={currentScopeNames}
