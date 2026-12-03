@@ -128,6 +128,8 @@ class ToolContext:
     #: search_vat_kb for an outside AI host (the MCP connector): short rules and fewer passages
     #: (vat_kb.answer.compact_block) instead of the agent's full prompt block.
     compact_law: bool = False
+    #: Offer make_chart (agent/chart_tool.py) to this request. Off for the MCP connector, bots and scheduled runs.
+    chart_tool: bool = False
 
     def allows(self, name: str) -> bool:
         return self.allowed_tools is None or name in self.allowed_tools
@@ -195,7 +197,11 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
         from gemini_brain.invoicing import duplicate as sales_copy
         from gemini_brain.invoicing import finalise as sales_finalise
         out += [sales_draft.SPEC, sales_copy.SPEC, sales_customer.SPEC, sales_finalise.SPEC]
-    return [s for s in out if ctx.allows(s["toolSpec"]["name"]) and _write_allowed(s["toolSpec"]["name"], ctx)]
+    out = [s for s in out if ctx.allows(s["toolSpec"]["name"]) and _write_allowed(s["toolSpec"]["name"], ctx)]
+    if ctx.chart_tool:  # a control tool: every agent may use it, whatever its tool list
+        from gemini_brain.agent import chart_tool
+        out.append(chart_tool.SPEC)
+    return out
 
 
 def writes_offered(ctx: ToolContext) -> bool:
@@ -220,6 +226,11 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
     if ctx.authorize:
         ctx.authorize()
     params = params if isinstance(params, dict) else {}
+    if name == "make_chart":
+        from gemini_brain.agent import chart_tool
+        if not ctx.chart_tool:
+            return {"error": "Charts are not offered in this chat."}, False
+        return chart_tool.run(params), True
     if not ctx.allows(name):  # the model named a tool its agent was not offered
         return {"error": f"The tool {name!r} is not available to this agent."}, False
     if not _write_allowed(name, ctx):  # a write tool that was not offered to this request

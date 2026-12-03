@@ -1,0 +1,182 @@
+[
+ {
+  "question": "i want this graphical representation",
+  "expect_chart": true
+ },
+ {
+  "question": "can you put that in a picture",
+  "expect_chart": true
+ },
+ {
+  "question": "show me this visually",
+  "expect_chart": true
+ },
+ {
+  "question": "give me a visual of receivables by customer",
+  "expect_chart": true
+ },
+ {
+  "question": "draw it",
+  "expect_chart": true
+ },
+ {
+  "question": "plot revenue by month",
+  "expect_chart": true
+ },
+ {
+  "question": "I'd like to see the trend as a graph",
+  "expect_chart": true
+ },
+ {
+  "question": "make a diagram of expenses by category",
+  "expect_chart": true
+ },
+ {
+  "question": "how does that look on a chart",
+  "expect_chart": true
+ },
+ {
+  "question": "turn this into a graph",
+  "expect_chart": true
+ },
+ {
+  "question": "show me a bar graph of top suppliers",
+  "expect_chart": true
+ },
+ {
+  "question": "can I see this as a pie",
+  "expect_chart": true
+ },
+ {
+  "question": "visualise our cash position",
+  "expect_chart": true
+ },
+ {
+  "question": "represent these figures graphically",
+  "expect_chart": true
+ },
+ {
+  "question": "a picture of this please",
+  "expect_chart": true
+ },
+ {
+  "question": "عايز رسم بياني للمبيعات",
+  "expect_chart": true
+ },
+ {
+  "question": "اعرض لي المصروفات في مخطط",
+  "expect_chart": true
+ },
+ {
+  "question": "mujhe iska graph dikhao",
+  "expect_chart": true
+ },
+ {
+  "question": "isko chart me dikha do",
+  "expect_chart": true
+ },
+ {
+  "question": "muestrame esto en un grafico",
+  "expect_chart": true
+ },
+ {
+  "question": "show me revenue vs expenses as bars",
+  "expect_chart": true
+ },
+ {
+  "question": "illustrate the aged receivables",
+  "expect_chart": true
+ },
+ {
+  "question": "I want to see it, not read it",
+  "expect_chart": true
+ },
+ {
+  "question": "put the P&L into a waterfall",
+  "expect_chart": true
+ },
+ {
+  "question": "chart pls",
+  "expect_chart": true
+ },
+ {
+  "question": "grpah of sales by month",
+  "expect_chart": true
+ },
+ {
+  "question": "something I can show the board visually",
+  "expect_chart": true
+ },
+ {
+  "question": "display the top 5 customers as a donut",
+  "expect_chart": true
+ },
+ {
+  "question": "sales over time, line",
+  "expect_chart": true
+ },
+ {
+  "question": "can you visualize that for me",
+  "expect_chart": true
+ },
+ {
+  "question": "show me the chart of accounts",
+  "expect_chart": false
+ },
+ {
+  "question": "draw up an invoice for Acme for 5 hours",
+  "expect_chart": false
+ },
+ {
+  "question": "what is the VAT rate",
+  "expect_chart": false
+ },
+ {
+  "question": "list my unpaid bills",
+  "expect_chart": false
+ },
+ {
+  "question": "what is our revenue this year",
+  "expect_chart": false
+ },
+ {
+  "question": "export this to excel",
+  "expect_chart": false
+ },
+ {
+  "question": "download as PDF",
+  "expect_chart": false
+ },
+ {
+  "question": "who owes us money",
+  "expect_chart": false
+ },
+ {
+  "question": "create a quote for Beta LLC",
+  "expect_chart": false
+ },
+ {
+  "question": "how do I add an invoice",
+  "expect_chart": false
+ },
+ {
+  "question": "read the visual layout section of the FTA guide",
+  "expect_chart": false
+ },
+ {
+  "question": "what is the visual inspection rule for bills",
+  "expect_chart": false
+ },
+ {
+  "question": "explain bar code requirements on invoices",
+  "expect_chart": false
+ },
+ {
+  "question": "show me last month's P&L",
+  "expect_chart": false
+ },
+ {
+  "question": "send me a csv",
+  "expect_chart": false
+ }
+]
