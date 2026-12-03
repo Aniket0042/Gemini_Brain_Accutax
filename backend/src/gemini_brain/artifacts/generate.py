@@ -745,6 +745,7 @@ def render_xlsx(spec: Dict[str, Any]) -> bytes:
             data_ws.column_dimensions[get_column_letter(col_i)].width = max(10, min(50, w + 3))
 
     charts = spec.get("charts") or []
+    chart_ws = None
     if charts:
         chart_ws = wb.create_sheet(_safe_sheet_name("Charts", used_names))
         chart_ws.sheet_view.showGridLines = False
@@ -752,6 +753,13 @@ def render_xlsx(spec: Dict[str, Any]) -> bytes:
         for chart_spec in charts:
             used = _native_chart(chart_ws, chart_spec, cursor)
             cursor += max(used, 16) + 4
+
+    # Tab order: the tables first, then the charts, the summary last. The workbook opens on the first tab.
+    data_sheets = [ws for ws in wb.worksheets if ws is not summary and ws is not chart_ws]
+    wb._sheets = data_sheets + ([chart_ws] if chart_ws is not None else []) + [summary]
+    for ws in wb.worksheets:
+        ws.sheet_view.tabSelected = ws is wb.worksheets[0]
+    wb.active = 0
 
     out = io.BytesIO()
     wb.save(out)

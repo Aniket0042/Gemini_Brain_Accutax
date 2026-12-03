@@ -85,6 +85,15 @@ def test_xlsx_gets_one_sheet_per_table_plus_native_chart():
     assert len(charts_ws._charts) >= 1  # native, editable chart object — not a picture
 
 
+def test_xlsx_tabs_run_tables_then_charts_then_summary():
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(RENDERERS["xlsx"](_pl_spec())))
+    names = wb.sheetnames
+    assert names[-2:] == ["Charts", "Summary"] and set(names[:-2]) >= {"Monthly Breakdown", "Line Items"}
+    assert wb.active.title == names[0]
+
+
 def test_docx_keeps_both_tables():
     from docx import Document
 
