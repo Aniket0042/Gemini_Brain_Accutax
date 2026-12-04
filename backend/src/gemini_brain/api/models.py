@@ -107,6 +107,13 @@ class QueryRequest(BaseModel):
         ),
         examples=[None],
     )
+    want_title: bool = Field(
+        default=False,
+        description=(
+            "Set by the app on the first question of a new chat. The stream then also sends one "
+            "{\"type\": \"title\", \"title\": ...} event: a short topic name for the chat."
+        ),
+    )
     dismissed_findings: List[Annotated[str, Field(max_length=400)]] = Field(
         default_factory=list,
         max_length=1000,
@@ -703,11 +710,3 @@ class BotEventResponse(BaseModel):
     new_findings: int = 0
     quiet_hours: bool = False
     details: List[Dict[str, Any]] = Field(default_factory=list)
-
-
-class ChatTitleRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=4000, description="The first question of the chat.")
-
-
-class ChatTitleResponse(BaseModel):
-    title: str = Field(description="A short topic title for the chat, for the sidebar and header.")
