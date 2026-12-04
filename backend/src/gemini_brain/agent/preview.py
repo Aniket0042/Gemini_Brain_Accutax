@@ -337,7 +337,8 @@ def _status_and_notice(result: Any) -> tuple:
     if result.status == "deadline":
         return "degraded", build_notice("UPSTREAM_TIMEOUT", subject="your figures")
     if result.status != "ok":
-        return "failed", build_notice("MODEL_UNAVAILABLE", subject="your answer")
+        # The agent failed before answering: no table or figures are shown, so the notice must not promise any.
+        return "failed", build_notice("ANSWER_FAILED", subject="your answer")
     if any(call.get("error") == FIGURES_UNAVAILABLE for call in result.tool_calls):
         return "partial", build_notice(UNAVAILABLE, subject="your figures")
     return "ok", None

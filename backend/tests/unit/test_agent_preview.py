@@ -251,7 +251,7 @@ def test_multi_org_answers_carry_org_chips(monkeypatch):
 
 @pytest.mark.parametrize("status, calls, expected_status, code", [
     ("deadline", [], "degraded", "UPSTREAM_TIMEOUT"),
-    ("error", [], "failed", "MODEL_UNAVAILABLE"),
+    ("error", [], "failed", "ANSWER_FAILED"),
     ("ok", [{"name": "query_metrics", "ok": False,
              "error": "Figures are temporarily unavailable. Tell the user so; never estimate figures."}],
      "partial", "UPSTREAM_UNAVAILABLE"),
@@ -301,3 +301,11 @@ def test_a_reopened_thread_gets_its_meter(monkeypatch):
     monkeypatch.setattr(cw, "get_context_window_usage", lambda s, db_name="": {"used": 11000, "limit": 200000})
     out = routes.get_chat_session_messages(sid, current_user=TESTER)
     assert out.context_window == {"used": 11000, "limit": 200000}
+
+
+def test_a_failed_answer_promises_no_figures(monkeypatch):
+    monkeypatch.setattr(loop, "run_agent", lambda *a, **k: loop.AgentResult(answer="", status="error"))
+    notice = preview.answer("Revenue?", [24], lambda: {}, session_id=None, user_id=1)["notice"]
+    text = (notice["title"] + " " + notice["message"]).lower()
+    assert "no figures are shown" in text and "below" not in text and "complete and correct" not in text
+    assert notice["retryable"] is True and notice["suggestions"] == []

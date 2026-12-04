@@ -98,6 +98,15 @@ NOTICES: Dict[str, Dict[str, Any]] = {
             "Retry in about a minute",
         ],
     },
+    "ANSWER_FAILED": {
+        "kind": "failed",
+        "title": "I could not finish this answer",
+        "message": (
+            "The AI model stopped before it could answer, so no figures are shown. "
+            "Nothing was changed in your books. Try again, or pick another model."
+        ),
+        "suggestions": [],
+    },
     "DB_UNAVAILABLE": {
         "kind": "degraded",
         "title": "The database is unreachable",
