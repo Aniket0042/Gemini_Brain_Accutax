@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 
 // How many finished steps stay visible; older ones fold into an "N earlier steps" line.
@@ -43,11 +43,37 @@ export function ThinkingSteps({ steps, fallback = 'Reading your question' }) {
   );
 }
 
-/** Four dots that swap corners diagonally: the "working on it" mark beside the steps. */
+// The two "working on it" marks, shown in turn while an answer is worked out.
+const LOADERS = ['swap', 'orbit'];
+// How long each mark shows before the other takes over: two loops of either animation.
+const LOADER_TURN_MS = 4000;
+
+/**
+ * The "working on it" mark beside the steps. It starts on a random one of two
+ * animations and alternates between them:
+ *  - swap: four dots in a 2x2 grid that turns a quarter turn at a time, the diagonals trading places;
+ *  - orbit: three dots circling on a tilted ring, nearer dots larger, like a small 3D orbit.
+ */
 export function ThinkingDots() {
+  const [turn, setTurn] = useState(() => Math.floor(Math.random() * LOADERS.length));
+  useEffect(() => {
+    const id = setInterval(() => setTurn((n) => n + 1), LOADER_TURN_MS);
+    return () => clearInterval(id);
+  }, []);
+  const kind = LOADERS[turn % LOADERS.length];
   return (
     <span className="thinking-dots" aria-hidden="true">
-      <span /><span /><span /><span />
+      {kind === 'swap' ? (
+        <span key={turn} className="thinking-swap"><span className="thinking-swap-grid"><span /><span /><span /><span /></span></span>
+      ) : (
+        <span key={turn} className="thinking-orbit">
+          <span className="thinking-ring">
+            {[0, 120, 240].map((a) => (
+              <span key={a} className="thinking-orbit-arm" style={{ '--a': `${a}deg` }}><span /></span>
+            ))}
+          </span>
+        </span>
+      )}
     </span>
   );
 }
