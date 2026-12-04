@@ -1011,37 +1011,39 @@ h1, h2, h3, h4, h5 {
   height: 16px;
   animation: thinking-in 0.4s ease-out both;
 }
-/* swap: four small, faint dots in a tight 2x2 grid. The grid turns a quarter turn
-   at a time, drawing in as it turns, so each dot sweeps along an arc to the next
-   corner and the bright diagonal and the dim diagonal trade places. */
+/* swap: four small dots, all alike, in a tight 2x2 grid. The opposite corners swap
+   places by turning half a circle around the middle: first top-left with bottom-right,
+   then top-right with bottom-left. The other pair holds still meanwhile. */
 .thinking-swap {
   width: 11px;
   height: 11px;
   animation: thinking-in 0.4s ease-out both;
 }
-.thinking-swap-grid {
+.thinking-swap-pair {
   position: absolute;
   inset: 0;
-  animation: thinking-turn 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation: thinking-pair-a 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
-.thinking-swap-grid > span {
+.thinking-swap-pair + .thinking-swap-pair { animation-name: thinking-pair-b; }
+.thinking-swap-pair > span {
   position: absolute;
   width: 4px;
   height: 4px;
   border-radius: 50%;
   background: var(--accent);
-  opacity: 0.65;
+  opacity: 0.7;
 }
-.thinking-swap-grid > span:nth-child(1) { top: 0; left: 0; }
-.thinking-swap-grid > span:nth-child(2) { bottom: 0; right: 0; }
-.thinking-swap-grid > span:nth-child(3) { top: 0; right: 0; opacity: 0.3; }
-.thinking-swap-grid > span:nth-child(4) { bottom: 0; left: 0; opacity: 0.3; }
-@keyframes thinking-turn {
-  0%        { transform: rotate(0deg) scale(1); }
-  17%       { transform: rotate(45deg) scale(0.75); }
-  34%, 50%  { transform: rotate(90deg) scale(1); }
-  67%       { transform: rotate(135deg) scale(0.75); }
-  84%, 100% { transform: rotate(180deg) scale(1); }
+.thinking-swap-pair:first-child > span:nth-child(1) { top: 0; left: 0; }
+.thinking-swap-pair:first-child > span:nth-child(2) { bottom: 0; right: 0; }
+.thinking-swap-pair + .thinking-swap-pair > span:nth-child(1) { top: 0; right: 0; }
+.thinking-swap-pair + .thinking-swap-pair > span:nth-child(2) { bottom: 0; left: 0; }
+@keyframes thinking-pair-a {
+  0%        { transform: rotate(0deg); }
+  40%, 100% { transform: rotate(180deg); }
+}
+@keyframes thinking-pair-b {
+  0%, 50%   { transform: rotate(0deg); }
+  90%, 100% { transform: rotate(180deg); }
 }
 /* orbit: three dots on a ring tilted away from the viewer, spinning in 3D. The
    perspective makes the nearer dot larger; each dot turns back to face the viewer. */

@@ -51,7 +51,7 @@ const LOADER_TURN_MS = 4000;
 /**
  * The "working on it" mark beside the steps. It starts on a random one of two
  * animations and alternates between them:
- *  - swap: four dots in a 2x2 grid that turns a quarter turn at a time, the diagonals trading places;
+ *  - swap: four alike dots in a 2x2 grid; opposite corners take turns to swap places by a half turn;
  *  - orbit: three dots circling on a tilted ring, nearer dots larger, like a small 3D orbit.
  */
 export function ThinkingDots() {
@@ -64,7 +64,10 @@ export function ThinkingDots() {
   return (
     <span className="thinking-dots" aria-hidden="true">
       {kind === 'swap' ? (
-        <span key={turn} className="thinking-swap"><span className="thinking-swap-grid"><span /><span /><span /><span /></span></span>
+        <span key={turn} className="thinking-swap">
+          <span className="thinking-swap-pair"><span /><span /></span>
+          <span className="thinking-swap-pair"><span /><span /></span>
+        </span>
       ) : (
         <span key={turn} className="thinking-orbit">
           <span className="thinking-ring">
