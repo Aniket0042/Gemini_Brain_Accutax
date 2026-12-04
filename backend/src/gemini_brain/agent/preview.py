@@ -64,17 +64,77 @@ _DOC_WORDS = {
 }
 
 
+#: Period presets, as a person would say them ("for last quarter").
+_PERIOD_WORDS = {
+    "today": "today", "this_month": "this month", "last_month": "last month", "this_quarter": "this quarter",
+    "last_quarter": "last quarter", "ytd": "the year to date", "last_year": "last year",
+    "last_12_months": "the last 12 months",
+}
+_GRANULARITY_WORDS = {"day": "day by day", "week": "week by week", "month": "month by month",
+                      "quarter": "quarter by quarter", "year": "year by year"}
+
+
+def _day(value: Any) -> str:
+    """'2025-03-31' as '31 Mar 2025'; anything else as given."""
+    import datetime as dt
+    try:
+        d = dt.date.fromisoformat(str(value).strip()[:10])
+    except ValueError:
+        return str(value)
+    return f"{d.day} {d.strftime('%b %Y')}"
+
+
+def _period_words(params: Dict[str, Any]) -> str:
+    """'for last quarter', 'from 1 Jan 2025 to 31 Mar 2025', 'as of 31 Dec 2025', or '' when no period was given."""
+    period = params.get("period")
+    if isinstance(period, dict):
+        preset = period.get("preset")
+        if preset in _PERIOD_WORDS:
+            return "for " + _PERIOD_WORDS[preset]
+        if period.get("start") and period.get("end"):
+            return f"from {_day(period['start'])} to {_day(period['end'])}"
+    if params.get("as_of"):
+        return "as of " + _day(params["as_of"])
+    return ""
+
+
+def _group_words(params: Dict[str, Any]) -> str:
+    """'by customer', 'by customer and age' from group_by members like 'receivables.customer_name'."""
+    group = params.get("group_by")
+    if not isinstance(group, (list, tuple)):
+        return ""
+    names = []
+    for member in group[:2]:
+        name = str(member).split(".")[-1]
+        name = name[:-5] if name.endswith("_name") else name
+        name = {"aging_bucket": "age", "document_date": "date"}.get(name, name)
+        if name:
+            names.append(name.replace("_", " "))
+    return ("by " + " and ".join(names)) if names else ""
+
+
 def step_label(name: str, params: Any) -> str:
-    """A short, plain-English status line for one tool call, shown while the answer is being worked out."""
+    """A short, plain-English status line for one tool call, shown while the answer is being worked out.
+    Built from the tool's own parameters by fixed rules: no model writes it."""
     label = _STEP.get(name, "Working on it")
     if isinstance(params, dict):
         view, kind = params.get("view"), params.get("type")
-        if name == "query_metrics" and view:
-            label = "Pulling your " + _VIEW_WORDS.get(str(view), str(view).replace("_", " ") + " figures")
-        elif name == "list_documents" and kind:
-            label = "Looking through your " + _DOC_WORDS.get(str(kind), str(kind).replace("_", " "))
+        extras = [_group_words(params)] if name in ("query_metrics", "list_documents") else []
+        if name == "query_metrics":
+            if view:
+                label = "Pulling your " + _VIEW_WORDS.get(str(view), str(view).replace("_", " ") + " figures")
+            if params.get("granularity") in _GRANULARITY_WORDS:
+                extras.append(_GRANULARITY_WORDS[params["granularity"]])
+            extras.append(_period_words(params))
+        elif name == "list_documents":
+            if kind:
+                label = "Looking through your " + _DOC_WORDS.get(str(kind), str(kind).replace("_", " "))
+            extras.append(_period_words(params))
+        elif name == "cash_forecast" and isinstance(params.get("weeks"), int) and params["weeks"] > 0:
+            extras.append(f"for the next {params['weeks']} weeks")
         elif view or kind:
             label += f": {str(view or kind).replace('_', ' ')}"
+        label = " ".join([label] + [e for e in extras if e])
     return label + "…"
 
 
