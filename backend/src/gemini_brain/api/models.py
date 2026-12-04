@@ -705,3 +705,9 @@ class BotEventResponse(BaseModel):
     details: List[Dict[str, Any]] = Field(default_factory=list)
 
 
+class ChatTitleRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=4000, description="The first question of the chat.")
+
+
+class ChatTitleResponse(BaseModel):
+    title: str = Field(description="A short topic title for the chat, for the sidebar and header.")

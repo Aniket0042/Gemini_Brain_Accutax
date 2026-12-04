@@ -51,6 +51,8 @@ from gemini_brain.api.models import (
     ChatSessionListResponse,
     ChatMessageSchema,
     ChatMessageListResponse,
+    ChatTitleRequest,
+    ChatTitleResponse,
     UploadConfig,
     UploadInfo,
 )
@@ -591,6 +593,19 @@ def get_chat_session_messages(
         messages=[ChatMessageSchema(**m) for m in messages],
         context_window=get_context_window_usage(session_id),
     )
+
+
+@router.post(
+    "/chat-title",
+    response_model=ChatTitleResponse,
+    tags=["Chat Sessions"],
+    summary="A short title for a chat, from its first question",
+)
+def chat_title(payload: ChatTitleRequest, current_user: CurrentUser = Depends(get_current_user)) -> ChatTitleResponse:
+    """Names a chat by its topic ("Monthly profit and loss, FY2026"). Falls back to a tidied question if the model is
+    unavailable, so it always answers. Only the question is used; card numbers are removed first."""
+    from gemini_brain.agent import chat_title as chat_title_mod
+    return ChatTitleResponse(title=chat_title_mod.make_title(payload.question))
 
 
 @router.post(
