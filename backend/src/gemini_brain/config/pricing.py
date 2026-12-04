@@ -37,6 +37,12 @@ BEDROCK_MODEL_PRICING: dict[str, dict[str, float]] = {
     "gemma-3-27b":       {"input": 0.23, "output":  0.38},
     # US/global list price after the 30 Jul 2026 cut; India (in.) profile price not yet confirmed.
     "gpt-5.6-luna":      {"input": 0.20, "output":  1.20},
+    # Gemini API paid tier, Dec 2026 (third-party listings; check ai.google.dev/pricing). Gemma 4 has no confirmed
+    # paid price: Hydrogen's rate is used so usage limits do not treat it as free.
+    "gemini-4-neon":     {"input": 3.00, "output": 15.00},
+    "gemini-4-carbon":   {"input": 4.00, "output": 20.00},
+    "gemini-4-hydrogen": {"input": 1.50, "output":  7.50},
+    "gemma-4":           {"input": 1.50, "output":  7.50},
     "_default":          {"input": 3.00, "output": 15.00},
 }
 

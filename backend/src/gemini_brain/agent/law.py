@@ -95,7 +95,8 @@ def answer(question: str, messages: List[Dict[str, Any]], brief: bool = False,
         if not vat.model_id:
             return None
         system = vat.system + BRIEF_LAW if brief and isinstance(vat.system, str) else vat.system
-        adapter = BedrockAdapter(model_id or vat.model_id, label="agent-law")
+        from gemini_brain.reasoning.openai_compat_client import make_adapter
+        adapter = make_adapter(model_id or vat.model_id, label="agent-law", bedrock_cls=BedrockAdapter)
         text = adapter.converse(system, messages, max_tokens=vat.max_tokens, purpose="agent_law")
         answer_text, report = _checked_citations(tidy_answer(text or ""), vat.blocks)
         return LawAnswer(answer=answer_text, usage=adapter.get_token_usage(), blocks=vat.blocks)

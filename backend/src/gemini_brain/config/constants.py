@@ -28,6 +28,12 @@ GEMMA3_27B_ID: str = "google.gemma-3-27b-it"
 #: OpenAI GPT-5.6 Luna, India geographic profile (Mumbai/Hyderabad). Not yet verified from the VM;
 #: override with AGENT_LUNA_MODEL_ID.
 LUNA_ID: str = "in.openai.gpt-5.6-luna"
+#: Google's Gemini API, not Bedrock ("gemini-api/" routes the call to reasoning/openai_compat_client.py).
+GEMMA4_26B_ID: str = "gemini-api/gemma-4-26b-a4b-it"
+GEMMA4_31B_ID: str = "gemini-api/gemma-4-31b-it"
+GEMINI4_NEON_ID: str = "gemini-api/gemini-4-neon"
+GEMINI4_CARBON_ID: str = "gemini-api/gemini-4-carbon"
+GEMINI4_HYDROGEN_ID: str = "gemini-api/gemini-4-hydrogen"
 #: Legacy; no longer selected anywhere. Kept so old traces still price and label correctly.
 SONNET35_ID: str = "apac.anthropic.claude-3-5-sonnet-20241022-v2:0"
 
@@ -40,6 +46,11 @@ MODEL_LABELS: tuple[tuple[str, str], ...] = (
     ("claude-3-5-sonnet", "Claude Sonnet 3.5"),
     ("claude-3-haiku", "Claude Haiku 3"),
     ("gpt-5.6-luna", "GPT-5.6 Luna"),
+    ("gemma-4-26b", "Gemma 4 26B"),
+    ("gemma-4-31b", "Gemma 4 31B"),
+    ("gemini-4-neon", "Gemini 4 Neon"),
+    ("gemini-4-carbon", "Gemini 4 Carbon"),
+    ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
     ("gemma-3-27b", "Gemma 3 27B"),
     ("gemma", "Gemma"),
 )

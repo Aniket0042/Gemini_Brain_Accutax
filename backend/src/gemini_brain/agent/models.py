@@ -14,7 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence
 
-from gemini_brain.config.constants import GEMMA3_27B_ID, HAIKU3_ID, HAIKU45_ID, LUNA_ID, SONNET5_ID
+from gemini_brain.config.constants import (
+    GEMINI4_CARBON_ID, GEMINI4_HYDROGEN_ID, GEMINI4_NEON_ID, GEMMA3_27B_ID, GEMMA4_26B_ID, GEMMA4_31B_ID, HAIKU3_ID,
+    HAIKU45_ID, LUNA_ID, SONNET5_ID,
+)
 from gemini_brain.config.pricing import bedrock_price_for_model
 from gemini_brain.config.settings import settings
 
@@ -45,7 +48,7 @@ class AgentModel:
             "key": self.key,
             "label": self.label,
             "description": f"{self.tier}. {self.description}",
-            "provider": "bedrock",
+            "provider": "google" if self.bedrock_id().startswith(_GOOGLE_PREFIX) else "bedrock",
             "supports": ["tools"],
             "efforts": [],
             "cost_per_mtok": {"input": rates["input"], "output": rates["output"]},
@@ -70,8 +73,21 @@ MODELS: Sequence[AgentModel] = (
     AgentModel("luna", "GPT-5.6 Luna", "Cheapest",
                "OpenAI's low-cost model; about a fifth of Haiku 4.5's price, for lookups and lists.", LUNA_ID,
                cache=False),
+    # Google's Gemini API, not Bedrock (ids "gemini-api/...": reasoning/openai_compat_client.py). These models get
+    # extra Gemini-only instructions after the shared system prompt (agent/prompt_gemini.py); Claude's never change.
+    AgentModel("gemma-4", "Gemma 4 26B", "Open model",
+               "Google's open model (mixture of experts, fast); for lookups and lists.", GEMMA4_26B_ID, cache=False),
+    AgentModel("gemma-4-31b", "Gemma 4 31B", "Open model",
+               "Google's largest open model; slower than Gemma 4 26B.", GEMMA4_31B_ID, cache=False),
+    AgentModel("gemini-4-neon", "Gemini 4 Neon", "Balanced",
+               "Google's balanced model; strong at multi-step tool use.", GEMINI4_NEON_ID, cache=False),
+    AgentModel("gemini-4-carbon", "Gemini 4 Carbon", "Most capable",
+               "Google's top model; about twice Sonnet 5's price.", GEMINI4_CARBON_ID, cache=False),
+    AgentModel("gemini-4-hydrogen", "Gemini 4 Hydrogen", "Fast",
+               "Google's fast, low-cost model; for lookups and lists.", GEMINI4_HYDROGEN_ID, cache=False),
 )
 DEFAULT_KEY = "sonnet-5"
+_GOOGLE_PREFIX = "gemini-api/"
 #: Picker keys whose Bedrock id a setting can replace (a newer version or another region's profile).
 _OVERRIDES = {"gemma-3": "agent_gemma_model_id", "luna": "agent_luna_model_id"}
 _BY_KEY = {m.key: m for m in MODELS}
@@ -118,4 +134,4 @@ def caches(model_id: str) -> bool:
         if model_id in (m.model_id, m.bedrock_id()):
             return m.cache
     lowered = (model_id or "").lower()
-    return not any(name in lowered for name in ("claude-3-haiku", "gemma", "openai"))
+    return not any(name in lowered for name in ("claude-3-haiku", "gemma", "openai", "gemini"))

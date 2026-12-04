@@ -10,6 +10,10 @@ Run on the VM from the backend folder (uses the app's .env region and AWS creden
     python scripts/ops/check_model_tools.py in.openai.gpt-5.6-luna
     python scripts/ops/check_model_tools.py google.gemma-3-27b-it
     python scripts/ops/check_model_tools.py google.gemma-4-31b --region us-east-1
+    python scripts/ops/check_model_tools.py gemini-api/gemma-4-26b-a4b-it     # Google's Gemini API (GEMINI_API_KEY)
+
+"gemini-api/..." ids go through the agent's own OpenAI-style adapter (reasoning/openai_compat_client.py), so the
+check covers the same conversion the agent uses, including the Gemini-only prompt lines.
 
 Exit code 0 = the model can be offered (after the replay set); 1 = it cannot.
 """
@@ -47,6 +51,15 @@ def _client(region: str):
                         config=Config(read_timeout=60, retries={"max_attempts": 1}))
 
 
+class _GoogleClient:
+    """Converse-shaped calls through the agent's OpenAI-style adapter."""
+
+    def converse(self, modelId, system, messages, toolConfig, inferenceConfig):
+        from gemini_brain.reasoning.openai_compat_client import OpenAICompatAdapter
+        return OpenAICompatAdapter(modelId, label="check").converse_with_tools(
+            system, messages, toolConfig["tools"], max_tokens=inferenceConfig["maxTokens"], purpose="check")
+
+
 def _call(client, model_id: str, messages, system, tools):
     started = time.time()
     resp = client.converse(modelId=model_id, system=system, messages=messages,
@@ -59,7 +72,7 @@ def main() -> int:
     parser.add_argument("model_id")
     parser.add_argument("--region", default="", help="Bedrock region; default BEDROCK_REGION from .env")
     args = parser.parse_args()
-    client = _client(args.region)
+    client = _GoogleClient() if args.model_id.startswith("gemini-api/") else _client(args.region)
     messages = [{"role": "user", "content": [{"text": QUESTION}]}]
 
     # 1. Converse with a tool: the model should ask for get_revenue(year=2025).
@@ -90,6 +103,10 @@ def main() -> int:
     print("   figure in answer: " + ("yes" if ok else "NO"))
 
     # 3. Prompt caching (only informs the cache flag in agent/models.py; not required).
+    if isinstance(client, _GoogleClient):
+        print("3. cache point: not used for Google models")
+        print("PASS" if ok else "FAIL")
+        return 0 if ok else 1
     try:
         _call(client, args.model_id, messages[:1], [{"text": SYSTEM}, {"cachePoint": {"type": "default"}}], [TOOL])
         print("3. cache point: accepted")
