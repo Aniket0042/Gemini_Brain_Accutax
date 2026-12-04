@@ -996,27 +996,40 @@ h1, h2, h3, h4, h5 {
 }
 .thinking-more:hover { color: var(--ink-soft); text-decoration: underline; }
 .thinking-dots {
+  position: relative;
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
 }
+/* Four dots on the corners of a small square. The two diagonals take turns
+   swapping corners: top-left with bottom-right, then top-right with bottom-left. */
 .thinking-dots > span {
-  width: 5px;
-  height: 5px;
+  position: absolute;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  animation: thinking-dot 1.2s ease-in-out infinite;
+  animation: thinking-diag-a 2s ease-in-out infinite;
 }
-.thinking-dots > span:nth-child(2) { animation-delay: 0.15s; }
-.thinking-dots > span:nth-child(3) { animation-delay: 0.3s; }
-.thinking-dots > span:nth-child(4) { animation-delay: 0.45s; }
-@keyframes thinking-dot {
-  0%, 70%, 100% { transform: translateY(0) scale(0.75); opacity: 0.35; }
-  35% { transform: translateY(-3px) scale(1); opacity: 1; }
+.thinking-dots > span:nth-child(1) { top: 8px;  left: 8px;  --dx: 10px;  --dy: 10px; }
+.thinking-dots > span:nth-child(2) { top: 18px; left: 18px; --dx: -10px; --dy: -10px; }
+.thinking-dots > span:nth-child(3) { top: 8px;  left: 18px; --dx: -10px; --dy: 10px;
+                                     opacity: 0.55; animation-name: thinking-diag-b; }
+.thinking-dots > span:nth-child(4) { top: 18px; left: 8px;  --dx: 10px;  --dy: -10px;
+                                     opacity: 0.55; animation-name: thinking-diag-b; }
+@keyframes thinking-diag-a {
+  0%       { transform: translate(0, 0) scale(1); }
+  10%      { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2)) scale(0.55); }
+  20%, 50% { transform: translate(var(--dx), var(--dy)) scale(1); }
+  60%      { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2)) scale(0.55); }
+  70%, 100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes thinking-diag-b {
+  0%, 25%  { transform: translate(0, 0) scale(1); }
+  35%      { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2)) scale(0.55); }
+  45%, 75% { transform: translate(var(--dx), var(--dy)) scale(1); }
+  85%      { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2)) scale(0.55); }
+  95%, 100% { transform: translate(0, 0) scale(1); }
 }
 @keyframes thinking-shimmer {
   from { background-position: 100% 0; }

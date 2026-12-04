@@ -43,7 +43,7 @@ export function ThinkingSteps({ steps, fallback = 'Reading your question' }) {
   );
 }
 
-/** Four dots that rise and glow in a wave: the "working on it" mark beside the steps. */
+/** Four dots that swap corners diagonally: the "working on it" mark beside the steps. */
 export function ThinkingDots() {
   return (
     <span className="thinking-dots" aria-hidden="true">
