@@ -929,6 +929,88 @@ h1, h2, h3, h4, h5 {
   40% { transform: scale(1); }
 }
 
+/* ── Thinking steps (live progress while an answer is worked out) ──
+   Finished steps are faint; the current one shimmers, like a thought in progress. */
+.thinking-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  min-width: 0;
+}
+.thinking-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--ink-faint);
+  animation: thinking-in 0.35s ease-out both;
+}
+.thinking-step + .thinking-step::before {
+  content: '';
+  position: absolute;
+  left: 6.5px;
+  top: -8px;
+  height: 9px;
+  width: 1px;
+  background: var(--border);
+}
+.thinking-mark {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-faint);
+}
+.thinking-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: thinking-pulse 1.4s ease-in-out infinite;
+}
+.thinking-shimmer {
+  color: var(--ink-soft);
+  background: linear-gradient(90deg, var(--ink-faint) 0%, var(--ink-faint) 38%, var(--ink) 50%,
+                              var(--ink-faint) 62%, var(--ink-faint) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: thinking-shimmer 2.2s linear infinite;
+}
+.thinking-more {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0 0 0 24px;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.thinking-more:hover { color: var(--ink-soft); text-decoration: underline; }
+@keyframes thinking-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+@keyframes thinking-pulse {
+  0%, 100% { transform: scale(0.7); opacity: 0.45; }
+  50% { transform: scale(1); opacity: 1; }
+}
+@keyframes thinking-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-shimmer { -webkit-text-fill-color: currentColor; background: none; }
+}
+
 /* One universal rule rather than a maintained list of class names — every
    transition and animation in the app is caught automatically, including
    anything added after this comment. */

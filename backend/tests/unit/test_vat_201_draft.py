@@ -243,7 +243,7 @@ def test_agent_registration_and_catalog_checks(monkeypatch):
     ctx = tools.ToolContext(organization_ids=[24], subject="t", deadline=1e12)
 
     # 1. Preview label
-    assert preview.step_label("vat_201_draft", {}) == "Drafting the VAT 201 return…"
+    assert preview.step_label("vat_201_draft", {}) == "Drafting your VAT 201 return…"
 
     # 2. Offer tool when both sales and purchases are in catalog
     def _v(name):

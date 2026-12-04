@@ -1336,7 +1336,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       role: 'assistant',
       isStreaming: true,
       streamingText: '',
-      latestStatus: 'Understanding request',
+      latestStatus: 'Reading your question…',
       responseData: null,
       timestamp: Date.now(),
       ...(cardsRemoved ? { sensitiveRemoved: ['CARD'] } : {}),
