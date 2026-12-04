@@ -238,7 +238,7 @@ const AssistantResponseCard = ({
           const working = msg.isStreaming && !msg.responseData;
           const steps = msg.agentRun || !working ? [] : (msg.agentSteps || []).filter(Boolean);
           if (!steps.length) return null;
-          return <ThinkingSteps steps={steps} />;
+          return <ThinkingSteps steps={steps} times={msg.agentStepTimes} />;
         })()}
 
         {/* Assistant Main Content Card */}
@@ -506,7 +506,7 @@ export const ResponseView = ({ conversation, isLoading, streamLogs, activeTenant
           return (
             <div key={idx} style={{ ...styles.minimalLoaderContainer, alignItems: 'flex-start', gap: '6px' }}>
               <ThinkingDots />
-              <ThinkingSteps steps={(msg.agentSteps || []).filter(Boolean)} fallback={statusText} />
+              <ThinkingSteps steps={(msg.agentSteps || []).filter(Boolean)} times={msg.agentStepTimes} fallback={statusText} />
             </div>
           );
         }

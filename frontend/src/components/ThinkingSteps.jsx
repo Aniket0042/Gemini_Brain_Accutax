@@ -4,13 +4,20 @@ import { Check } from 'lucide-react';
 // How many finished steps stay visible; older ones fold into an "N earlier steps" line.
 const SHOW_DONE = 3;
 
+// How long a finished step took: the gap to the next step's arrival, as "3s". Under a second shows nothing.
+function took(times, i) {
+  if (!times || times[i] == null || times[i + 1] == null) return '';
+  const seconds = Math.round((times[i + 1] - times[i]) / 1000);
+  return seconds >= 1 ? `${seconds}s` : '';
+}
+
 /**
  * The live "thinking" trail shown while an answer is being worked out.
  * Finished steps are faint with a small check; the current step shimmers.
  * Every step keeps its index as its key, so when a new step arrives only the
  * new line animates in, and the previous one quietly turns into a finished step.
  */
-export function ThinkingSteps({ steps, fallback = 'Reading your question' }) {
+export function ThinkingSteps({ steps, times, fallback = 'Reading your question' }) {
   const [expanded, setExpanded] = useState(false);
   const list = (steps && steps.length ? steps : [fallback])
     .filter(Boolean)
@@ -36,6 +43,7 @@ export function ThinkingSteps({ steps, fallback = 'Reading your question' }) {
               {current ? <span className="thinking-pulse" /> : <Check size={11} strokeWidth={2.25} />}
             </span>
             <span className={current ? 'thinking-shimmer' : undefined}>{step}</span>
+            {!current && took(times, i) && <span className="thinking-time">{took(times, i)}</span>}
           </div>
         );
       })}
