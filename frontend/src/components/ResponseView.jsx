@@ -9,6 +9,7 @@ import { AgentBadge } from './AgentsPanel';
 import BotIntroMessage from './bots/BotIntroMessage';
 import { allBotAgents } from './bots/botText';
 import { AgentRunCard } from './AgentRun';
+import { ThinkingSteps } from './ThinkingSteps';
 import { citationSources, linkCitations, citationLinkRenderer } from './citations';
 import { MarkdownLink } from './markdownLinks';
 import { SortableMarkdownTable } from './SortableMarkdownTable';
@@ -25,10 +26,10 @@ import { ApiTraceCard } from './ApiTraceCard';
 import { LlmTraceCard } from './LlmTraceCard';
 import { MessageAttachments } from './AttachmentChips';
 import { 
-  Sparkles, ShieldAlert, Code2, Layers, 
+  Sparkles, ShieldAlert, Code2, 
   ChevronDown, ChevronUp, Copy, Check, 
   RotateCw, Clock, DollarSign, Database, Server,
-  Sparkles as AssistantMark, Share, Edit2, FileText, CheckCircle2,
+  Sparkles as AssistantMark, Share, Edit2, FileText,
   Zap, HardDrive, BarChart3, Search, Bot
 } from 'lucide-react';
 
@@ -240,22 +241,7 @@ const AssistantResponseCard = ({
           const working = msg.isStreaming && !msg.responseData;
           const steps = msg.agentRun || !working ? [] : (msg.agentSteps || []).filter(Boolean);
           if (!steps.length) return null;
-          return (
-            <div style={styles.agentStepsWrapper}>
-              <div style={styles.agentStepsHeader}>
-                <Layers size={12} />
-                AGENT STEPS
-              </div>
-              <div style={styles.agentStepsList}>
-                {steps.map((step, i) => (
-                  <div key={`${step}-${i}`} style={styles.agentStepItem}>
-                    <CheckCircle2 size={14} color="var(--accent)" />
-                    <span style={styles.stepTitle}>{step}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
+          return <ThinkingSteps steps={steps} />;
         })()}
 
         {/* Assistant Main Content Card */}
@@ -520,21 +506,14 @@ export const ResponseView = ({ conversation, isLoading, streamLogs, activeTenant
 
         if (isStreaming && !hasContent) {
           const latestLog = streamLogs && streamLogs.length > 0 ? streamLogs[streamLogs.length - 1] : null;
-          const statusText = msg.latestStatus || latestLog?.status || 'Understanding request';
+          const statusText = msg.latestStatus || latestLog?.status || 'Reading your question';
 
           return (
-            <div key={idx} style={styles.minimalLoaderContainer}>
+            <div key={idx} style={{ ...styles.minimalLoaderContainer, alignItems: 'flex-start' }}>
               <div style={styles.loaderIconBox}>
                 <Sparkles size={18} color="var(--accent)" className="gemini-sparkle-spin" />
               </div>
-              <div style={styles.loaderTextGroup}>
-                <span style={styles.loaderStatusText}>{statusText}</span>
-                <div className="gemini-dots">
-                  <span className="gemini-dot" />
-                  <span className="gemini-dot" />
-                  <span className="gemini-dot" />
-                </div>
-              </div>
+              <ThinkingSteps steps={(msg.agentSteps || []).filter(Boolean)} fallback={statusText} />
             </div>
           );
         }
@@ -665,37 +644,6 @@ const styles = {
     padding: '16px',
     boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
   },
-  agentStepsWrapper: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    marginBottom: '4px',
-    paddingLeft: '4px',
-  },
-  agentStepsHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    color: 'var(--accent-ink)',
-    letterSpacing: '0.05em',
-  },
-  agentStepsList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  agentStepItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  stepTitle: {
-    fontSize: '0.85rem',
-    color: 'var(--ink)',
-    fontWeight: 500,
-  },
   stepDesc: {
     fontSize: '0.85rem',
     color: 'var(--ink-soft)',
@@ -725,17 +673,6 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  loaderTextGroup: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '4px',
-  },
-  loaderStatusText: {
-    fontSize: '0.95rem',
-    fontWeight: 600,
-    color: 'var(--ink)',
-    letterSpacing: '-0.01em',
   },
   // No marginTop here — assistantContentCol's own flex `gap` already spaces
   // every child consistently. Adding a second margin on top of that gap was

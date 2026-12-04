@@ -27,8 +27,8 @@ def _fake_answer(calls):
     def answer(question, orgs, org_meta, *, session_id, user_id, db_name="", progress=None, brief=False, **_):
         calls.append({"question": question, "orgs": orgs, "session_id": session_id, "user_id": user_id})
         if progress:
-            progress("Fetching figures: pnl…")
-            progress("Listing documents: bills…")
+            progress("Pulling your profit and loss…")
+            progress("Looking through your bills…")
         return {"answer": "Org One revenue was AED 5,809,352.", "status": "ok",
                 "token_usage": {"llm_calls": 2, "cost_usd": 0.02},
                 "routing_info": {"type": 1, "type_label": "Figures (governed metrics)", "path": "agent_tools"},
@@ -50,8 +50,8 @@ def test_stream_route_sends_a_status_per_tool_then_the_answer(monkeypatch):
     monkeypatch.setattr(routes.agent_preview, "answer", _fake_answer([]))
     payload = QueryRequest(query="Revenue?", model="sonnet-5", organization_id=24)
     events = [json.loads(e[len("data: "):]) for e in routes._agent_events(payload, TESTER, [24])]
-    assert [e.get("status") for e in events[:-1]] == ["Reading your question…", "Fetching figures: pnl…",
-                                                      "Listing documents: bills…"]
+    assert [e.get("status") for e in events[:-1]] == ["Reading your question…", "Pulling your profit and loss…",
+                                                      "Looking through your bills…"]
     assert events[-1]["final_result"]["answer"].startswith("Org One revenue")
 
 
@@ -85,9 +85,9 @@ def test_answer_saves_the_turn_and_reports_the_route(monkeypatch):
 
 
 def test_step_labels():
-    assert preview.step_label("query_metrics", {"view": "balance_sheet"}) == "Fetching figures: balance sheet…"
-    assert preview.step_label("list_documents", {"type": "open_receivables"}) == "Listing documents: open receivables…"
-    assert preview.step_label("search_vat_kb", {"question": "x"}) == "Searching UAE VAT law…"
+    assert preview.step_label("query_metrics", {"view": "balance_sheet"}) == "Pulling your balance sheet…"
+    assert preview.step_label("list_documents", {"type": "open_receivables"}) == "Looking through your unpaid customer invoices…"
+    assert preview.step_label("search_vat_kb", {"question": "x"}) == "Looking up UAE VAT law…"
 
 
 def test_answer_returns_cube_and_model_traces_for_the_trace_cards(monkeypatch):
@@ -185,8 +185,8 @@ def test_a_plain_question_gets_no_file(monkeypatch):
 
 
 def test_cash_forecast_step_label():
-    assert preview.step_label("cash_forecast", {"weeks": 8}) == "Projecting cash…"
-    assert preview.step_label("list_documents", {"type": "journal_lines"}) == "Listing documents: journal lines…"
+    assert preview.step_label("cash_forecast", {"weeks": 8}) == "Projecting your cash flow…"
+    assert preview.step_label("list_documents", {"type": "journal_lines"}) == "Looking through your journal lines…"
 
 
 def test_every_user_is_answered_by_the_agent_whatever_model_they_send(monkeypatch):

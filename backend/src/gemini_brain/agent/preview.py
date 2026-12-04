@@ -21,40 +21,60 @@ logger = logging.getLogger("gemini_brain.agent.preview")
 PRIMARY_LABEL = "Accutax AI"
 
 _STEP = {
-    "query_metrics": "Fetching figures",
-    "list_documents": "Listing documents",
-    "cash_forecast": "Projecting cash",
-    "search_vat_kb": "Searching UAE VAT law",
+    "query_metrics": "Pulling your figures",
+    "list_documents": "Looking through your documents",
+    "cash_forecast": "Projecting your cash flow",
+    "search_vat_kb": "Looking up UAE VAT law",
     "app_guide": "Checking the Accutax guide",
-    "review_vat": "Reviewing bills",
-    "vat_return": "Working out the VAT return",
-    "vat_201_draft": "Drafting the VAT 201 return",
+    "review_vat": "Reviewing your bills for VAT issues",
+    "vat_return": "Working out your VAT return",
+    "vat_201_draft": "Drafting your VAT 201 return",
     "vat_penalty": "Calculating the penalty",
-    "read_document": "Reading the file",
-    "list_inbox_documents": "Checking the Accutax inbox",
+    "read_document": "Reading your file",
+    "list_inbox_documents": "Checking your Accutax inbox",
     "read_inbox_document": "Reading an inbox document",
     "search_mail": "Searching your Gmail",
     "read_mail": "Reading an email",
-    "read_mail_attachment": "Reading an email attachment",
-    "draft_email": "Preparing a Gmail draft",
+    "read_mail_attachment": "Opening an email attachment",
+    "draft_email": "Writing a Gmail draft",
     "organize_mail": "Preparing a Gmail change",
-    "export_mail_attachments": "Preparing a ZIP of attachments",
+    "export_mail_attachments": "Packing attachments into a ZIP",
     "outlook_search_mail": "Searching your Outlook",
     "outlook_read_mail": "Reading an Outlook email",
-    "outlook_read_attachment": "Reading an Outlook attachment",
-    "outlook_draft_email": "Preparing an Outlook draft",
+    "outlook_read_attachment": "Opening an Outlook attachment",
+    "outlook_draft_email": "Writing an Outlook draft",
     "outlook_organize_mail": "Preparing an Outlook change",
-    "outlook_export_attachments": "Preparing a ZIP of Outlook attachments",
+    "outlook_export_attachments": "Packing Outlook attachments into a ZIP",
+}
+
+#: query_metrics views, as a person would name them ("Pulling your profit and loss").
+_VIEW_WORDS = {
+    "pnl": "profit and loss", "balance_sheet": "balance sheet", "sales": "sales figures",
+    "purchases": "purchase figures", "receivables": "receivables", "payables": "payables",
+    "vat": "VAT figures", "vat_settings": "VAT settings", "ledger": "ledger entries",
+    "bank_accounts": "bank balances", "bank_transactions": "bank transactions", "inventory": "inventory",
+    "payments": "payments", "payment_settlements": "payment history",
+    "organization_directory": "organization details",
+}
+
+#: list_documents types ("Looking through your unpaid bills").
+_DOC_WORDS = {
+    "sales_invoices": "sales invoices", "bills": "bills", "open_receivables": "unpaid customer invoices",
+    "open_payables": "unpaid bills", "payments": "payments", "payment_settlements": "payment records",
 }
 
 
 def step_label(name: str, params: Any) -> str:
-    """A short status line for one tool call."""
-    label = _STEP.get(name, "Working")
+    """A short, plain-English status line for one tool call, shown while the answer is being worked out."""
+    label = _STEP.get(name, "Working on it")
     if isinstance(params, dict):
-        what = params.get("view") or params.get("type")
-        if what:
-            label += f": {str(what).replace('_', ' ')}"
+        view, kind = params.get("view"), params.get("type")
+        if name == "query_metrics" and view:
+            label = "Pulling your " + _VIEW_WORDS.get(str(view), str(view).replace("_", " ") + " figures")
+        elif name == "list_documents" and kind:
+            label = "Looking through your " + _DOC_WORDS.get(str(kind), str(kind).replace("_", " "))
+        elif view or kind:
+            label += f": {str(view or kind).replace('_', ' ')}"
     return label + "…"
 
 
@@ -199,7 +219,7 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
         + links.guide_buttons(data))
     wants_files = delivery is not None and getattr(delivery, "mode", "none") != "none"
     if wants_files:
-        step({"phase": "start", "tool": FILES_STEP, "label": "Building the files"})
+        step({"phase": "start", "tool": FILES_STEP, "label": "Putting your files together"})
     files_started = time.monotonic()
     files = [] if channel == "mcp" else _files(
         question, result, orgs, meta, user_id=user_id, session_id=session_id, answer_text=answer_text,
