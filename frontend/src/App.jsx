@@ -10,7 +10,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
+import { fetchQueryResponse, fetchChatTitle, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -1050,7 +1050,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
     const entryData = {
       id: targetId,
-      title: firstUserMsg.content.slice(0, 50),
+      title: existingEntry?.title || firstUserMsg.content.slice(0, 50),
       preview,
       timestamp: sessionTimestamp,
       conversation, // full transcript, not just a title/preview snippet
@@ -1351,7 +1351,22 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     let currentSessionId = widgetSessionId;
 
     if (!currentHistoryId) {
-      currentHistoryId = Date.now();
+      // A new chat starts with its first words as the title; a short topic title replaces it a moment later.
+      const startedTitle = queryText.trim().slice(0, 50);
+      const titleFor = Date.now();
+      fetchChatTitle(queryText).then((smart) => {
+        if (!smart) return;
+        setChatHistory((prev) => {
+          // Only while the title is still the automatic one: a rename in the meantime wins.
+          const updated = prev.map((e) => (e.id === titleFor && !e.titleAi && e.title === startedTitle
+            ? { ...e, title: smart, titleAi: true } : e));
+          try {
+            tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+          } catch { /* ignore */ }
+          return updated;
+        });
+      });
+      currentHistoryId = titleFor;
       setActiveHistoryId(currentHistoryId);
       activeHistoryIdRef.current = currentHistoryId;
 
@@ -1704,7 +1719,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const activeHistoryTitle = activeHistoryId
     ? (chatHistory.find((e) => e.id === activeHistoryId)?.title || '').trim()
     : '';
-  const sessionTitle = activeHistoryTitle && !firstMessageTitle.startsWith(activeHistoryTitle)
+  const activeHistoryIsSmart = activeHistoryId ? !!chatHistory.find((e) => e.id === activeHistoryId)?.titleAi : false;
+  const sessionTitle = activeHistoryTitle && (activeHistoryIsSmart || !firstMessageTitle.startsWith(activeHistoryTitle))
     ? activeHistoryTitle
     : firstMessageTitle;
   const userName = currentUser?.email?.split('@')[0] || 'there';
