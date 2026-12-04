@@ -29,8 +29,9 @@ from gemini_brain.config.settings import settings
 
 logger = logging.getLogger("gemini_brain.reasoning.bedrock_client")
 
-# Newer Claude models on Bedrock reject `temperature` ("temperature is deprecated for this model").
-_NO_TEMPERATURE = re.compile(r"claude-(sonnet|opus|haiku)-[5-9]|claude-fable", re.I)
+# Newer Claude models on Bedrock reject `temperature` ("temperature is deprecated for this model"), and so do
+# OpenAI's GPT-5 models ("This model doesn't support the temperature field").
+_NO_TEMPERATURE = re.compile(r"claude-(sonnet|opus|haiku)-[5-9]|claude-fable|openai\.gpt-5", re.I)
 
 
 def _inference_config(model_id: str, max_tokens: int, temperature: float) -> Dict[str, Any]:
