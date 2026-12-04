@@ -9,7 +9,7 @@ import { AgentBadge } from './AgentsPanel';
 import BotIntroMessage from './bots/BotIntroMessage';
 import { allBotAgents } from './bots/botText';
 import { AgentRunCard } from './AgentRun';
-import { ThinkingSteps } from './ThinkingSteps';
+import { ThinkingSteps, ThinkingDots } from './ThinkingSteps';
 import { citationSources, linkCitations, citationLinkRenderer } from './citations';
 import { MarkdownLink } from './markdownLinks';
 import { SortableMarkdownTable } from './SortableMarkdownTable';
@@ -26,7 +26,7 @@ import { ApiTraceCard } from './ApiTraceCard';
 import { LlmTraceCard } from './LlmTraceCard';
 import { MessageAttachments } from './AttachmentChips';
 import { 
-  Sparkles, ShieldAlert, Code2, 
+  ShieldAlert, Code2, 
   ChevronDown, ChevronUp, Copy, Check, 
   RotateCw, Clock, DollarSign, Database, Server,
   Sparkles as AssistantMark, Share, Edit2, FileText,
@@ -496,9 +496,7 @@ export const ResponseView = ({ conversation, isLoading, streamLogs, activeTenant
         if (isStreaming && !hasContent && msg.agentRun) {
           return (
             <div key={idx} style={styles.minimalLoaderContainer}>
-              <div style={styles.loaderIconBox}>
-                <Sparkles size={18} color="var(--accent)" className="gemini-sparkle-spin" />
-              </div>
+              <ThinkingDots />
               <AgentRunCard run={msg.agentRun} streaming />
             </div>
           );
@@ -510,9 +508,7 @@ export const ResponseView = ({ conversation, isLoading, streamLogs, activeTenant
 
           return (
             <div key={idx} style={{ ...styles.minimalLoaderContainer, alignItems: 'flex-start' }}>
-              <div style={styles.loaderIconBox}>
-                <Sparkles size={18} color="var(--accent)" className="gemini-sparkle-spin" />
-              </div>
+              <ThinkingDots />
               <ThinkingSteps steps={(msg.agentSteps || []).filter(Boolean)} fallback={statusText} />
             </div>
           );
@@ -662,17 +658,6 @@ const styles = {
     gap: '12px',
     padding: '8px 0',
     width: '100%',
-  },
-  loaderIconBox: {
-    width: '32px',
-    height: '32px',
-    borderRadius: 'var(--radius-sm)',
-    backgroundColor: 'rgba(var(--accent-rgb), 0.15)',
-    border: '1px solid rgba(var(--accent-rgb), 0.3)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
   },
   // No marginTop here — assistantContentCol's own flex `gap` already spaces
   // every child consistently. Adding a second margin on top of that gap was
