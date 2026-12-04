@@ -997,7 +997,7 @@ h1, h2, h3, h4, h5 {
 .thinking-more:hover { color: var(--ink-soft); text-decoration: underline; }
 .thinking-dots {
   position: relative;
-  width: 32px;
+  width: 20px;
   height: 32px;
   flex-shrink: 0;
   display: inline-flex;
@@ -1007,8 +1007,8 @@ h1, h2, h3, h4, h5 {
 .thinking-swap,
 .thinking-orbit {
   position: relative;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   animation: thinking-in 0.4s ease-out both;
 }
 /* swap: four small dots, all alike, in a 2x2 grid. Opposite corners swap places
@@ -1016,25 +1016,25 @@ h1, h2, h3, h4, h5 {
    with bottom-right, then top-right with bottom-left. Each pair bends a little apart
    and shrinks at the middle, so the two dots pass each other without touching. */
 .thinking-swap {
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
   animation: thinking-in 0.4s ease-out both;
 }
 .thinking-swap > span {
   position: absolute;
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--accent);
   opacity: 0.7;
   animation: thinking-cross-a 0.8s linear infinite;
 }
 /* --dx/--dy: the way to the opposite corner; --px/--py: the small bend sideways. */
-.thinking-swap > span:nth-child(1) { top: 0; left: 0;     --dx: 10px;  --dy: 10px;  --px: 1.2px;  --py: -1.2px; }
-.thinking-swap > span:nth-child(2) { bottom: 0; right: 0; --dx: -10px; --dy: -10px; --px: -1.2px; --py: 1.2px; }
-.thinking-swap > span:nth-child(3) { top: 0; right: 0;    --dx: -10px; --dy: 10px;  --px: -1.2px; --py: -1.2px;
+.thinking-swap > span:nth-child(1) { top: 0; left: 0;     --dx: 12px;  --dy: 12px;  --px: 1.4px;  --py: -1.4px; }
+.thinking-swap > span:nth-child(2) { bottom: 0; right: 0; --dx: -12px; --dy: -12px; --px: -1.4px; --py: 1.4px; }
+.thinking-swap > span:nth-child(3) { top: 0; right: 0;    --dx: -12px; --dy: 12px;  --px: -1.4px; --py: -1.4px;
                                      animation-name: thinking-cross-b; }
-.thinking-swap > span:nth-child(4) { bottom: 0; left: 0;  --dx: 10px;  --dy: -10px; --px: 1.2px;  --py: 1.2px;
+.thinking-swap > span:nth-child(4) { bottom: 0; left: 0;  --dx: 12px;  --dy: -12px; --px: 1.4px;  --py: 1.4px;
                                      animation-name: thinking-cross-b; }
 @keyframes thinking-cross-a {
   0% { transform: translate(0, 0) scale(1); }
@@ -1061,17 +1061,17 @@ h1, h2, h3, h4, h5 {
 }
 .thinking-orbit-arm {
   position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 4px;
-  height: 4px;
+  top: 6.5px;
+  left: 6.5px;
+  width: 5px;
+  height: 5px;
   transform-style: preserve-3d;
-  transform: rotateZ(var(--a)) translateX(6px);
+  transform: rotateZ(var(--a)) translateX(7px);
 }
 .thinking-orbit-arm > span {
   display: block;
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--accent);
   opacity: 0.7;
