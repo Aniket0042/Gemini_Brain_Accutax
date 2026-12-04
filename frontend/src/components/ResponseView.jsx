@@ -29,7 +29,7 @@ import {
   ShieldAlert, Code2, 
   ChevronDown, ChevronUp, Copy, Check, 
   RotateCw, Clock, DollarSign, Database, Server,
-  Sparkles as AssistantMark, Share, Edit2, FileText,
+  Share, Edit2, FileText,
   Zap, HardDrive, BarChart3, Search, Bot
 } from 'lucide-react';
 
@@ -210,9 +210,6 @@ const AssistantResponseCard = ({
 
   return (
     <div className="turn-wrapper" style={styles.assistantRow}>
-      <div style={styles.avatarBox}>
-        <AssistantMark size={16} color="var(--surface)" />
-      </div>
       <div style={styles.assistantContentCol}>
         
         {/* The run card names the agent while this page holds the run; a reopened chat shows the badge. */}
@@ -596,28 +593,11 @@ const styles = {
     maxWidth: '100%',
     display: 'flex',
     flexDirection: 'row',
-    gap: '16px',
     animation: 'messageIn var(--dur-base) var(--ease)',
     textAlign: 'left',
     padding: '0',
     backgroundColor: 'transparent',
     border: 'none',
-  },
-  // Matches the brand mark used everywhere else — header, sidebar, composer
-  // empty state — instead of a generic robot icon on an unrelated "success"
-  // green. One consistent mark for the assistant, like every reference
-  // product uses, rather than a decorative color pulled from a semantic
-  // status token that had nothing to do with success/failure here.
-  avatarBox: {
-    width: '28px',
-    height: '28px',
-    borderRadius: '50%',
-    backgroundColor: 'var(--accent-ink)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    marginTop: '4px',
   },
   assistantContentCol: {
     display: 'flex',
