@@ -185,7 +185,7 @@ def test_a_plain_question_gets_no_file(monkeypatch):
 
 
 def test_cash_forecast_step_label():
-    assert preview.step_label("cash_forecast", {"weeks": 8}) == "Projecting your cash flow…"
+    assert preview.step_label("cash_forecast", {"weeks": 8}) == "Projecting your cash flow for the next 8 weeks…"
     assert preview.step_label("list_documents", {"type": "journal_lines"}) == "Looking through your journal lines…"
 
 
@@ -309,3 +309,28 @@ def test_a_failed_answer_promises_no_figures(monkeypatch):
     text = (notice["title"] + " " + notice["message"]).lower()
     assert "no figures are shown" in text and "below" not in text and "complete and correct" not in text
     assert notice["retryable"] is True and notice["suggestions"] == []
+
+
+def test_step_labels_use_the_tool_parameters():
+    label = preview.step_label
+    assert label("query_metrics", {"view": "receivables", "group_by": ["receivables.customer_name", "receivables.aging_bucket"]}) \
+        == "Pulling your receivables by customer and age…"
+    assert label("query_metrics", {"view": "pnl", "period": {"preset": "last_quarter"}, "granularity": "month"}) \
+        == "Pulling your profit and loss month by month for last quarter…"
+    assert label("query_metrics", {"view": "pnl", "period": {"start": "2025-01-01", "end": "2025-03-31"}}) \
+        == "Pulling your profit and loss from 1 Jan 2025 to 31 Mar 2025…"
+    assert label("query_metrics", {"view": "balance_sheet", "as_of": "2025-12-31"}) \
+        == "Pulling your balance sheet as of 31 Dec 2025…"
+    assert label("list_documents", {"type": "open_receivables", "period": {"preset": "this_month"}}) \
+        == "Looking through your unpaid customer invoices for this month…"
+    assert label("cash_forecast", {"weeks": 8}) == "Projecting your cash flow for the next 8 weeks…"
+
+
+def test_step_labels_survive_odd_parameters():
+    label = preview.step_label
+    assert label("query_metrics", None) == "Pulling your figures…"
+    assert label("query_metrics", {"view": "pnl", "group_by": "x", "period": "bad", "granularity": 3}) \
+        == "Pulling your profit and loss…"
+    assert label("query_metrics", {"view": "pnl", "period": {"start": "nonsense", "end": "2025-03-31"}}) \
+        == "Pulling your profit and loss from nonsense to 31 Mar 2025…"
+    assert label("cash_forecast", {"weeks": "x"}) == "Projecting your cash flow…"
