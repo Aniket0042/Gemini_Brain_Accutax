@@ -1513,12 +1513,15 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
               const lastIdx = updated.length - 1;
               if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
                 const steps = updated[lastIdx].agentSteps || [];
+                const times = updated[lastIdx].agentStepTimes || [];
+                // A step is added once, when it differs from the one before; its arrival time is kept
+                // beside it, so each finished step can show how long it took.
+                const isNew = !isOrgProgress && !!chunk.status && chunk.status !== steps[steps.length - 1];
                 updated[lastIdx] = {
                   ...updated[lastIdx],
                   latestStatus: chunk.status,
-                  agentSteps: isOrgProgress
-                    ? steps
-                    : [...steps, chunk.status].filter((step, i, arr) => step && step !== arr[i - 1]),
+                  agentSteps: isNew ? [...steps, chunk.status] : steps,
+                  agentStepTimes: isNew ? [...times, Date.now()] : times,
                 };
               }
               return updated;
