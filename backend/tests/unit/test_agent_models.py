@@ -219,3 +219,12 @@ def test_luna_is_offered_when_switched_on_without_cache_points(offer, monkeypatc
     monkeypatch.setattr(settings, "agent_luna_model_id", "global.openai.gpt-5.6-luna")
     assert picked.bedrock_id() == "global.openai.gpt-5.6-luna"
     assert not models.caches("global.openai.gpt-5.6-luna")
+
+
+def test_luna_gets_no_temperature_and_claude_keeps_its_settings():
+    from gemini_brain.reasoning.bedrock_client import _inference_config
+    assert _inference_config("in.openai.gpt-5.6-luna", 100, 0.0) == {"maxTokens": 100}
+    assert _inference_config("global.openai.gpt-5.6-luna", 100, 0.0) == {"maxTokens": 100}
+    assert _inference_config("in.anthropic.claude-sonnet-5", 100, 0.0) == {"maxTokens": 100}
+    assert _inference_config(HAIKU3_ID, 100, 0.0) == {"maxTokens": 100, "temperature": 0.0}
+    assert _inference_config("openai.gpt-oss-120b-1:0", 100, 0.0) == {"maxTokens": 100, "temperature": 0.0}
