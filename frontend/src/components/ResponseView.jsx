@@ -507,7 +507,7 @@ export const ResponseView = ({ conversation, isLoading, streamLogs, activeTenant
           const statusText = msg.latestStatus || latestLog?.status || 'Reading your question';
 
           return (
-            <div key={idx} style={{ ...styles.minimalLoaderContainer, alignItems: 'flex-start' }}>
+            <div key={idx} style={{ ...styles.minimalLoaderContainer, alignItems: 'flex-start', gap: '6px' }}>
               <ThinkingDots />
               <ThinkingSteps steps={(msg.agentSteps || []).filter(Boolean)} fallback={statusText} />
             </div>
