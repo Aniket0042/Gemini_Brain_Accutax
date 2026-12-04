@@ -474,10 +474,18 @@ class GeminiBrainSettings(BaseSettings):
     agent_models: str = Field(
         default="sonnet-5",
         description=(
-            "Comma-separated model keys users can pick (agent/models.py): sonnet-5, haiku-4.5, haiku-3. "
+            "Comma-separated model keys users can pick (agent/models.py): sonnet-5, haiku-4.5, haiku-3, gemma-3, luna. "
             "The default (sonnet-5) is always offered. Switch a model on only after it passes the real and "
             "golden question sets. One model means no picker."
         ),
+    )
+    agent_gemma_model_id: str = Field(
+        default="",
+        description="Bedrock model id for the gemma-3 picker entry. Empty = GEMMA3_27B_ID (google.gemma-3-27b-it).",
+    )
+    agent_luna_model_id: str = Field(
+        default="",
+        description="Bedrock model id for the luna picker entry. Empty = LUNA_ID (in.openai.gpt-5.6-luna).",
     )
     agent_model_users: str = Field(
         default="",

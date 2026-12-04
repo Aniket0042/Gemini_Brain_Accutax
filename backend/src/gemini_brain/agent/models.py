@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence
 
-from gemini_brain.config.constants import HAIKU3_ID, HAIKU45_ID, SONNET5_ID
+from gemini_brain.config.constants import GEMMA3_27B_ID, HAIKU3_ID, HAIKU45_ID, LUNA_ID, SONNET5_ID
 from gemini_brain.config.pricing import bedrock_price_for_model
 from gemini_brain.config.settings import settings
 
@@ -35,11 +35,12 @@ class AgentModel:
         """The default model follows AGENT_MODEL_ID when it is set, as before the picker."""
         if self.key == DEFAULT_KEY and settings.agent_model_id:
             return settings.agent_model_id
-        return self.model_id
+        setting = _OVERRIDES.get(self.key)
+        return (getattr(settings, setting) if setting else "") or self.model_id
 
     def to_public(self) -> Dict[str, Any]:
         """The model in the shape of api.models.ModelInfo."""
-        rates = bedrock_price_for_model(self.model_id)
+        rates = bedrock_price_for_model(self.bedrock_id())
         return {
             "key": self.key,
             "label": self.label,
@@ -61,8 +62,18 @@ MODELS: Sequence[AgentModel] = (
                "Quicker and about half the cost; best for lookups and lists.", HAIKU45_ID),
     AgentModel("haiku-3", "Claude Haiku 3", "Cheapest",
                "Lowest cost; simple single-figure lookups.", HAIKU3_ID, cache=False),
+    # Not Claude: Bedrock prompt caching is Claude/Nova only, so no cache points.
+    AgentModel("gemma-3", "Gemma 3 27B", "Open model",
+               "Google's open model; low cost, for trying out against the Claude models.", GEMMA3_27B_ID,
+               cache=False),
+    # Not Claude. Cache points stay off until a VM call shows Converse accepts them for OpenAI models.
+    AgentModel("luna", "GPT-5.6 Luna", "Cheapest",
+               "OpenAI's low-cost model; about a fifth of Haiku 4.5's price, for lookups and lists.", LUNA_ID,
+               cache=False),
 )
 DEFAULT_KEY = "sonnet-5"
+#: Picker keys whose Bedrock id a setting can replace (a newer version or another region's profile).
+_OVERRIDES = {"gemma-3": "agent_gemma_model_id", "luna": "agent_luna_model_id"}
 _BY_KEY = {m.key: m for m in MODELS}
 
 
@@ -106,4 +117,5 @@ def caches(model_id: str) -> bool:
     for m in MODELS:
         if model_id in (m.model_id, m.bedrock_id()):
             return m.cache
-    return "claude-3-haiku" not in (model_id or "").lower()
+    lowered = (model_id or "").lower()
+    return not any(name in lowered for name in ("claude-3-haiku", "gemma", "openai"))
