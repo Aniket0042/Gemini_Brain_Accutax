@@ -235,7 +235,10 @@ const AssistantResponseCard = ({
         )}
 
         {(() => {
-          const steps = msg.agentRun ? [] : (msg.agentSteps || []).filter(Boolean);
+          // The steps are progress while the answer is being worked out; once the answer
+          // (or its error) has arrived they are hidden.
+          const working = msg.isStreaming && !msg.responseData;
+          const steps = msg.agentRun || !working ? [] : (msg.agentSteps || []).filter(Boolean);
           if (!steps.length) return null;
           return (
             <div style={styles.agentStepsWrapper}>
