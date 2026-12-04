@@ -124,3 +124,20 @@ def test_stream_has_no_title_unless_asked(monkeypatch):
         events = _stream(monkeypatch, False)
     assert not [e for e in events if e.get("type") == "title"]
     assert _Adapter.seen == []
+
+
+def test_a_slow_title_does_not_hold_the_answer(monkeypatch):
+    import time
+    from gemini_brain.api import routes
+
+    class VerySlow(_Adapter):
+        def converse(self, *a, **k):
+            time.sleep(3)
+            return "Too late"
+
+    monkeypatch.setattr(routes, "TITLE_WAIT_SECONDS", 0.2)
+    started = time.monotonic()
+    with patch("gemini_brain.reasoning.bedrock_client.BedrockAdapter", VerySlow):
+        events = _stream(monkeypatch, True)
+    assert time.monotonic() - started < 2
+    assert "final_result" in events[-1] and not [e for e in events if e.get("type") == "title"]

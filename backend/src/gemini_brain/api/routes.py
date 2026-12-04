@@ -69,6 +69,9 @@ from gemini_brain.resilience import (
 
 logger = logging.getLogger("gemini_brain.api.routes")
 
+#: How long a finished answer waits for the chat's title before it is sent without one. The title is cosmetic.
+TITLE_WAIT_SECONDS = 1.5
+
 router = APIRouter(prefix="/api/v1", tags=["Gemini Brain AI Engine"])
 
 
@@ -432,8 +435,8 @@ def _agent_events(payload: QueryRequest, current_user: CurrentUser, orgs: list[i
             yield f"data: {json.dumps({'type': 'agent_step', **message}, default=str)}\n\n"
         else:
             yield f"data: {json.dumps({'status': message, 'type': 'agent'})}\n\n"
-    if title_thread:  # the answer came first: give the title a moment, then send it before the final result
-        title_thread.join(timeout=4)
+    if title_thread:  # the answer came first: give the title a short moment, then send the result with or without it
+        title_thread.join(timeout=TITLE_WAIT_SECONDS)
         while True:
             try:
                 late = events.get_nowait()
