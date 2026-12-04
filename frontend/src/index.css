@@ -1027,7 +1027,7 @@ h1, h2, h3, h4, h5 {
   border-radius: 50%;
   background: var(--accent);
   opacity: 0.7;
-  animation: thinking-cross-a 1.2s linear infinite;
+  animation: thinking-cross-a 0.8s linear infinite;
 }
 /* --dx/--dy: the way to the opposite corner; --px/--py: the small bend sideways. */
 .thinking-swap > span:nth-child(1) { top: 0; left: 0;     --dx: 10px;  --dy: 10px;  --px: 1.2px;  --py: -1.2px; }
@@ -1050,23 +1050,14 @@ h1, h2, h3, h4, h5 {
   80% { transform: translate(calc(var(--dx) * 0.75 + var(--px) * 0.707), calc(var(--dy) * 0.75 + var(--py) * 0.707)) scale(0.8); }
   90%, 100% { transform: translate(var(--dx), var(--dy)) scale(1); }
 }
-/* orbit: three dots, each on its own ring, like a small atom. Every ring leans back
-   so it reads as a circle seen in 3D; one ring's axis stands straight, one leans
-   forward and one leans back. The perspective makes a dot larger as it comes near,
-   and each dot turns back to face the viewer so it stays a round disc. */
+/* orbit: three dots on a ring tilted away from the viewer, spinning in 3D. The
+   perspective makes the nearer dot larger; each dot turns back to face the viewer. */
 .thinking-orbit { perspective: 36px; }
-.thinking-plane {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform: rotateZ(var(--tilt)) rotateX(68deg);
-}
 .thinking-ring {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  animation: thinking-ring 1.8s linear infinite;
-  animation-delay: var(--delay);
+  animation: thinking-ring 2s linear infinite;
 }
 .thinking-orbit-arm {
   position: absolute;
@@ -1075,7 +1066,7 @@ h1, h2, h3, h4, h5 {
   width: 4px;
   height: 4px;
   transform-style: preserve-3d;
-  transform: translateX(6px);
+  transform: rotateZ(var(--a)) translateX(6px);
 }
 .thinking-orbit-arm > span {
   display: block;
@@ -1084,17 +1075,16 @@ h1, h2, h3, h4, h5 {
   border-radius: 50%;
   background: var(--accent);
   opacity: 0.7;
-  animation: thinking-face 1.8s linear infinite;
-  animation-delay: var(--delay);
+  animation: thinking-face 2s linear infinite;
 }
 @keyframes thinking-ring {
-  from { transform: rotateZ(0deg); }
-  to   { transform: rotateZ(360deg); }
+  from { transform: rotateX(68deg) rotateZ(0deg); }
+  to   { transform: rotateX(68deg) rotateZ(360deg); }
 }
-/* Undo the ring's spin, its lean and its tilt, in that order, so the dot faces the viewer. */
+/* Undo the arm's angle, the ring's spin and its tilt, so the dot stays a round disc. */
 @keyframes thinking-face {
-  from { transform: rotateZ(0deg) rotateX(-68deg) rotateZ(calc(-1 * var(--tilt))); }
-  to   { transform: rotateZ(-360deg) rotateX(-68deg) rotateZ(calc(-1 * var(--tilt))); }
+  from { transform: rotateZ(calc(-1 * var(--a))) rotateZ(0deg) rotateX(-68deg); }
+  to   { transform: rotateZ(calc(-1 * var(--a))) rotateZ(-360deg) rotateX(-68deg); }
 }
 @keyframes thinking-shimmer {
   from { background-position: 100% 0; }

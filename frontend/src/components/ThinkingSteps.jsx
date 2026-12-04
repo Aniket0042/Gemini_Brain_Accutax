@@ -47,14 +47,12 @@ export function ThinkingSteps({ steps, fallback = 'Reading your question' }) {
 const LOADERS = ['swap', 'orbit'];
 // How long each mark shows before the other takes over: a few loops of either animation.
 const LOADER_TURN_MS = 4000;
-// The orbit's three rings: one with a straight axis, one leaning forward, one leaning back.
-const ORBIT_TILTS = [0, 60, -60];
 
 /**
  * The "working on it" mark beside the steps. It starts on a random one of two
  * animations and alternates between them:
  *  - swap: four alike dots in a 2x2 grid; opposite corners take turns to swap places through the middle;
- *  - orbit: three dots, each circling on its own tilted ring, like a small atom in 3D.
+ *  - orbit: three dots circling on a tilted ring, nearer dots larger, like a small 3D orbit.
  */
 export function ThinkingDots() {
   const [turn, setTurn] = useState(() => Math.floor(Math.random() * LOADERS.length));
@@ -69,12 +67,11 @@ export function ThinkingDots() {
         <span key={turn} className="thinking-swap"><span /><span /><span /><span /></span>
       ) : (
         <span key={turn} className="thinking-orbit">
-          {ORBIT_TILTS.map((tilt, i) => (
-            <span key={tilt} className="thinking-plane"
-                  style={{ '--tilt': `${tilt}deg`, '--delay': `${-0.6 * i}s` }}>
-              <span className="thinking-ring"><span className="thinking-orbit-arm"><span /></span></span>
-            </span>
-          ))}
+          <span className="thinking-ring">
+            {[0, 120, 240].map((a) => (
+              <span key={a} className="thinking-orbit-arm" style={{ '--a': `${a}deg` }}><span /></span>
+            ))}
+          </span>
         </span>
       )}
     </span>
