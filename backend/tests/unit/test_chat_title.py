@@ -78,15 +78,49 @@ def test_empty_question():
     assert chat_title.make_title("   ") == "New chat"
 
 
-def test_endpoint_needs_sign_in_and_returns_a_title():
-    client = TestClient(app)
-    assert client.post("/api/v1/chat-title", json={"question": "hello"}).status_code in (401, 403)
-    from gemini_brain.api.auth import create_access_token
-    token = create_access_token(user_id=18, email="test@example.com", allowed_org_ids=[27])
+def _stream(monkeypatch, want_title, answer_delay=0.0):
+    import json
+    import time
+    from gemini_brain.api import routes
+    from gemini_brain.api.auth import CurrentUser
+    from gemini_brain.api.models import QueryRequest
+
+    def answer(question, orgs, org_meta, *, progress=None, **_):
+        time.sleep(answer_delay)
+        return {"answer": "ok", "status": "ok", "token_usage": {}, "routing_info": {}, "policy": {}}
+
+    monkeypatch.setattr(routes.agent_preview, "answer", answer)
+    user = CurrentUser(user_id=1, email="t@example.com", allowed_org_ids=[24])
+    payload = QueryRequest(query="Who are my top 5 customers?", organization_id=24, want_title=want_title)
+    return [json.loads(e[len("data: "):]) for e in routes._agent_events(payload, user, [24])]
+
+
+def test_stream_sends_the_title_when_asked(monkeypatch):
     _Adapter.reply = "Top customers by sales"
     with _patched():
-        r = client.post("/api/v1/chat-title", json={"question": "Who are my top 5 customers?"},
-                        headers={"Authorization": f"Bearer {token}"})
-    assert r.status_code == 200 and r.json() == {"title": "Top customers by sales"}
-    bad = client.post("/api/v1/chat-title", json={"question": ""}, headers={"Authorization": f"Bearer {token}"})
-    assert bad.status_code == 422
+        events = _stream(monkeypatch, True)
+    titles = [e for e in events if e.get("type") == "title"]
+    assert titles == [{"type": "title", "title": "Top customers by sales"}]
+    assert "final_result" in events[-1]
+
+
+def test_stream_title_arrives_before_the_final_result_even_if_the_answer_is_first(monkeypatch):
+    import time
+
+    class Slow(_Adapter):
+        def converse(self, *a, **k):
+            time.sleep(0.4)
+            return "Top customers by sales"
+
+    with patch("gemini_brain.reasoning.bedrock_client.BedrockAdapter", Slow):
+        events = _stream(monkeypatch, True, answer_delay=0.0)
+    kinds = [e.get("type") or ("final" if "final_result" in e else "status") for e in events]
+    assert kinds.index("title") < kinds.index("final")
+
+
+def test_stream_has_no_title_unless_asked(monkeypatch):
+    _Adapter.seen = []
+    with _patched():
+        events = _stream(monkeypatch, False)
+    assert not [e for e in events if e.get("type") == "title"]
+    assert _Adapter.seen == []

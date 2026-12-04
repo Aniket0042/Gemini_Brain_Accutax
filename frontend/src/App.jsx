@@ -10,7 +10,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, fetchChatTitle, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -1349,23 +1349,13 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     // Immediately create or register the session in sidebar (just like Gemini & ChatGPT)
     let currentHistoryId = activeHistoryIdRef.current;
     let currentSessionId = widgetSessionId;
+    let newChatTitle = null;
 
     if (!currentHistoryId) {
-      // A new chat starts with its first words as the title; a short topic title replaces it a moment later.
-      const startedTitle = queryText.trim().slice(0, 50);
-      const titleFor = Date.now();
-      fetchChatTitle(queryText).then((smart) => {
-        if (!smart) return;
-        setChatHistory((prev) => {
-          // Only while the title is still the automatic one: a rename in the meantime wins.
-          const updated = prev.map((e) => (e.id === titleFor && !e.titleAi && e.title === startedTitle
-            ? { ...e, title: smart, titleAi: true } : e));
-          try {
-            tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
-          } catch { /* ignore */ }
-          return updated;
-        });
-      });
+      // A new chat starts with its first words as the title; the server sends a short topic title with the
+      // answer stream (want_title), which replaces it a moment later.
+      newChatTitle = { id: Date.now(), started: queryText.trim().slice(0, 50) };
+      const titleFor = newChatTitle.id;
       currentHistoryId = titleFor;
       setActiveHistoryId(currentHistoryId);
       activeHistoryIdRef.current = currentHistoryId;
@@ -1425,6 +1415,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       ...(agents.length ? { agent: agentKey } : {}),
       // Review findings marked "not a problem" in this browser: the next review leaves them out.
       dismissed_findings: dismissedKeys(),
+      ...(newChatTitle ? { want_title: true } : {}),
     };
 
     const token = currentUser?.authenticated || '';
@@ -1444,7 +1435,20 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         payload,
         (chunk) => {
           if (controller.signal.aborted) return;
-          if (chunk.type === 'data_table' || chunk.table) {
+          if (chunk.type === 'title') {
+            const smart = typeof chunk.title === 'string' ? chunk.title.trim() : '';
+            if (smart && newChatTitle) {
+              setChatHistory((prev) => {
+                // Only while the title is still the automatic one: a rename in the meantime wins.
+                const updated = prev.map((e) => (e.id === newChatTitle.id && !e.titleAi && e.title === newChatTitle.started
+                  ? { ...e, title: smart, titleAi: true } : e));
+                try {
+                  tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+                } catch { /* ignore */ }
+                return updated;
+              });
+            }
+          } else if (chunk.type === 'data_table' || chunk.table) {
             const tableMarkdown = chunk.table || '';
             setConversation((prev) => {
               const updated = [...prev];

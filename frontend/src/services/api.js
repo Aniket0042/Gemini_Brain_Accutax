@@ -172,22 +172,6 @@ export const fetchTenants = async (token = '') => {
   return await response.json();
 };
 
-// A short topic title for a new chat, from its first question. Resolves to '' when it cannot be made,
-// so the caller keeps the first-words title it already has.
-export const fetchChatTitle = async (question, token = '') => {
-  try {
-    const response = await fetch('/api/v1/chat-title', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ question: String(question || '').slice(0, 4000) }),
-    });
-    const data = await response.json().catch(() => null);
-    return response.ok && data && typeof data.title === 'string' ? data.title.trim() : '';
-  } catch {
-    return '';
-  }
-};
-
 export const fetchChatSessions = async (organizationId, token = '') => {
   const headers = { Accept: 'application/json' };
   const params = new URLSearchParams();

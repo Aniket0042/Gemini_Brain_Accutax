@@ -51,8 +51,6 @@ from gemini_brain.api.models import (
     ChatSessionListResponse,
     ChatMessageSchema,
     ChatMessageListResponse,
-    ChatTitleRequest,
-    ChatTitleResponse,
     UploadConfig,
     UploadInfo,
 )
@@ -413,13 +411,36 @@ def _agent_events(payload: QueryRequest, current_user: CurrentUser, orgs: list[i
         finally:
             events.put(None)
 
+    def name_chat() -> None:
+        # A short topic name for a new chat, sent as its own event. It never fails the answer.
+        from gemini_brain.agent import chat_title
+        try:
+            events.put({"__title__": chat_title.make_title(payload.query)})
+        except Exception as e:  # noqa: BLE001 - make_title does not raise; belt and braces
+            logger.warning("chat title failed: %s", e)
+
+    title_thread = (threading.Thread(target=name_chat, name="chat-title", daemon=True)
+                    if payload.want_title else None)
     threading.Thread(target=work, name="agent-answer", daemon=True).start()
+    if title_thread:
+        title_thread.start()
     yield f"data: {json.dumps({'status': 'Reading your question…', 'type': 'agent'})}\n\n"
     while (message := events.get()) is not None:
-        if isinstance(message, dict):  # a step of the live run card: a tool call started or finished
+        if isinstance(message, dict) and "__title__" in message:
+            yield f"data: {json.dumps({'type': 'title', 'title': message['__title__']})}\n\n"
+        elif isinstance(message, dict):  # a step of the live run card: a tool call started or finished
             yield f"data: {json.dumps({'type': 'agent_step', **message}, default=str)}\n\n"
         else:
             yield f"data: {json.dumps({'status': message, 'type': 'agent'})}\n\n"
+    if title_thread:  # the answer came first: give the title a moment, then send it before the final result
+        title_thread.join(timeout=4)
+        while True:
+            try:
+                late = events.get_nowait()
+            except queue.Empty:
+                break
+            if isinstance(late, dict) and "__title__" in late:
+                yield f"data: {json.dumps({'type': 'title', 'title': late['__title__']})}\n\n"
     if "result" in box:
         yield f"data: {json.dumps({'final_result': normalize_envelope(box['result'])}, default=str)}\n\n"
         return
@@ -593,19 +614,6 @@ def get_chat_session_messages(
         messages=[ChatMessageSchema(**m) for m in messages],
         context_window=get_context_window_usage(session_id),
     )
-
-
-@router.post(
-    "/chat-title",
-    response_model=ChatTitleResponse,
-    tags=["Chat Sessions"],
-    summary="A short title for a chat, from its first question",
-)
-def chat_title(payload: ChatTitleRequest, current_user: CurrentUser = Depends(get_current_user)) -> ChatTitleResponse:
-    """Names a chat by its topic ("Monthly profit and loss, FY2026"). Falls back to a tidied question if the model is
-    unavailable, so it always answers. Only the question is used; card numbers are removed first."""
-    from gemini_brain.agent import chat_title as chat_title_mod
-    return ChatTitleResponse(title=chat_title_mod.make_title(payload.question))
 
 
 @router.post(
