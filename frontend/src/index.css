@@ -1011,39 +1011,44 @@ h1, h2, h3, h4, h5 {
   height: 16px;
   animation: thinking-in 0.4s ease-out both;
 }
-/* swap: four small dots, all alike, in a tight 2x2 grid. The opposite corners swap
-   places by turning half a circle around the middle: first top-left with bottom-right,
-   then top-right with bottom-left. The other pair holds still meanwhile. */
+/* swap: four small dots, all alike, in a 2x2 grid. Opposite corners swap places
+   through the inside of the square, never over the neighbouring dots: first top-left
+   with bottom-right, then top-right with bottom-left. Each pair bends a little apart
+   and shrinks at the middle, so the two dots pass each other without touching. */
 .thinking-swap {
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
   animation: thinking-in 0.4s ease-out both;
 }
-.thinking-swap-pair {
-  position: absolute;
-  inset: 0;
-  animation: thinking-pair-a 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-.thinking-swap-pair + .thinking-swap-pair { animation-name: thinking-pair-b; }
-.thinking-swap-pair > span {
+.thinking-swap > span {
   position: absolute;
   width: 4px;
   height: 4px;
   border-radius: 50%;
   background: var(--accent);
   opacity: 0.7;
+  animation: thinking-cross-a 2s linear infinite;
 }
-.thinking-swap-pair:first-child > span:nth-child(1) { top: 0; left: 0; }
-.thinking-swap-pair:first-child > span:nth-child(2) { bottom: 0; right: 0; }
-.thinking-swap-pair + .thinking-swap-pair > span:nth-child(1) { top: 0; right: 0; }
-.thinking-swap-pair + .thinking-swap-pair > span:nth-child(2) { bottom: 0; left: 0; }
-@keyframes thinking-pair-a {
-  0%        { transform: rotate(0deg); }
-  40%, 100% { transform: rotate(180deg); }
+/* --dx/--dy: the way to the opposite corner; --px/--py: the small bend sideways. */
+.thinking-swap > span:nth-child(1) { top: 0; left: 0;     --dx: 10px;  --dy: 10px;  --px: 1.2px;  --py: -1.2px; }
+.thinking-swap > span:nth-child(2) { bottom: 0; right: 0; --dx: -10px; --dy: -10px; --px: -1.2px; --py: 1.2px; }
+.thinking-swap > span:nth-child(3) { top: 0; right: 0;    --dx: -10px; --dy: 10px;  --px: -1.2px; --py: -1.2px;
+                                     animation-name: thinking-cross-b; }
+.thinking-swap > span:nth-child(4) { bottom: 0; left: 0;  --dx: 10px;  --dy: -10px; --px: 1.2px;  --py: 1.2px;
+                                     animation-name: thinking-cross-b; }
+@keyframes thinking-cross-a {
+  0% { transform: translate(0, 0) scale(1); }
+  10% { transform: translate(calc(var(--dx) * 0.25 + var(--px) * 0.707), calc(var(--dy) * 0.25 + var(--py) * 0.707)) scale(0.8); }
+  20% { transform: translate(calc(var(--dx) * 0.5 + var(--px) * 1), calc(var(--dy) * 0.5 + var(--py) * 1)) scale(0.55); }
+  30% { transform: translate(calc(var(--dx) * 0.75 + var(--px) * 0.707), calc(var(--dy) * 0.75 + var(--py) * 0.707)) scale(0.8); }
+  40%, 100% { transform: translate(var(--dx), var(--dy)) scale(1); }
 }
-@keyframes thinking-pair-b {
-  0%, 50%   { transform: rotate(0deg); }
-  90%, 100% { transform: rotate(180deg); }
+@keyframes thinking-cross-b {
+  0%, 50% { transform: translate(0, 0) scale(1); }
+  60% { transform: translate(calc(var(--dx) * 0.25 + var(--px) * 0.707), calc(var(--dy) * 0.25 + var(--py) * 0.707)) scale(0.8); }
+  70% { transform: translate(calc(var(--dx) * 0.5 + var(--px) * 1), calc(var(--dy) * 0.5 + var(--py) * 1)) scale(0.55); }
+  80% { transform: translate(calc(var(--dx) * 0.75 + var(--px) * 0.707), calc(var(--dy) * 0.75 + var(--py) * 0.707)) scale(0.8); }
+  90%, 100% { transform: translate(var(--dx), var(--dy)) scale(1); }
 }
 /* orbit: three dots on a ring tilted away from the viewer, spinning in 3D. The
    perspective makes the nearer dot larger; each dot turns back to face the viewer. */
