@@ -474,7 +474,7 @@ class GeminiBrainSettings(BaseSettings):
     agent_models: str = Field(
         default="sonnet-5",
         description=(
-            "Comma-separated model keys users can pick (agent/models.py): sonnet-5, haiku-4.5, haiku-3, gemma-3, luna. "
+            "Comma-separated model keys users can pick (agent/models.py): sonnet-5, haiku-4.5, haiku-3, gemma-3, luna, gemma-4, gemma-4-31b, gemini-4-neon, gemini-4-carbon, gemini-4-hydrogen. "
             "The default (sonnet-5) is always offered. Switch a model on only after it passes the real and "
             "golden question sets. One model means no picker."
         ),
@@ -487,6 +487,17 @@ class GeminiBrainSettings(BaseSettings):
         default="",
         description="Bedrock model id for the luna picker entry. Empty = LUNA_ID (in.openai.gpt-5.6-luna).",
     )
+    # ── Google Gemini API (Gemma 4 / Gemini 4 picker models, reasoning/openai_compat_client.py) ──
+    gemini_api_key: str = Field(
+        default="",
+        description="Google Gemini API key for picker models with ids 'gemini-api/...'. Empty = those models fail.",
+    )
+    gemini_openai_base_url: str = Field(
+        default="https://generativelanguage.googleapis.com/v1beta/openai",
+        description="OpenAI-compatible base URL of the Gemini API.",
+    )
+    gemini_timeout_seconds: float = Field(default=90.0, description="Read timeout of one Gemini API call.")
+    gemini_max_attempts: int = Field(default=3, description="Tries per Gemini API call on 429/5xx (busy).")
     agent_model_users: str = Field(
         default="",
         description=(

@@ -33,6 +33,7 @@ from gemini_brain.policy.verifier import fix_sums, verify_answer
 from gemini_brain.privacy import sentinel, snapshots
 from gemini_brain.privacy.masking import PLACEHOLDER_RULES, Masking
 from gemini_brain.reasoning.bedrock_client import BedrockAdapter
+from gemini_brain.reasoning.openai_compat_client import make_adapter
 from gemini_brain.semantic import periods
 
 logger = logging.getLogger("gemini_brain.agent.loop")
@@ -320,8 +321,10 @@ def run_agent(
                             chart_tool=bool(chart_tool and not attachment))
     planner_id = model_id or settings.agent_model_id or SONNET5_ID
     writer_id = answer_model_id or settings.agent_answer_model_id or planner_id
-    planner = BedrockAdapter(planner_id, label="agent")
-    writer = planner if writer_id == planner_id else BedrockAdapter(writer_id, label="agent-answer")
+    # Bedrock for every model except Google's ("gemini-api/..." ids), which get the OpenAI-style adapter.
+    planner = make_adapter(planner_id, label="agent", bedrock_cls=BedrockAdapter)
+    writer = planner if writer_id == planner_id else make_adapter(writer_id, label="agent-answer",
+                                                                  bedrock_cls=BedrockAdapter)
     calls: List[Dict[str, Any]] = []
     ok_results: List[Dict[str, Any]] = []
     data: List[Dict[str, Any]] = []
