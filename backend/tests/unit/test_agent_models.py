@@ -186,3 +186,36 @@ def test_the_adapter_drops_cache_points_on_refusal_without_blanking_the_prompt(m
     assert retry["toolConfig"]["tools"] == [{"toolSpec": {"name": "t"}}]
     assert bedrock_client.BedrockAdapter._no_cache_models == {"model-without-cache"}
     assert "model-without-cache" not in {"other"} and bedrock_client.BedrockAdapter("other")._build_system_array("x") != []
+
+
+def test_gemma_is_offered_when_switched_on_without_cache_points(offer, monkeypatch):
+    offer("sonnet-5,gemma-3")
+    picked = models.resolve("gemma-3", [m.key for m in models.enabled()])
+    assert picked.key == "gemma-3"
+    assert picked.bedrock_id() == "google.gemma-3-27b-it"
+    assert not models.caches(picked.bedrock_id())
+    public = picked.to_public()
+    assert public["label"] == "Gemma 3 27B"
+    assert public["cost_per_mtok"] == {"input": 0.23, "output": 0.38}
+    monkeypatch.setattr(settings, "agent_gemma_model_id", "google.gemma-4-x")
+    assert picked.bedrock_id() == "google.gemma-4-x"
+    assert not models.caches("google.gemma-4-x")
+
+
+def test_gemma_is_not_offered_unless_listed(offer):
+    offer("sonnet-5,haiku-4.5")
+    assert "gemma-3" not in [m.key for m in models.enabled()]
+
+
+def test_luna_is_offered_when_switched_on_without_cache_points(offer, monkeypatch):
+    offer("sonnet-5,luna")
+    picked = models.resolve("luna", [m.key for m in models.enabled()])
+    assert picked.key == "luna"
+    assert picked.bedrock_id() == "in.openai.gpt-5.6-luna"
+    assert not models.caches(picked.bedrock_id())
+    public = picked.to_public()
+    assert public["label"] == "GPT-5.6 Luna"
+    assert public["cost_per_mtok"] == {"input": 0.20, "output": 1.20}
+    monkeypatch.setattr(settings, "agent_luna_model_id", "global.openai.gpt-5.6-luna")
+    assert picked.bedrock_id() == "global.openai.gpt-5.6-luna"
+    assert not models.caches("global.openai.gpt-5.6-luna")

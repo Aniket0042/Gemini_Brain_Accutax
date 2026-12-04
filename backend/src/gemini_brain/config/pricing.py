@@ -33,6 +33,10 @@ BEDROCK_MODEL_PRICING: dict[str, dict[str, float]] = {
     "claude-3-haiku":    {"input": 0.25, "output":  1.25},
     "claude-3-5-haiku":  {"input": 0.80, "output":  4.00},
     "claude-3-sonnet":   {"input": 3.00, "output": 15.00},
+    # AWS Bedrock pricing page, Asia Pacific (Mumbai), checked 2026-12-04.
+    "gemma-3-27b":       {"input": 0.23, "output":  0.38},
+    # US/global list price after the 30 Jul 2026 cut; India (in.) profile price not yet confirmed.
+    "gpt-5.6-luna":      {"input": 0.20, "output":  1.20},
     "_default":          {"input": 3.00, "output": 15.00},
 }
 

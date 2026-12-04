@@ -22,6 +22,12 @@ HAIKU3_ID: str = "anthropic.claude-3-haiku-20240307-v1:0"
 # 2026-10-07 (the global. profiles work too).
 HAIKU45_ID: str = "in.anthropic.claude-haiku-4-5-20251001-v1:0"
 SONNET5_ID: str = "in.anthropic.claude-sonnet-5"
+#: Google Gemma 3 27B on Bedrock. In-region ID only (no in./global. profile); AWS lists it in Mumbai.
+#: Not yet verified from the VM; override with AGENT_GEMMA_MODEL_ID.
+GEMMA3_27B_ID: str = "google.gemma-3-27b-it"
+#: OpenAI GPT-5.6 Luna, India geographic profile (Mumbai/Hyderabad). Not yet verified from the VM;
+#: override with AGENT_LUNA_MODEL_ID.
+LUNA_ID: str = "in.openai.gpt-5.6-luna"
 #: Legacy; no longer selected anywhere. Kept so old traces still price and label correctly.
 SONNET35_ID: str = "apac.anthropic.claude-3-5-sonnet-20241022-v2:0"
 
@@ -33,6 +39,9 @@ MODEL_LABELS: tuple[tuple[str, str], ...] = (
     ("claude-haiku-4-5", "Claude Haiku 4.5"),
     ("claude-3-5-sonnet", "Claude Sonnet 3.5"),
     ("claude-3-haiku", "Claude Haiku 3"),
+    ("gpt-5.6-luna", "GPT-5.6 Luna"),
+    ("gemma-3-27b", "Gemma 3 27B"),
+    ("gemma", "Gemma"),
 )
 
 
