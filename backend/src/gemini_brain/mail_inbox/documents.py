@@ -48,6 +48,12 @@ LIMIT  %s
 """
 
 
+def _scope(cur: Any, org_id: int) -> None:
+    """Name the company in app.current_org for the row-level security on email_uploads and expense. SET LOCAL lasts
+    until the end of this transaction; the next call replaces it."""
+    cur.execute("SET LOCAL app.current_org = %s;", (str(int(org_id)),))
+
+
 class InboxUnavailable(Exception):
     """The inbox tables could not be read (not in this database, or the database did not answer)."""
 
@@ -202,11 +208,11 @@ def fetch(org_ids: Sequence[int], *, since: dt.datetime, document_ids: Optional[
     """Raw rows for these organizations received since `since`, newest first. Returns (rows, complete)."""
     if not org_ids:
         return [], True
-    extra, params = "", [list(org_ids), since]
+    extra, tail = "", []
     if document_ids is not None:
         extra = "AND u.id = ANY(%s)"
-        params.append([int(d) for d in document_ids])
-    params.append(int(limit) + 1)
+        tail.append([int(d) for d in document_ids])
+    tail.append(int(limit) + 1)
     try:
         conn = connection.get_connection()
     except Exception as e:  # noqa: BLE001
@@ -215,9 +221,16 @@ def fetch(org_ids: Sequence[int], *, since: dt.datetime, document_ids: Optional[
         with conn:
             with conn.cursor() as cur:
                 cur.execute("SET LOCAL statement_timeout = '10s'")
-                cur.execute(_SQL.format(extra=extra), params)
-                cols = [c[0] for c in cur.description]
-                rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+                rows = []
+                # email_uploads has row-level security: a row shows only once app.current_org names its company, so
+                # each company is read on its own and the results merged, newest first.
+                for oid in sorted({int(o) for o in org_ids}):
+                    _scope(cur, oid)
+                    cur.execute(_SQL.format(extra=extra), [[oid], since, *tail])
+                    cols = [c[0] for c in cur.description]
+                    rows.extend(dict(zip(cols, r)) for r in cur.fetchall())
+                rows.sort(key=lambda r: (r.get("received_at") is not None, r.get("received_at"), r.get("id") or 0),
+                          reverse=True)
     except Exception as e:  # noqa: BLE001 - a missing table on an older database, a timeout
         logger.warning("mail_inbox: reading email_uploads failed: %s", e)
         raise InboxUnavailable(str(e)) from e
@@ -239,15 +252,18 @@ def recorded_numbers(pairs: Iterable[Tuple[int, str]]) -> Dict[Tuple[int, str], 
         with conn:
             with conn.cursor() as cur:
                 cur.execute("SET LOCAL statement_timeout = '10s'")
-                cur.execute(
-                    "SELECT organization_id, lower(regexp_replace(receipt_number, '[^A-Za-z0-9]', '', 'g')) AS n, "
-                    "MIN(id) FROM public.expense "
-                    "WHERE organization_id = ANY(%s) AND voided_at IS NULL AND receipt_number IS NOT NULL "
-                    "AND lower(regexp_replace(receipt_number, '[^A-Za-z0-9]', '', 'g')) = ANY(%s) "
-                    "GROUP BY 1, 2",
-                    (orgs, numbers),
-                )
-                found = {(int(o), n): int(i) for o, n, i in cur.fetchall()}
+                found = {}
+                for oid in orgs:  # expense has row-level security too (see _scope)
+                    _scope(cur, oid)
+                    cur.execute(
+                        "SELECT organization_id, lower(regexp_replace(receipt_number, '[^A-Za-z0-9]', '', 'g')) AS n, "
+                        "MIN(id) FROM public.expense "
+                        "WHERE organization_id = ANY(%s) AND voided_at IS NULL AND receipt_number IS NOT NULL "
+                        "AND lower(regexp_replace(receipt_number, '[^A-Za-z0-9]', '', 'g')) = ANY(%s) "
+                        "GROUP BY 1, 2",
+                        ([oid], numbers),
+                    )
+                    found.update({(int(o), n): int(i) for o, n, i in cur.fetchall()})
     finally:
         conn.close()
     return {k: v for k, v in found.items() if k in pairs}

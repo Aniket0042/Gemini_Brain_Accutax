@@ -32,8 +32,9 @@ class FakeCursor:
         elif "pg_advisory_unlock" in sql:
             self._result = [(True,)]
         elif sql.startswith("SELECT COALESCE(MAX(id)"):
-            table = sql.split("FROM ")[1].strip()
-            self._result = [(max((r[0] for r in self.tables.get(table, [])), default=0),)]
+            table = sql.split("FROM ")[1].split(" WHERE")[0].strip()
+            (org,) = params
+            self._result = [(max((r[0] for r in self.tables.get(table, []) if r[1] == org), default=0),)]
         elif sql.startswith("SELECT id, organization_id FROM"):
             table = sql.split("FROM ")[1].split(" WHERE")[0]
             since, top, orgs, types, limit = params
@@ -149,7 +150,9 @@ def test_the_first_poll_only_records_where_to_start():
     cur = FakeCursor(TABLES)
     with patch.object(poller.connection, "get_connection", return_value=FakeConn(cur)):
         assert poller.new_documents([101]) == {}
-    assert poller._last_id == {"purchases": 14, "sales": 51}
+    assert poller._last_id == {"purchases": 13, "sales": 51}
+    # Each company is read under its own app.current_org (row-level security on expense and income).
+    assert ("SET LOCAL app.current_org = %s;", ("101",)) in cur.sql
 
 
 def test_new_documents_by_side_and_org_for_watched_orgs_and_types_only():
@@ -171,7 +174,7 @@ def test_no_watched_orgs_moves_on_without_reading_documents():
     with patch.object(poller.connection, "get_connection", return_value=FakeConn(cur)):
         assert poller.new_documents([]) == {}
     assert not any(s.startswith("SELECT id, organization_id") for s, _ in cur.sql)
-    assert poller._last_id == {"purchases": 14, "sales": 51}
+    assert poller._last_id == {"purchases": 9, "sales": 49}
 
 
 def test_poll_hands_each_org_batch_to_the_monitor_and_survives_one_failure():
