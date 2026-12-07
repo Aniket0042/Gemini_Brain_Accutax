@@ -187,10 +187,39 @@ export const fetchChatSessions = async (organizationId, token = '') => {
   return data;
 };
 
-export const fetchSessionMessages = async (sessionId, token = '', limit = 50) => {
+// Every chat thread of the signed-in user across all their organizations,
+// newest first, one page at a time. Pass the previous page's next_cursor as `before`.
+export const listChatSessions = async ({ limit = 30, before = null } = {}) => {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (before) params.set('before', before);
+  const response = await fetch(`/api/v1/sessions?${params}`, { headers: { Accept: 'application/json' } });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error((data && data.detail) || 'Failed to list chat sessions');
+  }
+  return data;
+};
+
+// Saves a chat's title on the server so every device shows it.
+export const renameChatSession = async (sessionId, name) => {
+  const response = await fetch(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error((data && data.detail) || 'Failed to rename chat session');
+  }
+  return data;
+};
+
+export const fetchSessionMessages = async (sessionId, token = '', limit = 50, beforeId = null) => {
   const headers = { Accept: 'application/json' };
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (beforeId != null) params.set('before_id', String(beforeId));
   const response = await fetch(
-    `/api/v1/sessions/${encodeURIComponent(sessionId)}/messages?limit=${limit}`,
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/messages?${params}`,
     { headers }
   );
   const data = await response.json().catch(() => null);

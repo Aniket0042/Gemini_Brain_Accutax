@@ -296,7 +296,7 @@ def test_a_reopened_thread_gets_its_meter(monkeypatch):
     monkeypatch.setattr(memory, "get_session_record", lambda s: {"id": s, "organization_id": 24})
     monkeypatch.setattr(memory, "verify_session_ownership", lambda s, u: True)
     monkeypatch.setattr(memory, "session_scope", lambda rec: [24])
-    monkeypatch.setattr(memory, "get_transcript_by_session", lambda s, limit=50: [])
+    monkeypatch.setattr(memory, "get_transcript_by_session", lambda s, limit=50, before_id=None: [])
     monkeypatch.setattr(routes, "authorize_org_scope", lambda *a, **k: None)
     monkeypatch.setattr(cw, "get_context_window_usage", lambda s, db_name="": {"used": 11000, "limit": 200000})
     out = routes.get_chat_session_messages(sid, current_user=TESTER)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { sessionClient,tabStorage,AUTH_MODE } from './auth/session';
 import { QueryInput } from './components/QueryInput';
 import { ContextWindowButton } from './components/ContextWindowMeter';
@@ -10,7 +10,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -24,6 +24,7 @@ import { clearUploadBlobs } from './services/uploadBlobs';
 import { FilePreviewPanel, ImageLightbox } from './components/FilePreview';
 import { Trash2, Bot, X } from 'lucide-react';
 import { isSessionId, newSessionId } from './services/sessionId';
+import { mergeServerSessions } from './services/historySync';
 import { dropCards } from './sensitive';
 import BotCreate from './components/bots/BotCreate';
 import BotBuilderPage from './components/bots/BotBuilderPage';
@@ -118,6 +119,22 @@ const ACTIVE_SESSION_KEY = 'accutax_active_session';
 // One list across every org scope, so a busy org must not evict the history
 // of the others.
 const HISTORY_LIMIT = 100;
+// The browser copy of the sidebar is only a cache for a fast first paint; the
+// server's thread list is the truth. Full transcripts are cached for the newest
+// chats only, so the cache stays well inside the browser's storage quota.
+const HISTORY_CACHE_TRANSCRIPTS = 20;
+const HISTORY_PAGE_SIZE = 30;
+// A tab that comes back into view re-reads the list at most this often.
+const HISTORY_REFRESH_MS = 60_000;
+
+function saveHistoryCache(list) {
+  try {
+    const trimmed = (list || []).slice(0, HISTORY_LIMIT).map((e, i) =>
+      i < HISTORY_CACHE_TRANSCRIPTS || !isSessionId(e.sessionId) ? e : { ...e, conversation: undefined });
+    saveHistoryCache(trimmed);
+  } catch { /* quota: the server still has every chat */ }
+}
+
 const CANVAS_WIDTH_KEY = 'accutax_canvas_width';
 const CANVAS_WIDTH_MIN = 360;
 const CANVAS_WIDTH_MAX = 920;
@@ -608,6 +625,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       return null;
     }
   });
+  const widgetSessionIdRef = useRef(widgetSessionId);
+  widgetSessionIdRef.current = widgetSessionId;
   const handoffAppliedRef = useRef(false);
   const lastHandoffSessionRef = useRef(null);
   const lastCanvasKeyRef = useRef(null);
@@ -645,6 +664,63 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const [historyDirty, setHistoryDirty] = useState(false);
   const chatHistoryRef = useRef(chatHistory);
   chatHistoryRef.current = chatHistory;
+
+  // The sidebar list comes from the server, so every device and browser shows
+  // the same chats. The cached copy above paints first; this replaces it.
+  const [historyPaging, setHistoryPaging] = useState({ hasMore: false, cursor: null, loading: false });
+  const historySyncRef = useRef({ at: 0, busy: false });
+  const syncHistoryFromServer = useCallback(async () => {
+    if (!currentUser?.authenticated || historySyncRef.current.busy) return;
+    historySyncRef.current = { at: Date.now(), busy: true };
+    try {
+      const data = await listChatSessions({ limit: HISTORY_PAGE_SIZE });
+      const sessions = data?.sessions || [];
+      setChatHistory((prev) => {
+        const next = mergeServerSessions(prev, sessions, { prune: true, complete: !data?.has_more, deleted: readDeletedSessions() });
+        saveHistoryCache(next);
+        return next;
+      });
+      setHistoryPaging({ hasMore: Boolean(data?.has_more), cursor: data?.next_cursor || null, loading: false });
+    } catch (err) {
+      console.warn('Could not load chats from the server; showing the cached list:', err);
+    } finally {
+      historySyncRef.current.busy = false;
+    }
+  }, [currentUser?.authenticated]);
+
+  const loadMoreHistory = useCallback(async () => {
+    if (!historyPaging.hasMore || !historyPaging.cursor || historyPaging.loading) return;
+    setHistoryPaging((p) => ({ ...p, loading: true }));
+    try {
+      const data = await listChatSessions({ limit: HISTORY_PAGE_SIZE, before: historyPaging.cursor });
+      const sessions = data?.sessions || [];
+      setChatHistory((prev) => {
+        const next = mergeServerSessions(prev, sessions, { prune: true, complete: !data?.has_more, deleted: readDeletedSessions() });
+        saveHistoryCache(next);
+        return next;
+      });
+      setHistoryPaging({ hasMore: Boolean(data?.has_more), cursor: data?.next_cursor || null, loading: false });
+    } catch (err) {
+      console.warn('Could not load more chats:', err);
+      setHistoryPaging((p) => ({ ...p, loading: false }));
+    }
+  }, [historyPaging]);
+
+  useEffect(() => {
+    syncHistoryFromServer();
+    // Coming back to the tab picks up chats from other devices.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - historySyncRef.current.at < HISTORY_REFRESH_MS) return;
+      syncHistoryFromServer();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [syncHistoryFromServer]);
+
+  // Long chats open on their newest messages; older ones load on request.
+  const [olderMessages, setOlderMessages] = useState(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const activeHistoryIdRef = useRef(activeHistoryId);
   useEffect(() => {
     activeHistoryIdRef.current = activeHistoryId;
@@ -768,9 +844,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         ? prev.map((e, i) => (i === existingIdx ? { ...e, ...entryData } : e))
         : [entryData, ...prev];
       const updated = withEntry
-        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-        .slice(0, HISTORY_LIMIT);
-      tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      saveHistoryCache(updated);
       return updated;
     });
   };
@@ -815,6 +890,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         if (cancelled) return;
         const mapped = mapApiTranscript(data.messages || [], data.context_window);
         if (mapped.length === 0) return;
+        setOlderMessages(
+          data.has_more && data.messages?.[0]?.id != null
+            ? { sessionId: widgetSessionId, beforeId: data.messages[0].id }
+            : null,
+        );
         const inHistory = chatHistoryRef.current.some(
           (e) => e.sessionId && e.sessionId === widgetSessionId,
         );
@@ -849,7 +929,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       const updated = prev.map((e) =>
         e.organizationId != null ? e : { ...e, organizationId: orgId },
       );
-      tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+      saveHistoryCache(updated);
       return updated;
     });
     return undefined;
@@ -973,7 +1053,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         const updated = prev.map((e) =>
           e.organizationId != null ? e : { ...e, organizationId: previousOrgId },
         );
-        tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+        saveHistoryCache(updated);
         return updated;
       });
     }
@@ -1024,7 +1104,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       };
       const nextList = prev.map((e, i) => (i === idx ? updatedEntry : e));
       try {
-        tabStorage.setItem('accutax_chat_history', JSON.stringify(nextList));
+        saveHistoryCache(nextList);
       } catch { /* ignore */ }
       return nextList;
     });
@@ -1065,15 +1145,46 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         ? prev.map((e, i) => (i === existingIdx ? { ...e, ...entryData } : e))
         : [{ id: targetId, ...entryData }, ...prev];
       const updated = withEntry
-        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-        .slice(0, HISTORY_LIMIT);
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
       try {
-        tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+        saveHistoryCache(updated);
       } catch { /* ignore */ }
       return updated;
     });
     if (!activeHistoryId) setActiveHistoryId(targetId);
     setHistoryDirty(false);
+  };
+
+  // A different chat (or a new one) drops the previous chat's "load earlier" cursor.
+  useEffect(() => {
+    setOlderMessages((cur) => (cur && cur.sessionId === widgetSessionId ? cur : null));
+  }, [widgetSessionId]);
+
+  const loadOlderMessages = async () => {
+    const page = olderMessages;
+    if (!page || loadingOlder || page.sessionId !== widgetSessionId) return;
+    setLoadingOlder(true);
+    const area = chatScrollAreaRef.current;
+    const heightBefore = area?.scrollHeight || 0;
+    try {
+      const data = await fetchSessionMessages(page.sessionId, currentUser?.authenticated, 50, page.beforeId);
+      if (page.sessionId !== widgetSessionIdRef.current) return;
+      const older = mapApiTranscript(data.messages || []);
+      setConversation((prev) => [...older, ...prev]);
+      setOlderMessages(
+        data.has_more && data.messages?.[0]?.id != null
+          ? { sessionId: page.sessionId, beforeId: data.messages[0].id }
+          : null,
+      );
+      // Keep the reader where they were instead of jumping to the top.
+      requestAnimationFrame(() => {
+        if (area) area.scrollTop += area.scrollHeight - heightBefore;
+      });
+    } catch (err) {
+      console.warn('Could not load earlier messages:', err);
+    } finally {
+      setLoadingOlder(false);
+    }
   };
 
   // Handle Clear Conversation (saves current session to history first)
@@ -1157,7 +1268,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
     setChatHistory((prev) => {
       const updated = prev.filter((e) => e.id !== id);
-      tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+      saveHistoryCache(updated);
       return updated;
     });
 
@@ -1175,10 +1286,14 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // Handle renaming a session
   const handleRenameHistory = (id, newTitle) => {
     if (!newTitle) return;
+    const sessionId = chatHistoryRef.current.find((e) => e.id === id)?.sessionId;
+    if (isSessionId(sessionId)) {
+      renameChatSession(sessionId, newTitle).catch((err) => console.warn('Could not rename chat on server:', err));
+    }
     setChatHistory((prev) => {
       const updated = prev.map((e) => (e.id === id ? { ...e, title: newTitle } : e));
       try {
-        tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+        saveHistoryCache(updated);
       } catch { /* ignore */ }
       return updated;
     });
@@ -1189,7 +1304,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     setChatHistory((prev) => {
       const updated = prev.map((e) => (e.id === id ? { ...e, isPinned: !e.isPinned } : e));
       try {
-        tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+        saveHistoryCache(updated);
       } catch { /* ignore */ }
       return updated;
     });
@@ -1382,7 +1497,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
           .slice(0, HISTORY_LIMIT);
         try {
-          tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+          saveHistoryCache(updated);
         } catch { /* ignore */ }
         return updated;
       });
@@ -1395,7 +1510,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           i === idx ? { ...existing, conversation: nextConversation, preview: 'Thinking...' } : e
         );
         try {
-          tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+          saveHistoryCache(updated);
         } catch { /* ignore */ }
         return updated;
       });
@@ -1443,7 +1558,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                 const updated = prev.map((e) => (e.id === newChatTitle.id && !e.titleAi && e.title === newChatTitle.started
                   ? { ...e, title: smart, titleAi: true } : e));
                 try {
-                  tabStorage.setItem('accutax_chat_history', JSON.stringify(updated));
+                  saveHistoryCache(updated);
                 } catch { /* ignore */ }
                 return updated;
               });
@@ -1765,6 +1880,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onDeleteHistory={handleDeleteHistory}
           onRenameHistory={handleRenameHistory}
           onPinHistory={handlePinHistory}
+          historyHasMore={historyPaging.hasMore}
+          historyLoadingMore={historyPaging.loading}
+          onLoadMoreHistory={loadMoreHistory}
           bots={bots}
           page={page}
           activeBotId={activeBotId}
@@ -1891,6 +2009,16 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
               </>
             ) : (
               <div style={styles.activeConvoWrapper}>
+                {olderMessages && olderMessages.sessionId === widgetSessionId && (
+                  <button
+                    type="button"
+                    className="load-older-btn"
+                    onClick={loadOlderMessages}
+                    disabled={loadingOlder}
+                  >
+                    {loadingOlder ? 'Loading earlier messages…' : 'Load earlier messages'}
+                  </button>
+                )}
                 <ResponseView
                   conversation={conversation}
                   isLoading={isLoading}

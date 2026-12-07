@@ -49,6 +49,7 @@ from gemini_brain.api.models import (
     CreateSessionRequest,
     ChatSessionSchema,
     ChatSessionListResponse,
+    RenameSessionRequest,
     ChatMessageSchema,
     ChatMessageListResponse,
     UploadConfig,
@@ -71,6 +72,8 @@ logger = logging.getLogger("gemini_brain.api.routes")
 
 #: How long a finished answer waits for the chat's title before it is sent without one. The title is cosmetic.
 TITLE_WAIT_SECONDS = 1.5
+# How long the title thread waits for the answer (and so the thread row) before saving the title.
+TITLE_SAVE_WAIT_SECONDS = 600
 
 router = APIRouter(prefix="/api/v1", tags=["Gemini Brain AI Engine"])
 
@@ -397,6 +400,7 @@ def _agent_events(payload: QueryRequest, current_user: CurrentUser, orgs: list[i
     import threading
 
     events: "queue.Queue[Optional[str]]" = queue.Queue()
+    answered = threading.Event()
     box: dict[str, Any] = {}
 
     def work() -> None:
@@ -412,15 +416,24 @@ def _agent_events(payload: QueryRequest, current_user: CurrentUser, orgs: list[i
             logger.warning("agent answer failed: %s", e, exc_info=True)
             box["error"] = e
         finally:
+            answered.set()
             events.put(None)
 
     def name_chat() -> None:
         # A short topic name for a new chat, sent as its own event. It never fails the answer.
         from gemini_brain.agent import chat_title
         try:
-            events.put({"__title__": chat_title.make_title(payload.query)})
+            title = chat_title.make_title(payload.query)
+            events.put({"__title__": title})
         except Exception as e:  # noqa: BLE001 - make_title does not raise; belt and braces
             logger.warning("chat title failed: %s", e)
+            return
+        if title and payload.session_id:
+            # Saved with the thread so every device lists it by the same name. Wait for the answer
+            # so the thread row exists; a name the user already chose wins.
+            from gemini_brain.memory.session_memory import rename_session
+            answered.wait(timeout=TITLE_SAVE_WAIT_SECONDS)
+            rename_session(payload.session_id, current_user.user_id, title, only_if_default=True)
 
     title_thread = (threading.Thread(target=name_chat, name="chat-title", daemon=True)
                     if payload.want_title else None)
@@ -534,11 +547,14 @@ def _agent_org_meta(orgs: list[int], current_user: CurrentUser) -> Callable[[], 
 def list_chat_sessions(
     organization_id: Optional[int] = None,
     organization_ids: Optional[list[int]] = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=100),
+    before: Optional[str] = None,
     current_user: CurrentUser = Depends(get_current_user),
 ) -> ChatSessionListResponse:
     """organization_ids lists threads for exactly that selection; organization_id
-    lists single-org threads. Threads from organizations the user can no longer
-    access are never listed."""
+    lists single-org threads; neither lists every thread of the user. Threads
+    from organizations the user can no longer access are never listed. Pages
+    newest first: pass the previous page's next_cursor as ``before``."""
     from gemini_brain.memory.session_memory import list_sessions_for_user_org
 
     requested = organization_ids if organization_ids else [organization_id]
@@ -546,10 +562,18 @@ def list_chat_sessions(
     rows = list_sessions_for_user_org(
         current_user.user_id,
         organization_id,
+        limit=limit + 1,
         organization_ids=organization_ids or None,
         allowed_org_ids=current_user.allowed_org_ids,
+        before=before,
     )
-    return ChatSessionListResponse(sessions=[ChatSessionSchema(**r) for r in rows])
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    return ChatSessionListResponse(
+        sessions=[ChatSessionSchema(**r) for r in rows],
+        has_more=has_more,
+        next_cursor=rows[-1].get("cursor") if has_more and rows else None,
+    )
 
 
 @router.post(
@@ -594,6 +618,7 @@ def create_chat_session(
 def get_chat_session_messages(
     session_id: str,
     limit: int = 50,
+    before_id: Optional[int] = None,
     current_user: CurrentUser = Depends(get_current_user),
 ) -> ChatMessageListResponse:
     from gemini_brain.memory.session_memory import (
@@ -611,11 +636,46 @@ def get_chat_session_messages(
     authorize_org_scope(session_scope(rec), current_user, action="sessions.read")
     from gemini_brain.memory.context_window import get_context_window_usage
 
-    messages = get_transcript_by_session(session_id, limit=min(max(limit, 1), 200))
+    page = min(max(limit, 1), 200)
+    messages = get_transcript_by_session(session_id, limit=page + 1, before_id=before_id)
+    has_more = len(messages) > page
+    if has_more:
+        messages = messages[1:]  # chronological: the extra row is the oldest
     return ChatMessageListResponse(
         session_id=session_id,
         messages=[ChatMessageSchema(**m) for m in messages],
+        has_more=has_more,
         context_window=get_context_window_usage(session_id),
+    )
+
+
+@router.patch(
+    "/sessions/{session_id}",
+    response_model=ChatSessionSchema,
+    tags=["Chat Sessions"],
+    summary="Rename a chat thread",
+)
+def rename_chat_session(
+    session_id: str,
+    payload: RenameSessionRequest,
+    current_user: CurrentUser = Depends(get_current_user),
+) -> ChatSessionSchema:
+    from gemini_brain.memory.session_memory import get_session_record, rename_session, session_scope
+
+    rec = get_session_record(session_id)
+    if not rec or int(rec["user_id"]) != int(current_user.user_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
+    authorize_org_scope(session_scope(rec), current_user, action="sessions.rename")
+    rename_session(session_id, current_user.user_id, payload.name, only_if_default=payload.only_if_default)
+    rec = get_session_record(session_id) or rec
+    return ChatSessionSchema(
+        id=session_id,
+        user_id=current_user.user_id,
+        organization_id=rec.get("organization_id"),
+        organization_ids=rec.get("organization_ids") or [],
+        name=rec.get("name") or "New Chat",
+        created_at=rec.get("created_at"),
+        updated_at=rec.get("updated_at"),
     )
 
 

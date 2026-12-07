@@ -455,10 +455,21 @@ class ChatSessionSchema(BaseModel):
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
     message_count: int = 0
+    cursor: Optional[str] = Field(default=None, description="Pass as `before` to list the threads after this one.")
 
 
 class ChatSessionListResponse(BaseModel):
     sessions: List[ChatSessionSchema] = Field(default_factory=list)
+    has_more: bool = Field(default=False, description="Older threads exist: ask again with before=next_cursor.")
+    next_cursor: Optional[str] = None
+
+
+class RenameSessionRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255, description="The thread's new title.")
+    only_if_default: bool = Field(
+        default=False,
+        description="Set the title only while the thread still has the default name (for automatic titles).",
+    )
 
 
 class ChatMessageSchema(BaseModel):
@@ -466,11 +477,13 @@ class ChatMessageSchema(BaseModel):
     content: str
     created_at: Optional[str] = None
     blocks: Optional[List[Dict[str, Any]]] = None
+    id: Optional[int] = Field(default=None, description="Pass as `before_id` to load the messages before this one.")
 
 
 class ChatMessageListResponse(BaseModel):
     session_id: str
     messages: List[ChatMessageSchema] = Field(default_factory=list)
+    has_more: bool = Field(default=False, description="Older messages exist: ask again with before_id.")
     #: The thread's context-window meter, so a reopened thread shows its usage before the next answer.
     context_window: Optional[Dict[str, Any]] = None
 

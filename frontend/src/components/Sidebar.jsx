@@ -73,6 +73,9 @@ export const Sidebar = ({
   onNewSession,
   chatHistory = [],
   otherScopeHistory = [],
+  historyHasMore = false,
+  historyLoadingMore = false,
+  onLoadMoreHistory,
   scopeNames = [],
   activeHistoryId = null,
   onSelectHistory,
@@ -466,6 +469,17 @@ export const Sidebar = ({
             </button>
             {!otherCollapsed && otherScopeHistory.map((item) => renderHistoryItem(item, { showScope: true }))}
           </div>
+        )}
+
+        {historyHasMore && onLoadMoreHistory && (
+          <button
+            type="button"
+            style={{ ...styles.emptyLink, padding: '8px 12px' }}
+            onClick={onLoadMoreHistory}
+            disabled={historyLoadingMore}
+          >
+            {historyLoadingMore ? 'Loading…' : 'Load older chats'}
+          </button>
         )}
       </div>
 
