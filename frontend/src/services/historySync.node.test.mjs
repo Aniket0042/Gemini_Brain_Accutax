@@ -72,3 +72,8 @@ test('newest first', () => {
   const out = mergeServerSessions([], [server(A, '2026-12-01T10:00:00Z'), server(B, '2026-12-05T10:00:00Z')], { now: NOW });
   assert.deepEqual(out.map((e) => e.sessionId), [B, A]);
 });
+
+test('an untitled chat from another device is listed by its first question', () => {
+  const [e] = mergeServerSessions([], [server(A, '2026-12-07T10:00:00Z', { first_question: 'What is my VAT payable for Q3 2026 across all orgs?' })], { now: NOW });
+  assert.equal(e.title, 'What is my VAT payable for Q3 2026 across all orgs'.slice(0, 50));
+});

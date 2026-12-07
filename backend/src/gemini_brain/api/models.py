@@ -456,6 +456,9 @@ class ChatSessionSchema(BaseModel):
     updated_at: Optional[str] = None
     message_count: int = 0
     cursor: Optional[str] = Field(default=None, description="Pass as `before` to list the threads after this one.")
+    first_question: Optional[str] = Field(
+        default=None, description="Start of the first question, while the thread has no title of its own."
+    )
 
 
 class ChatSessionListResponse(BaseModel):
