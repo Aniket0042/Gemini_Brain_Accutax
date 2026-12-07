@@ -134,6 +134,8 @@ class AgentResult:
     ai_view: Dict[str, Any] = field(default_factory=dict)
     #: The request's privacy snapshot capture (privacy/snapshots.py), when one was kept. Not sent to clients.
     capture: Any = None
+    #: A write-only final writer's outcome (agent/final_writer.py): {"model", "used", "reason", "ms"}; empty without one.
+    final_writer: Dict[str, Any] = field(default_factory=dict)
 
 
 def _messages(history: Optional[Sequence[Dict[str, Any]]], question: str,
@@ -291,6 +293,7 @@ def run_agent(
     accutax_credential: Any = None,
     write_actions: bool = False,
     chart_tool: bool = False,
+    final_writer_id: Optional[str] = None,
 ) -> AgentResult:
     """Answer one question. Never raises. `progress(tool_name, tool_input)` is called before each tool runs.
     `history`: the thread's earlier messages; `turn_specs`: what its turns queried (history.add_spec);
@@ -298,7 +301,8 @@ def run_agent(
     `documents`: the prompt block about files attached to this question and earlier in the chat; `document_ids`:
     the files read_document may serve; `document_evidence`: their fields, as evidence for the verifier.
     `pii_mode`: masking for this request instead of PII_MODE; `capture`: keep its privacy snapshot whatever
-    PII_SNAPSHOTS says (the privacy page's live demo uses both). `law_model_id`: the model of the law route
+    PII_SNAPSHOTS says (the privacy page's live demo uses both). `final_writer_id`: a model that rewrites the
+    finished answer from the conversation with no tools (agent/final_writer.py); the planner's answer is the fallback. `law_model_id`: the model of the law route
     instead of the knowledge base's own (usage limits' lite mode). `profile`: the agent answering (agent/profiles.py):
     it limits the tools offered and adds its instructions; None is the general agent. `tool_done(name, ok, ms, rows)`
     is called after each tool call finishes (the live run card). `dismissed`: review findings the person marked as not a
@@ -345,7 +349,8 @@ def run_agent(
         return masking.answer_view(question_sent=texts[-1] if texts else "", answer_sent=model_answer or "")
     messages: List[Dict[str, Any]] = []
     asked: Optional[Dict[str, Any]] = None
-    raw_system = sent_system = ""
+    raw_system = sent_system = system = ""
+    written = None
 
     try:
         messages = _messages(history, question if masked else redact_pii(question)[0], turn_specs, documents,
@@ -479,6 +484,14 @@ def run_agent(
         logger.warning("agent failed: %s", e, exc_info=True)
         status, answer = "error", answer or ""
 
+    if final_writer_id and answer and status == "ok" and system:
+        from gemini_brain.agent import final_writer
+        sent = masking.outbound(messages, asked) if masked else messages
+        written = final_writer.write(final_writer_id, system, sent, deadline)
+        if written.used:
+            answer = written.text or answer
+        audit.event("final_writer", user_id=user_id, session_id=session_id, organization_ids=orgs,
+                    **written.to_public())
     if answer and status == "ok" and CANARY in answer:
         audit.event("canary_hit", user_id=user_id, session_id=session_id, organization_ids=orgs)
         answer = LEAKED
@@ -486,7 +499,7 @@ def run_agent(
     if masked and answer:
         answer = masking.rehydrate(answer)   # the user sees real values; the verifier checks the real answer
     if masking is not None and masking.capture is not None and messages:
-        masking.capture.add(purpose="agent", model=writer_id, raw_system=raw_system, raw_messages=messages,
+        masking.capture.add(purpose="agent", model=final_writer_id if written is not None and written.used else writer_id, raw_system=raw_system, raw_messages=messages,
                             sent_system=masking.scrubber.replace_caught(sent_system),
                             sent_messages=masking.scrubber.replace_caught(masking.outbound(messages, asked)),
                             reply_model=model_text, reply_user=answer, question_index=_index_of(messages, asked))
@@ -515,7 +528,7 @@ def run_agent(
         status=status,
         tool_calls=calls,
         verification=verification,
-        usage=_usage(planner, writer),
+        usage=_usage(planner, writer, *([written.adapter] if written is not None and written.adapter else [])),
         elapsed_ms=int((time.monotonic() - started) * 1000),
         data=data,
         chart_request=chart_request(calls),
@@ -523,6 +536,7 @@ def run_agent(
         privacy=masking.stats() if masking is not None else {},
         ai_view=ai_view(model_text) if status == "ok" else {},
         capture=getattr(masking, "capture", None),
+        final_writer=written.to_public() if written is not None else {},
     )
 
 
