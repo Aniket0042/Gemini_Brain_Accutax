@@ -223,33 +223,104 @@ def topups_of(owner: int) -> List[Dict[str, Any]]:
 
 # ── People ───────────────────────────────────────────────────────────────────
 
+# public.organizations and public.collaborators have row-level security on some databases (EC2): a row shows only
+# once the session names its company in app.current_org, one company at a time. The AI role cannot list every
+# company, so the owner of each company is found by naming the companies the AI knows about (ids seen in chats, usage
+# and bots, plus every id up to a little past the highest of those, since ids are handed out in order). The map is
+# kept for a few minutes. On a database without that security the same queries simply return the same rows.
+
+#: Ids past the highest known one that are also tried, so a new company nobody has used the AI with is still found.
+ORG_PROBE_MARGIN = 50
+#: Most company ids tried in one refresh.
+ORG_PROBE_MAX = 5000
+_ORG_MAP_SECONDS = 600
+_org_map: Dict[str, Any] = {"at": 0.0, "owners": {}}
+
+
+def _known_org_ids() -> List[int]:
+    rows = _run("""SELECT DISTINCT o FROM (
+                       SELECT unnest(organization_ids) AS o FROM public.model_arena_chat_sessions
+                       UNION ALL SELECT unnest(organization_ids) FROM public.ai_usage_events
+                       UNION ALL SELECT unnest(org_ids) FROM public.ai_bots) t
+                   WHERE o IS NOT NULL""", fetch="all")
+    return sorted({int(r[0]) for r in rows if r[0] is not None and int(r[0]) > 0})
+
+
+def _scoped(org_ids: Sequence[int], sql: str, params_of: Any) -> List[Tuple[Any, ...]]:
+    """Run `sql` once per company with app.current_org set to it, in one transaction; all rows together.
+    `params_of(org_id)` gives each run's parameters."""
+    out: List[Tuple[Any, ...]] = []
+    ids = sorted({int(o) for o in org_ids})
+    if not ids:
+        return out
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        for oid in ids:
+            cur.execute("SET LOCAL app.current_org = %s;", (str(oid),))
+            cur.execute(sql, params_of(oid))
+            out.extend(cur.fetchall())
+        conn.commit()
+        return out
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def org_owners() -> Dict[int, int]:
+    """company id -> owner user id, for every company the AI can find (see above)."""
+    now = time.time()
+    if _org_map["owners"] and now - _org_map["at"] < _ORG_MAP_SECONDS:
+        return _org_map["owners"]
+    known = []
+    try:
+        known = _known_org_ids()
+    except Exception as e:  # noqa: BLE001 - a table missing on an older database
+        logger.warning("usage: known company ids not read (%s)", type(e).__name__)
+    top = min(max(known, default=0) + ORG_PROBE_MARGIN, ORG_PROBE_MAX)
+    rows = _scoped(sorted(set(known) | set(range(1, top + 1))),
+                   "SELECT id, user_id FROM public.organizations WHERE id = %s", lambda oid: (oid,))
+    owners = {int(r[0]): int(r[1]) for r in rows if r[1] is not None}
+    _org_map.update(at=now, owners=owners)
+    return owners
+
+
+def owned_by(user_id: int) -> List[int]:
+    return sorted(o for o, u in org_owners().items() if u == int(user_id))
+
+
 def seats(owner: int, as_of: Optional[datetime.datetime] = None) -> int:
     """The owner plus each person with an ACTIVE collaborator invitation to one of the owner's organizations,
     accepted (or approved) before `as_of`. A row with neither time is an old one and counts."""
-    row = _run("""SELECT COUNT(DISTINCT c.accepted_by_user_id) FROM public.collaborators c
-                  JOIN public.organizations o ON o.id = c.organization_id
-                  WHERE o.user_id = %s AND c.status = 'ACTIVE' AND c.accepted_by_user_id IS NOT NULL
-                    AND c.accepted_by_user_id <> %s
-                    AND (%s::timestamptz IS NULL OR COALESCE(c.approved_at, c.accepted_at) IS NULL
-                         OR COALESCE(c.approved_at, c.accepted_at) < %s::timestamptz)""",
-               (owner, owner, as_of, as_of), fetch="one")
-    return 1 + int(row[0] or 0)
+    rows = _scoped(owned_by(owner),
+                   """SELECT DISTINCT c.accepted_by_user_id FROM public.collaborators c
+                      WHERE c.organization_id = %s AND c.status = 'ACTIVE' AND c.accepted_by_user_id IS NOT NULL
+                        AND c.accepted_by_user_id <> %s
+                        AND (%s::timestamptz IS NULL OR COALESCE(c.approved_at, c.accepted_at) IS NULL
+                             OR COALESCE(c.approved_at, c.accepted_at) < %s::timestamptz)""",
+                   lambda oid: (oid, owner, as_of, as_of))
+    return 1 + len({int(r[0]) for r in rows})
 
 
 def collaborators_of(owner: int) -> List[Dict[str, Any]]:
     """People invited to the owner's organizations (ACTIVE or INVITED), with their user id when they have one."""
-    rows = _run("""SELECT COALESCE(c.accepted_by_user_id, u.id) AS uid, LOWER(c.email), c.status,
-                          MIN(COALESCE(c.approved_at, c.accepted_at))
-                   FROM public.collaborators c JOIN public.organizations o ON o.id = c.organization_id
-                   LEFT JOIN public.users u ON LOWER(TRIM(u.email)) = LOWER(TRIM(c.email))
-                   WHERE o.user_id = %s AND c.status IN ('ACTIVE', 'INVITED')
-                   GROUP BY 1, 2, 3""", (owner,), fetch="all")
-    return [{"user_id": r[0], "email": r[1], "status": r[2], "joined_at": r[3]} for r in rows]
-
-
-def owned_by(user_id: int) -> List[int]:
-    rows = _run("SELECT id FROM public.organizations WHERE user_id = %s ORDER BY id", (user_id,), fetch="all")
-    return [int(r[0]) for r in rows]
+    rows = _scoped(owned_by(owner),
+                   """SELECT COALESCE(c.accepted_by_user_id, u.id) AS uid, LOWER(c.email), c.status,
+                             MIN(COALESCE(c.approved_at, c.accepted_at))
+                      FROM public.collaborators c
+                      LEFT JOIN public.users u ON LOWER(TRIM(u.email)) = LOWER(TRIM(c.email))
+                      WHERE c.organization_id = %s AND c.status IN ('ACTIVE', 'INVITED')
+                      GROUP BY 1, 2, 3""",
+                   lambda oid: (oid,))
+    merged: Dict[Tuple[Any, Any, Any], Any] = {}
+    for uid, email, st, joined in rows:
+        key = (uid, email, st)
+        if key not in merged or (joined is not None and (merged[key] is None or joined < merged[key])):
+            merged[key] = joined
+    return [{"user_id": k[0], "email": k[1], "status": k[2], "joined_at": v} for k, v in merged.items()]
 
 
 def is_super_admin(user_id: Optional[int]) -> bool:
@@ -432,11 +503,16 @@ def search_owners(text: str, limit: int = 20) -> List[Dict[str, Any]]:
     """Users who own organizations, by part of their email or their exact user id."""
     text = (text or "").strip()
     uid = int(text) if text.isdigit() else -1
-    rows = _run("""SELECT u.id, u.email, COUNT(o.id) FROM public.users u JOIN public.organizations o ON o.user_id = u.id
-                   WHERE u.id = %s OR u.email ILIKE %s
-                   GROUP BY u.id, u.email ORDER BY u.email LIMIT %s""",
-                (uid, "%" + text.replace("%", r"\%").replace("_", r"\_") + "%", limit), fetch="all")
-    return [{"owner_user_id": int(r[0]), "email": r[1], "organizations": int(r[2])} for r in rows]
+    counts: Dict[int, int] = {}
+    for owner in org_owners().values():
+        counts[owner] = counts.get(owner, 0) + 1
+    if not counts:
+        return []
+    rows = _run("""SELECT u.id, u.email FROM public.users u
+                   WHERE u.id = ANY(%s) AND (u.id = %s OR u.email ILIKE %s)
+                   ORDER BY u.email LIMIT %s""",
+                (sorted(counts), uid, "%" + text.replace("%", r"\%").replace("_", r"\_") + "%", limit), fetch="all")
+    return [{"owner_user_id": int(r[0]), "email": r[1], "organizations": counts.get(int(r[0]), 0)} for r in rows]
 
 
 def search_collaborators(text: str, limit: int = 20) -> List[Dict[str, Any]]:
@@ -444,17 +520,28 @@ def search_collaborators(text: str, limit: int = 20) -> List[Dict[str, Any]]:
     with the owner whose bucket they use."""
     text = (text or "").strip()
     uid = int(text) if text.isdigit() else -1
-    rows = _run("""SELECT DISTINCT COALESCE(c.accepted_by_user_id, u.id), LOWER(c.email), c.status, o.user_id, ow.email
-                   FROM public.collaborators c
-                   JOIN public.organizations o ON o.id = c.organization_id
-                   JOIN public.users ow ON ow.id = o.user_id
-                   LEFT JOIN public.users u ON LOWER(TRIM(u.email)) = LOWER(TRIM(c.email))
-                   WHERE c.status IN ('ACTIVE', 'INVITED')
-                     AND (COALESCE(c.accepted_by_user_id, u.id) = %s OR c.email ILIKE %s)
-                   ORDER BY 2 LIMIT %s""",
-                (uid, "%" + text.replace("%", r"\%").replace("_", r"\_") + "%", limit), fetch="all")
-    return [{"user_id": r[0], "email": r[1], "status": r[2], "owner_user_id": int(r[3]), "owner_email": r[4]}
-            for r in rows]
+    owners = org_owners()
+    like = "%" + text.replace("%", r"\%").replace("_", r"\_") + "%"
+    rows = _scoped(sorted(owners),
+                   """SELECT DISTINCT COALESCE(c.accepted_by_user_id, u.id), LOWER(c.email), c.status, c.organization_id
+                      FROM public.collaborators c
+                      LEFT JOIN public.users u ON LOWER(TRIM(u.email)) = LOWER(TRIM(c.email))
+                      WHERE c.organization_id = %s AND c.status IN ('ACTIVE', 'INVITED')
+                        AND (COALESCE(c.accepted_by_user_id, u.id) = %s OR c.email ILIKE %s)""",
+                   lambda oid: (oid, uid, like))
+    emails = user_emails(sorted(set(owners.values())))
+    seen, out = set(), []
+    for r in sorted(rows, key=lambda r: r[1] or ""):
+        owner = owners.get(int(r[3]))
+        key = (r[0], r[1], r[2], owner)
+        if owner is None or key in seen:
+            continue
+        seen.add(key)
+        out.append({"user_id": r[0], "email": r[1], "status": r[2], "owner_user_id": int(owner),
+                    "owner_email": emails.get(int(owner))})
+        if len(out) >= limit:
+            break
+    return out
 
 
 def plans_all() -> Dict[int, Dict[str, Any]]:

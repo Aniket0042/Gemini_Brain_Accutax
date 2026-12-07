@@ -314,12 +314,21 @@ def test_admin_search_finds_collaborators_with_their_owner(db, hard, monkeypatch
 
 
 def test_store_collaborator_search_matches_email_or_id(monkeypatch):
-    cur = _open_with((0,), monkeypatch)
-    cur.fetchall = lambda: [(1034, "user_org27@accutax.com", "ACTIVE", 5, "owner@x.com")]
+    seen = []
+
+    def scoped(org_ids, sql, params_of):
+        seen.append((list(org_ids), sql, params_of(27)))
+        return [(1034, "user_org27@accutax.com", "ACTIVE", 27)]
+
+    monkeypatch.setattr(store, "org_owners", lambda: {27: 5})
+    monkeypatch.setattr(store, "_scoped", scoped)
+    monkeypatch.setattr(store, "user_emails", lambda ids: {5: "owner@x.com"})
     found = store.search_collaborators("user_org27")
     assert found == [{"user_id": 1034, "email": "user_org27@accutax.com", "status": "ACTIVE",
                       "owner_user_id": 5, "owner_email": "owner@x.com"}]
-    assert "c.status IN ('ACTIVE', 'INVITED')" in cur.sql[0] and "c.email ILIKE" in cur.sql[0]
+    orgs, sql, params = seen[0]
+    assert orgs == [27] and "c.status IN ('ACTIVE', 'INVITED')" in sql and "c.email ILIKE" in sql
+    assert params[0] == 27
 
 
 def test_admin_list_names_the_people_who_used_each_bucket(db, hard, monkeypatch):
@@ -418,11 +427,17 @@ def test_seats_are_counted_as_the_month_began(db, hard, monkeypatch):
 
 
 def test_store_seats_ignore_people_who_joined_this_month(monkeypatch):
-    cur = _open_with((3,), monkeypatch)
+    seen = []
+
+    def scoped(org_ids, sql, params_of):
+        seen.append(sql)
+        return [(50,), (51,), (52,)]
+
+    monkeypatch.setattr(store, "owned_by", lambda owner: [24])
+    monkeypatch.setattr(store, "_scoped", scoped)
     month = limits.periods().month_start
     assert store.seats(7, month) == 4
-    sql = cur.sql[0]
-    assert "COALESCE(c.approved_at, c.accepted_at) < %s::timestamptz" in sql and "status = 'ACTIVE'" in sql
+    assert "COALESCE(c.approved_at, c.accepted_at) < %s::timestamptz" in seen[0] and "status = 'ACTIVE'" in seen[0]
 
 
 def test_lite_answers_use_the_lite_model_for_vat_law_too(db, hard, monkeypatch):
