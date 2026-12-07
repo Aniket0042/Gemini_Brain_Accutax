@@ -2218,9 +2218,12 @@ const styles = {
     flex: '1',
     minHeight: 0,
     overflowY: 'auto',
-    padding: '20px 20px',
+    padding: '20px 20px 36px',
     display: 'flex',
     flexDirection: 'column',
+    // Soft fade at the bottom edge, so a line is never sliced in half against the composer.
+    WebkitMaskImage: 'linear-gradient(to bottom, #000 calc(100% - 28px), transparent)',
+    maskImage: 'linear-gradient(to bottom, #000 calc(100% - 28px), transparent)',
   },
   chatContent: {
     maxWidth: 'var(--chat-width)',
