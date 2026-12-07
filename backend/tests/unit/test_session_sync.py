@@ -108,10 +108,11 @@ def test_listing_pages_with_cursor(monkeypatch):
 
 def test_listing_rows_carry_cursor(monkeypatch):
     stamp = datetime(2026, 12, 7, tzinfo=timezone.utc)
-    cur = FakeCursor(rows=[(SID, 7, 5, "Chat", stamp, stamp, 4, [5])])
+    cur = FakeCursor(rows=[(SID, 7, 5, "New Chat", stamp, stamp, 4, [5], "What is my VAT?")])
     _fake_db(monkeypatch, cur)
     rows = session_memory.list_sessions_for_user_org(7, 5)
     assert rows[0]["message_count"] == 4
+    assert rows[0]["first_question"] == "What is my VAT?"
     assert rows[0]["cursor"] == f"{stamp.isoformat()}|{SID}"
 
 

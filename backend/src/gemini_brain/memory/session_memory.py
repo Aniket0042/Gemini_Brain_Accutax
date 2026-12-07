@@ -331,7 +331,13 @@ def list_sessions_for_user_org(
             SELECT p.id, p.user_id, p.organization_id, p.name, p.created_at, p.updated_at,
                    (SELECT COUNT(*) FROM public.model_arena_chat_messages m
                     WHERE m.session_id = p.id) AS message_count,
-                   p.organization_ids
+                   p.organization_ids,
+                   -- Chats from before titles were saved are listed by their first question.
+                   CASE WHEN p.name = 'New Chat' THEN (
+                       SELECT LEFT(q.content, 80) FROM public.model_arena_chat_messages q
+                       WHERE q.session_id = p.id AND q.role = 'user'
+                       ORDER BY q.created_at, q.id LIMIT 1
+                   ) END AS first_question
             FROM page p
             ORDER BY p.updated_at DESC, p.id DESC;
             """,
@@ -349,6 +355,7 @@ def list_sessions_for_user_org(
                 "updated_at": r[5].isoformat() if r[5] else None,
                 "message_count": int(r[6] or 0),
                 "cursor": session_cursor(r[5], r[0]),
+                "first_question": (r[8] or None) if len(r) > 8 else None,
             }
             for r in rows
         ]

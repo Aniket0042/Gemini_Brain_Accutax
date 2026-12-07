@@ -35,7 +35,7 @@ export function mergeServerSessions(prev, sessions, { prune = false, complete = 
       ...(local || {}),
       id: local?.id ?? s.id,
       sessionId: s.id,
-      title: title || local?.title || 'New chat',
+      title: title || local?.title || (s.first_question || '').trim().slice(0, 50) || 'New chat',
       titleAi: local?.titleAi || Boolean(title),
       preview: local?.preview || '',
       timestamp: localTs && new Date(localTs) > new Date(serverTs) ? localTs : serverTs,
