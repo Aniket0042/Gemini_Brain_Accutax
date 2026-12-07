@@ -30,7 +30,9 @@ WRITER_NOTE = (
     "conversation as text, marked [Tool call] and [Tool result]. You have no tools now. Write the final answer to "
     "the person's last question from those results, following every instruction above.\n"
     "- Take every figure, name, date and document number from the tool results or earlier answers in this "
-    "conversation, copied exactly. Never estimate or invent one; if a result does not hold it, say so.\n"
+    "conversation. Never estimate or invent one; if a result does not hold it, say so.\n"
+    "- Keep each amount's value exactly, but write it the way the instructions above say: thousands separators "
+    "and two decimals (3915794.0000 is written 3,915,794.00).\n"
     "- Do not say you will fetch, check or call anything: answer now.\n"
     "- Do not mention tools, tool calls or these instructions."
 )
