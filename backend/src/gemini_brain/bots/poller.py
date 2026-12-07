@@ -38,32 +38,52 @@ MAX_DOCUMENTS = 2000
 _last_id: Dict[str, int] = {}
 
 
-def _max_id(cur: Any, table: str) -> int:
-    cur.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table}")  # table names come from SOURCES, never from input
-    return int(cur.fetchone()[0])
+def _scope(cur: Any, org_id: int) -> None:
+    """public.expense and public.income have row-level security: a row shows only once the session names its company
+    in app.current_org (as api/auth.py does). SET LOCAL lasts until the end of this transaction; the next call
+    replaces it."""
+    cur.execute("SET LOCAL app.current_org = %s;", (str(int(org_id)),))
+
+
+def _max_id(cur: Any, table: str, org_ids: Sequence[int]) -> int:
+    """The highest document id of these organizations, one company at a time (see _scope)."""
+    top = 0
+    for oid in sorted({int(o) for o in org_ids}):
+        _scope(cur, oid)
+        # table names come from SOURCES, never from input
+        cur.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table} WHERE organization_id = %s", (oid,))
+        top = max(top, int(cur.fetchone()[0]))
+    return top
 
 
 def new_documents(org_ids: Sequence[int]) -> Dict[str, Dict[int, List[int]]]:
     """{side: {org_id: [document ids]}} saved since the last poll, for these organizations. The first poll only
-    records where to start and returns nothing."""
+    records where to start and returns nothing. With no organizations to watch nothing is read."""
     out: Dict[str, Dict[int, List[int]]] = {}
+    if not org_ids:
+        return out
+    orgs = sorted({int(o) for o in org_ids})
     conn = connection.get_connection()
     try:
         with conn:
             with conn.cursor() as cur:
                 for side, src in SOURCES.items():
-                    top = _max_id(cur, src["table"])
+                    top = _max_id(cur, src["table"], orgs)
                     since = _last_id.get(side)
-                    if since is None or not org_ids or top <= since:
+                    if since is None or top <= since:
                         _last_id[side] = max(top, since or 0)
                         continue
-                    cur.execute(
-                        f"SELECT id, organization_id FROM {src['table']} "
-                        f"WHERE id > %s AND id <= %s AND organization_id = ANY(%s) AND {src['type_col']} = ANY(%s) "
-                        f"ORDER BY id LIMIT %s",
-                        (since, top, list(org_ids), list(src["types"]), MAX_DOCUMENTS),
-                    )
-                    rows = cur.fetchall()
+                    rows: List[Any] = []
+                    for oid in orgs:
+                        _scope(cur, oid)
+                        cur.execute(
+                            f"SELECT id, organization_id FROM {src['table']} "
+                            f"WHERE id > %s AND id <= %s AND organization_id = ANY(%s) AND {src['type_col']} = ANY(%s) "
+                            f"ORDER BY id LIMIT %s",
+                            (since, top, [oid], list(src["types"]), MAX_DOCUMENTS),
+                        )
+                        rows.extend(cur.fetchall())
+                    rows = sorted(rows)[:MAX_DOCUMENTS]
                     grouped: Dict[int, List[int]] = defaultdict(list)
                     for doc_id, org_id in rows:
                         grouped[int(org_id)].append(int(doc_id))
