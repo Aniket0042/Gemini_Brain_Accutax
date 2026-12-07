@@ -33,6 +33,13 @@ class AgentModel:
     model_id: str
     #: Bedrock prompt caching (cache points on the system prompt and tools). Claude 3 Haiku refuses it.
     cache: bool = True
+    #: Write-only models: the key of the model that runs the tools and writes the fallback answer. This model then
+    #: rewrites the answer from that conversation with no tools (agent/final_writer.py). Empty: this model does both.
+    planner_key: str = ""
+
+    def planner(self) -> Optional["AgentModel"]:
+        """The model that runs the tools for a write-only model, else None."""
+        return _BY_KEY.get(self.planner_key) if self.planner_key else None
 
     def bedrock_id(self) -> str:
         """The default model follows AGENT_MODEL_ID when it is set, as before the picker."""
@@ -75,10 +82,14 @@ MODELS: Sequence[AgentModel] = (
                cache=False),
     # Google's Gemini API, not Bedrock (ids "gemini-api/...": reasoning/openai_compat_client.py). These models get
     # extra Gemini-only instructions after the shared system prompt (agent/prompt_gemini.py); Claude's never change.
+    # Gemma 4 writes only: Claude Sonnet 5 pulls the figures (Gemma's tool use and its Gemini API quota are too weak for
+    # the tool loop), then Gemma writes the answer from them. Sonnet's own answer is shown if Gemma fails.
     AgentModel("gemma-4", "Gemma 4 26B", "Open model",
-               "Google's open model (mixture of experts, fast); for lookups and lists.", GEMMA4_26B_ID, cache=False),
+               "Google's open model writes the answer; Claude Sonnet 5 fetches the figures.", GEMMA4_26B_ID,
+               cache=False, planner_key="sonnet-5"),
     AgentModel("gemma-4-31b", "Gemma 4 31B", "Open model",
-               "Google's largest open model; slower than Gemma 4 26B.", GEMMA4_31B_ID, cache=False),
+               "Google's largest open model writes the answer; Claude Sonnet 5 fetches the figures. Slower.",
+               GEMMA4_31B_ID, cache=False, planner_key="sonnet-5"),
     AgentModel("gemini-4-neon", "Gemini 4 Neon", "Balanced",
                "Google's balanced model; strong at multi-step tool use.", GEMINI4_NEON_ID, cache=False),
     AgentModel("gemini-4-carbon", "Gemini 4 Carbon", "Most capable",

@@ -471,6 +471,14 @@ class GeminiBrainSettings(BaseSettings):
             "Empty = the planner model. A faster model here cuts most of the agent's time."
         ),
     )
+    agent_final_writer_max_chars: int = Field(
+        default=48000,
+        description=(
+            "Largest input, in characters (system prompt plus conversation), that a write-only final writer such as "
+            "Gemma 4 gets (agent/final_writer.py). Above it the planner's own answer is shown. About 4 characters a "
+            "token: 48,000 keeps one question under Gemma 4's 16,000 input tokens a minute on the Gemini API."
+        ),
+    )
     agent_models: str = Field(
         default="sonnet-5",
         description=(

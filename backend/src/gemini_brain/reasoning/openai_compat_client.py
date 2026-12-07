@@ -203,6 +203,10 @@ class OpenAICompatAdapter(BedrockAdapter):
         super().__init__(model_id, label=label)
         self.api_model = model_id[len(GEMINI_API_PREFIX):] if is_openai_compat(model_id) else model_id
         self._client = client
+        #: Per-adapter overrides, used by the final writer (agent/final_writer.py); None/True keep the defaults.
+        self.extra_rules = True
+        self.timeout_seconds: Optional[float] = None
+        self.max_attempts: Optional[int] = None
 
     # The system prompt goes as it is: no cache points here.
     def _build_system_array(self, system_prompt: Union[str, List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
@@ -211,6 +215,8 @@ class OpenAICompatAdapter(BedrockAdapter):
         return [{"text": system_prompt}]
 
     def _addendum(self) -> str:
+        if not self.extra_rules:
+            return ""
         from gemini_brain.agent.prompt_gemini import addendum_for
         return addendum_for(self.api_model)
 
@@ -220,10 +226,10 @@ class OpenAICompatAdapter(BedrockAdapter):
             raise ProviderError(401, "GEMINI_API_KEY is not set")
         url = settings.gemini_openai_base_url.rstrip("/") + "/chat/completions"
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        attempts = max(1, settings.gemini_max_attempts)
+        attempts = max(1, self.max_attempts or settings.gemini_max_attempts)
         delay = 1.0
         last: Optional[ProviderError] = None
-        client = self._client or httpx.Client(timeout=settings.gemini_timeout_seconds)
+        client = self._client or httpx.Client(timeout=self.timeout_seconds or settings.gemini_timeout_seconds)
         try:
             for attempt in range(attempts):
                 try:

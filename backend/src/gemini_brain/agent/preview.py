@@ -224,10 +224,16 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
     model = agent_models.resolve(model_key, allowed_keys, thread.model_key)
     profile = profiles.resolve(agent_key, thread.agent_key)
     # The default model keeps the agent's own settings (AGENT_MODEL_ID, AGENT_ANSWER_MODEL_ID).
-    model_ids = {} if model.key == agent_models.DEFAULT_KEY else {
-        "model_id": model.bedrock_id(), "answer_model_id": model.bedrock_id()}
+    planner = model.planner()
+    if planner is not None:
+        # Write-only model (Gemma 4): the planner runs the tools and writes the fallback; this model writes the answer.
+        model_ids = {"model_id": planner.bedrock_id(), "answer_model_id": planner.bedrock_id(),
+                     "final_writer_id": model.bedrock_id()}
+    else:
+        model_ids = {} if model.key == agent_models.DEFAULT_KEY else {
+            "model_id": model.bedrock_id(), "answer_model_id": model.bedrock_id()}
     if lite:
-        model_ids["law_model_id"] = model.bedrock_id()
+        model_ids["law_model_id"] = (planner or model).bedrock_id()
     try:
         meta = org_meta() or {}
     except Exception as e:  # noqa: BLE001 - names only label the answer
@@ -265,6 +271,7 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
     if authorize:
         authorize()
     answer_text = result.answer or "I could not produce an answer for that request. Please try again."
+    answer_text += writer_note(model, getattr(result, "final_writer", None))
     answer_text = links.link_documents(answer_text, links.document_links(data))
     cards = _document_cards(docs)
     review_cards = _review_cards(data)
@@ -313,9 +320,10 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
             "type_label": "UAE VAT law (knowledge base)" if result.route == "law" else "Figures (governed metrics)",
             "path": f"agent_{result.route}",
             "reason": f"{PRIMARY_LABEL}: {len(result.tool_calls)} tool call(s)",
-            "bedrock_model": None if result.route == "law" else model.bedrock_id(),
+            "bedrock_model": None if result.route == "law" else _answer_model_id(model, result),
         },
-        "policy": _policy(model, result.route, picker=len(allowed_keys) > 1, profile=profile),
+        "policy": _policy(model, result.route, picker=len(allowed_keys) > 1, profile=profile,
+                          writer=getattr(result, "final_writer", None)),
         "agent": {"key": profile.key, "name": profile.name},
         "agent_status": _agent_status(profile, result, data, blocks),
         "verification": result.verification or None,
@@ -394,18 +402,51 @@ def _cash_cards(data: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
         return []
 
 
-def _policy(model: Any, route: str, *, picker: bool, profile: Any = None) -> Dict[str, Any]:
+#: Shown under an answer when a write-only model (Gemma 4) could not write it and the planner's answer is shown instead.
+WRITER_FALLBACK = "\n\n_{writer} could not write this answer ({why}), so {planner} wrote it._"
+_WRITER_WHY = {"busy": "it is busy right now", "too_slow": "it ran out of time", "no_time": "there was no time left",
+               "too_large": "the data was too large for it", "empty": "it returned nothing",
+               "error": "it returned an error", "nothing_to_write_from": "there was nothing to write from"}
+
+
+def writer_note(model: Any, writer: Optional[Dict[str, Any]]) -> str:
+    """The line under an answer whose write-only model fell back to the planner; empty otherwise."""
+    planner = model.planner() if hasattr(model, "planner") else None
+    if planner is None or not writer or writer.get("used"):
+        return ""
+    return WRITER_FALLBACK.format(writer=model.label, planner=planner.label,
+                                  why=_WRITER_WHY.get(str(writer.get("reason")), "it was not available"))
+
+
+def _answer_model_id(model: Any, result: Any) -> str:
+    """The model id that wrote the answer: the planner's when a write-only model fell back."""
+    planner = model.planner() if hasattr(model, "planner") else None
+    writer = getattr(result, "final_writer", None) or {}
+    if planner is not None and not writer.get("used"):
+        return planner.bedrock_id()
+    return model.bedrock_id()
+
+
+def _policy(model: Any, route: str, *, picker: bool, profile: Any = None,
+            writer: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The answer strip's model chip. Without a picker it keeps the product name (a specialist's name when one
-    answered). With one, law answers say so: they come from the knowledge base's own model whatever was picked."""
+    answered). With one, law answers say so: they come from the knowledge base's own model whatever was picked.
+    A write-only model (Gemma 4) names both: "Gemma 4 26B · figures by Claude Sonnet 5", or the planner alone when
+    it wrote the answer."""
     from gemini_brain.agent import profiles
+    planner = model.planner() if hasattr(model, "planner") else None
+    model_label = model.label
+    if planner is not None and route != "law":
+        model_label = (f"{model.label} · figures by {planner.label}" if (writer or {}).get("used")
+                       else planner.label)
     if profile is not None and profile.key != profiles.DEFAULT_KEY:
-        label = profile.name if not picker else f"{profile.name} · {model.label}"
+        label = profile.name if not picker else f"{profile.name} · {model_label}"
     elif not picker:
         label = PRIMARY_LABEL
     elif route == "law":
         label = f"{PRIMARY_LABEL} · UAE VAT law"
     else:
-        label = model.label
+        label = model_label
     return {"model": model.key, "model_label": label, "auto": False}
 
 
