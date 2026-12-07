@@ -47,14 +47,31 @@ GRANT USAGE, SELECT ON SEQUENCE
 TO accutax_ai;
 ```
 
-## One open point: `users.is_super_admin`
+## Decided: `users.is_super_admin` is not needed
 
-The usage code reads `public.users.is_super_admin`, to treat Accutax staff as "internal". That column does not exist on this database (`users` has `id` and `email`, and no admin or role column was found). We have two options:
+The usage code used to read `public.users.is_super_admin`, to treat Accutax staff as "internal". That column does not exist on this database (`users` has `id` and `email`, and no admin or role column).
 
-- Option A (preferred, no database change): the AI team changes the code so that a missing column means "not a super-admin", and staff are listed in the `USAGE_ADMINS` setting.
-- Option B: the DBA adds a boolean column `is_super_admin` to `public.users` and grants `SELECT (is_super_admin)` on it to `accutax_ai`. This changes a table owned by the Accutax backend, so the backend team has to agree to it.
+The AI team fixed this in code (commit 631fe1e on branch `ec2-prod`, deployed 7 December 2026). A missing column now means "not a super-admin", and staff are named in the `USAGE_ADMINS` setting. **The DBA does not need to add a column or grant anything for this.** Please do not add `is_super_admin` to `users`.
 
-Please say which option you choose.
+## What `accutax_ai` can already do, and what it still needs
+
+Checked on 7 December 2026 as `accutax_ai`. S = SELECT, I = INSERT, U = UPDATE, D = DELETE.
+
+| Table | Has now | Needs | Used for |
+|---|---|---|---|
+| `model_arena_chat_sessions`, `model_arena_chat_messages`, `model_arena_projects`, `model_arena_project_files` | S I U D | Nothing more | Chat history across devices |
+| `organizations` | S | Nothing more (read only) | Owner of each organization |
+| `collaborators` | S | Nothing more (read only) | Members of an organization |
+| `user_organizations` | S | Nothing more (read only) | Which organizations a user may see |
+| `income`, `expense` | S | Nothing more (read only) | Reading figures. Writing stays with the Accutax backend |
+| `email_uploads`, `email_attachments` | S | Nothing more (read only) | Reading mail uploads |
+| `users` | Column-level SELECT on `id`, `email` only | Nothing more | Showing member emails |
+| `ai_bots`, `ai_bot_runs`, `ai_bot_findings`, `ai_bot_memory` | Do not exist | S I U D (see the table above) | Bots |
+| `ai_owner_plans`, `ai_user_caps`, `ai_topups`, `ai_usage_events`, `ai_usage_charges`, `ai_usage_alerts` | Do not exist | S I U D (see the table above) | Usage and limits |
+
+So `accutax_ai` needs read and write access only on the ten new `ai_*` tables and their three sequences. Everything else it needs, it has. It writes no invoices, bills or ledger rows to the database. Those changes go through the Accutax API.
+
+One harmless warning remains. At every start the AI service tries to create its chat tables and logs "permission denied for schema public". The tables already exist, so nothing is lost. We do not ask for CREATE on the schema to silence it.
 
 ## Checks after the change
 
