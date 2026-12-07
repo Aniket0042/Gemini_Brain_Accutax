@@ -428,7 +428,7 @@ const OrgChips = ({ organizations }) => {
 const UserMessage = ({ msg, token, onPreviewFile }) => {
   const [copied, copy] = useCopied();
   return (
-    <div className="turn-wrapper" style={styles.userTurnWrapper}>
+    <div className="turn-wrapper" data-user-turn="" style={styles.userTurnWrapper}>
       <div style={styles.userMsgWrapper}>
         <MessageAttachments items={msg.attachments} token={token} onOpen={onPreviewFile} />
         <div style={styles.userBubble}>

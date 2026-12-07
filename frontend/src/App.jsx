@@ -718,6 +718,14 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [syncHistoryFromServer]);
 
+  // An opened chat with no cached transcript shows a loader, not the home screen, until it arrives.
+  const [threadLoading, setThreadLoading] = useState(false);
+  // Never strand the reader on the loader if the transcript cannot be read.
+  useEffect(() => {
+    if (!threadLoading) return undefined;
+    const timer = setTimeout(() => setThreadLoading(false), 10_000);
+    return () => clearTimeout(timer);
+  }, [threadLoading]);
   // Long chats open on their newest messages; older ones load on request.
   const [olderMessages, setOlderMessages] = useState(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -880,13 +888,15 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           setWidgetSessionId(null);
           return;
         }
+        // Read the transcript while the thread is ensured: one round trip, not two.
+        const early = fetchSessionMessages(widgetSessionId, currentUser.authenticated).catch(() => null);
         await createChatSession(
           scopeOrgIds.length > 1 ? scopeOrgIds : activeTenant.organization_id,
           currentUser.authenticated,
           widgetSessionId,
         );
         if (cancelled) return;
-        const data = await fetchSessionMessages(widgetSessionId, currentUser.authenticated);
+        const data = (await early) || await fetchSessionMessages(widgetSessionId, currentUser.authenticated);
         if (cancelled) return;
         const mapped = mapApiTranscript(data.messages || [], data.context_window);
         if (mapped.length === 0) return;
@@ -902,6 +912,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         // sessionStorage. Fresh widget handoff sets handoffAppliedRef first.
         if (!inHistory && !handoffAppliedRef.current) return;
         handoffAppliedRef.current = true;
+        isSwitchingSessionRef.current = true; // open on the last question, as when switching chats
         setConversation(mapped);
         setHistoryDirty(false);
         const match = chatHistoryRef.current.find(
@@ -912,6 +923,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         if (!cancelled) {
           console.warn('Could not restore session transcript:', err);
         }
+      } finally {
+        if (!cancelled) setThreadLoading(false);
       }
     })();
     return () => {
@@ -935,16 +948,32 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     return undefined;
   }, [activeTenant?.organization_id, activeTenant?.id]);
 
-  // Instant scroll to bottom when switching session (ChatGPT/Claude/Gemini behavior)
+  // An opened chat lands on the user's last question at the top, with its answer below.
   useLayoutEffect(() => {
-    if (isSwitchingSessionRef.current) {
-      isSwitchingSessionRef.current = false;
-      if (chatScrollAreaRef.current) {
-        chatScrollAreaRef.current.scrollTop = chatScrollAreaRef.current.scrollHeight;
-      } else {
-        scrollBottomRef.current?.scrollIntoView({ behavior: 'auto' });
-      }
+    if (!isSwitchingSessionRef.current || conversation.length === 0) return undefined;
+    isSwitchingSessionRef.current = false;
+    const area = chatScrollAreaRef.current;
+    if (!area) {
+      scrollBottomRef.current?.scrollIntoView({ behavior: 'auto' });
+      return undefined;
     }
+    const pin = () => {
+      const turns = area.querySelectorAll('[data-user-turn]');
+      const last = turns[turns.length - 1];
+      if (!last) {
+        area.scrollTop = area.scrollHeight;
+        return;
+      }
+      area.scrollTop += last.getBoundingClientRect().top - area.getBoundingClientRect().top - 16;
+    };
+    pin();
+    // Tables and charts above may still grow as they render: pin again once they settle.
+    const frame = requestAnimationFrame(pin);
+    const timer = setTimeout(pin, 300);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [conversation]);
 
   // Smooth auto-scroll to bottom only when new response/stream chunk arrives
@@ -1191,6 +1220,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const handleClearConversation = () => {
     setPage('chat');
     persistCurrentConversation();
+    setThreadLoading(false);
     setConversation([]);
     setActiveHistoryId(null);
     activeHistoryIdRef.current = null;
@@ -1224,6 +1254,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     }
     isSwitchingSessionRef.current = true;
     setConversation(entry.conversation || []);
+    setThreadLoading(!(entry.conversation || []).length && isSessionId(entry.sessionId));
     setActiveHistoryId(id);
     activeHistoryIdRef.current = id;
     setHistoryDirty(false);
@@ -1987,7 +2018,14 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         <div className="main-stage">
         <div ref={chatScrollAreaRef} style={styles.chatScrollArea}>
           <div style={!hasStartedChat ? styles.chatContentIntro : styles.chatContent}>
-            {!hasStartedChat ? (
+            {threadLoading && !hasStartedChat ? (
+              <div className="thread-loading" role="status" aria-live="polite">
+                <span className="thread-loading-dot" />
+                <span className="thread-loading-dot" />
+                <span className="thread-loading-dot" />
+                <span className="sr-only">Opening chat…</span>
+              </div>
+            ) : !hasStartedChat ? (
               <>
                 <IntroSuggestions
                   onSelectPrompt={handleSubmitQuery}
