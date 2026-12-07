@@ -343,8 +343,13 @@ def ask_agent(question: str, orgs: List[int], meta: Dict[int, Dict[str, Any]], s
     delivery = preview.delivery_for(question, thread)
     from gemini_brain.agent import models as agent_models
     picked = agent_models.get(_MODEL) if _MODEL else None
-    model_ids = {} if not picked or picked.key == agent_models.DEFAULT_KEY else {
-        "model_id": picked.bedrock_id(), "answer_model_id": picked.bedrock_id()}
+    planner = picked.planner() if picked else None
+    if planner is not None:  # write-only model (Gemma 4): the planner fetches, the picked model writes, as in the app
+        model_ids = {"model_id": planner.bedrock_id(), "answer_model_id": planner.bedrock_id(),
+                     "final_writer_id": picked.bedrock_id()}
+    else:
+        model_ids = {} if not picked or picked.key == agent_models.DEFAULT_KEY else {
+            "model_id": picked.bedrock_id(), "answer_model_id": picked.bedrock_id()}
     result = run_agent(question, orgs, {o: meta[o] for o in orgs}, history=thread.messages, turn_specs=thread.specs,
                        earlier_figures=thread.figures, attachment=preview.attachment(question, delivery),
                        subject="replay-agent", chart_tool=_CHART_TOOL, **model_ids)
@@ -357,7 +362,8 @@ def ask_agent(question: str, orgs: List[int], meta: Dict[int, Dict[str, Any]], s
     return {"answer": result.answer, "status": result.status, "token_usage": result.usage,
             "routing_info": {"path": "agent"}, "tool_calls": result.tool_calls, "verification": result.verification,
             "attachment": preview.attachment(question, delivery),
-            "chart": bool(delivery is not None and delivery.wants_chart), "chart_request": result.chart_request}
+            "chart": bool(delivery is not None and delivery.wants_chart), "chart_request": result.chart_request,
+            "final_writer": result.final_writer}
 
 
 def ask(question: str, orgs: List[int], meta: Dict[int, Dict[str, Any]], session_id: Optional[str]) -> Dict[str, Any]:
@@ -452,7 +458,7 @@ def run_case(case: Dict[str, Any], meta: Dict[int, Dict[str, Any]], sessions: Di
         "path": routing.get("path"), "layout": routing.get("layout"),
         "checks": checks, "answer": answer, "tables": tables, "old_answer": case.get("old_answer"),
         "tool_calls": result.get("tool_calls"), "verification": result.get("verification"),
-        "references": refs, "alternatives": alts,
+        "final_writer": result.get("final_writer"), "references": refs, "alternatives": alts,
     }
 
 
@@ -464,6 +470,8 @@ def main() -> int:
     parser.add_argument("--model", default="", help="Picker model key to answer with, e.g. haiku-4.5 "
                                                      "(agent/models.py); default: the default model")
     parser.add_argument("--chart-tool", action="store_true", help="Offer the make_chart tool (CHART_TOOL_ENABLED)")
+    parser.add_argument("--pause", type=float, default=0.0,
+                        help="Seconds to wait between cases (models with a per-minute token quota, e.g. Gemma 4)")
     parser.add_argument("--path", choices=("agent",), default="agent",
                         help="Answer path to replay; only the agent is left")
     args = parser.parse_args()
@@ -489,7 +497,9 @@ def main() -> int:
     print(f"{len(cases)} cases · path {_PATH} · model {_MODEL or 'default'} · today {today}", flush=True)
     sessions: Dict[str, str] = {}
     report = []
-    for case in cases:
+    for n, case in enumerate(cases):
+        if n and args.pause:
+            time.sleep(args.pause)
         outcome = run_case(case, meta, sessions, by_id, today)
         report.append(outcome)
         c = outcome["checks"]
