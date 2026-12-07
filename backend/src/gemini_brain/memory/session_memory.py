@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 import psycopg2.extras
@@ -273,8 +274,13 @@ def list_sessions_for_user_org(
     db_name: str = "",
     organization_ids: Optional[List[int]] = None,
     allowed_org_ids: Optional[List[int]] = None,
+    before: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Most recently updated threads for this user.
+    """Most recently updated threads for this user, newest first.
+
+    Only threads with at least one message are listed, so a chat that was
+    opened but never used does not clutter the sidebar. ``before`` is the
+    cursor of the last row of the previous page (see ``session_cursor``).
 
     ``organization_ids`` lists threads whose scope is exactly that set;
     ``organization_id`` lists single-org threads for that org. With
@@ -297,6 +303,13 @@ def list_sessions_for_user_org(
     if allowed_org_ids is not None:
         where.append(f"({scope_sql} IS NULL OR {scope_sql} <@ %s::int[])")
         params.append([int(o) for o in allowed_org_ids])
+    cursor = parse_session_cursor(before)
+    if cursor:
+        where.append("(s.updated_at, s.id) < (%s::timestamptz, %s::uuid)")
+        params.extend(cursor)
+    where.append(
+        "EXISTS (SELECT 1 FROM public.model_arena_chat_messages mm WHERE mm.session_id = s.id)"
+    )
     params.append(int(limit))
 
     conn = None
@@ -306,17 +319,21 @@ def list_sessions_for_user_org(
         cur = conn.cursor()
         cur.execute(
             f"""
-            SELECT s.id, s.user_id, s.organization_id, s.name, s.created_at, s.updated_at,
-                   COALESCE(m.cnt, 0) AS message_count, s.organization_ids
-            FROM public.model_arena_chat_sessions s
-            LEFT JOIN (
-                SELECT session_id, COUNT(*) AS cnt
-                FROM public.model_arena_chat_messages
-                GROUP BY session_id
-            ) m ON m.session_id = s.id
-            WHERE {" AND ".join(where)}
-            ORDER BY s.updated_at DESC
-            LIMIT %s;
+            WITH page AS (
+                SELECT s.id, s.user_id, s.organization_id, s.name, s.created_at, s.updated_at,
+                       s.organization_ids
+                FROM public.model_arena_chat_sessions s
+                WHERE {" AND ".join(where)}
+                ORDER BY s.updated_at DESC, s.id DESC
+                LIMIT %s
+            )
+            -- Count messages for this page only, never for the whole table.
+            SELECT p.id, p.user_id, p.organization_id, p.name, p.created_at, p.updated_at,
+                   (SELECT COUNT(*) FROM public.model_arena_chat_messages m
+                    WHERE m.session_id = p.id) AS message_count,
+                   p.organization_ids
+            FROM page p
+            ORDER BY p.updated_at DESC, p.id DESC;
             """,
             tuple(params),
         )
@@ -331,12 +348,81 @@ def list_sessions_for_user_org(
                 "created_at": r[4].isoformat() if r[4] else None,
                 "updated_at": r[5].isoformat() if r[5] else None,
                 "message_count": int(r[6] or 0),
+                "cursor": session_cursor(r[5], r[0]),
             }
             for r in rows
         ]
     except Exception as e:
         logger.error("Failed to list sessions for user %s org %s: %s", user_id, organization_id, e)
         return []
+    finally:
+        if cur:
+            try:
+                cur.close()
+            except Exception:
+                pass
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def session_cursor(updated_at: Any, session_id: Any) -> Optional[str]:
+    """Opaque paging cursor for one listed thread: its last activity time and id."""
+    if updated_at is None or session_id is None:
+        return None
+    stamp = updated_at.isoformat() if hasattr(updated_at, "isoformat") else str(updated_at)
+    return f"{stamp}|{session_id}"
+
+
+def parse_session_cursor(cursor: Optional[str]) -> Optional[tuple]:
+    """(timestamp, uuid) from ``session_cursor`` output, or None when missing or malformed."""
+    if not cursor or "|" not in cursor:
+        return None
+    stamp, _, sid = cursor.rpartition("|")
+    if not stamp or not is_valid_uuid(sid):
+        return None
+    try:
+        datetime.fromisoformat(stamp)
+    except ValueError:
+        return None
+    return stamp, sid
+
+
+def rename_session(
+    session_id: str,
+    user_id: int,
+    name: str,
+    only_if_default: bool = False,
+    db_name: str = "",
+) -> bool:
+    """Set a thread's title. ``only_if_default`` leaves a title the user already chose."""
+    name = (name or "").strip()[:255]
+    if not name or not is_valid_uuid(session_id):
+        return False
+    conn = None
+    cur = None
+    try:
+        conn = get_connection(db_name)
+        cur = conn.cursor()
+        sql = (
+            "UPDATE public.model_arena_chat_sessions SET name = %s "
+            "WHERE id = %s AND user_id = %s"
+        )
+        if only_if_default:
+            sql += " AND name = 'New Chat'"
+        cur.execute(sql, (name, session_id, int(user_id)))
+        conn.commit()
+        return cur.rowcount > 0
+    except Exception as e:
+        logger.error("Failed to rename session %s: %s", session_id, e)
+        if conn:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        return False
     finally:
         if cur:
             try:
@@ -384,10 +470,19 @@ def get_transcript_by_session(
     session_id: str,
     limit: int = 50,
     db_name: str = "",
+    before_id: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
-    """Full transcript for UI restore (chronological, includes timestamps)."""
+    """The newest ``limit`` messages for UI restore, in chronological order.
+
+    ``before_id`` pages back: only messages older than that message id. Each
+    message carries its ``id`` so the UI can ask for the page before it.
+    """
     if not is_valid_uuid(session_id):
         return []
+    older = "AND id < %s" if before_id is not None else ""
+    params: tuple = (
+        (session_id, int(before_id), int(limit)) if before_id is not None else (session_id, int(limit))
+    )
     conn = None
     cur = None
     try:
@@ -395,18 +490,18 @@ def get_transcript_by_session(
         cur = conn.cursor()
         try:
             cur.execute(
-                """
-                SELECT role, content, created_at, blocks
+                f"""
+                SELECT role, content, created_at, blocks, id
                 FROM (
-                    SELECT role, content, created_at, blocks
+                    SELECT role, content, created_at, blocks, id
                     FROM public.model_arena_chat_messages
-                    WHERE session_id = %s
-                    ORDER BY created_at DESC
+                    WHERE session_id = %s {older}
+                    ORDER BY created_at DESC, id DESC
                     LIMIT %s
                 ) AS recent
-                ORDER BY created_at ASC
+                ORDER BY created_at ASC, id ASC
                 """,
-                (session_id, int(limit)),
+                params,
             )
             rows = cur.fetchall()
             return [
@@ -415,24 +510,25 @@ def get_transcript_by_session(
                     "content": r[1],
                     "created_at": r[2].isoformat() if r[2] else None,
                     "blocks": r[3] if len(r) > 3 else None,
+                    "id": int(r[4]) if len(r) > 4 and r[4] is not None else None,
                 }
                 for r in rows
             ]
         except Exception:
             conn.rollback()
             cur.execute(
-                """
-                SELECT role, content, created_at
+                f"""
+                SELECT role, content, created_at, id
                 FROM (
-                    SELECT role, content, created_at
+                    SELECT role, content, created_at, id
                     FROM public.model_arena_chat_messages
-                    WHERE session_id = %s
-                    ORDER BY created_at DESC
+                    WHERE session_id = %s {older}
+                    ORDER BY created_at DESC, id DESC
                     LIMIT %s
                 ) AS recent
-                ORDER BY created_at ASC
+                ORDER BY created_at ASC, id ASC
                 """,
-                (session_id, int(limit)),
+                params,
             )
             rows = cur.fetchall()
             return [
@@ -441,6 +537,7 @@ def get_transcript_by_session(
                     "content": r[1],
                     "created_at": r[2].isoformat() if r[2] else None,
                     "blocks": None,
+                    "id": int(r[3]) if r[3] is not None else None,
                 }
                 for r in rows
             ]

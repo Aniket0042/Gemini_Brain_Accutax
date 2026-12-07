@@ -4005,3 +4005,18 @@ a.vr-bill-number:hover { text-decoration: underline; }
 @media (prefers-reduced-motion:reduce){.auth-spinner{animation-duration:2.4s}}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .auth-screen{--auth-on-accent:#07211c}}
 :root[data-theme="dark"] .auth-screen{--auth-on-accent:#07211c}
+
+/* Long chats open on their newest messages; this loads the ones before. */
+.load-older-btn {
+  display: block;
+  margin: 0 auto 16px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface, transparent);
+  color: var(--text-secondary, inherit);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.load-older-btn:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.load-older-btn:disabled { opacity: 0.6; cursor: default; }
