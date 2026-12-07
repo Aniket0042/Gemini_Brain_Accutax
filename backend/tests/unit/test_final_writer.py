@@ -198,3 +198,55 @@ def test_other_picked_models_get_no_writer(monkeypatch):
                          model_key="gemini-4-neon", allowed_models=["sonnet-5", "gemini-4-neon"])
     assert "final_writer_id" not in seen and out["answer"] == "AED 10."
     assert out["policy"]["model_label"] == "Gemini 4 Neon"
+
+
+# ── Google models: longer deadline, empty replies ────────────────────────────
+
+def _spy_deadline(monkeypatch):
+    seen = {}
+    real = loop.tools.ToolContext
+
+    def ctx(*a, **k):
+        seen["left"] = k["deadline"] - time.monotonic()
+        return real(*a, **k)
+    monkeypatch.setattr(loop.tools, "ToolContext", ctx)
+    return seen
+
+
+def test_google_models_get_the_longer_deadline_and_others_keep_75_seconds(agent, monkeypatch):
+    seen = _spy_deadline(monkeypatch)
+    FakeAdapter.script = [final("AED 1.")]
+    loop.run_agent("Hello", ORGS, META, model_id="planner", answer_model_id="planner")
+    assert 70 < seen["left"] <= 75
+    loop.run_agent("Hello", ORGS, META, model_id="gemini-api/gemini-4-neon", answer_model_id="gemini-api/gemini-4-neon")
+    assert 115 < seen["left"] <= 120
+    loop.run_agent("Hello", ORGS, META, model_id="gemini-api/gemini-4-neon", deadline_seconds=40)  # a caller's own limit
+    assert 35 < seen["left"] <= 40
+
+
+def test_a_gemma_writer_run_keeps_the_planners_75_seconds(agent, monkeypatch):
+    seen = _spy_deadline(monkeypatch)
+    FakeAdapter.script = [final("AED 1.")]
+    loop.run_agent("Hello", ORGS, META, model_id="planner", answer_model_id="planner",
+                   final_writer_id=GEMMA4_26B_ID)
+    assert 70 < seen["left"] <= 75
+
+
+def _empty():
+    # A new dict each time: the loop writes a placeholder into an empty reply it keeps in the conversation.
+    return {"stopReason": "end_turn", "output": {"message": {"role": "assistant", "content": []}}}
+
+
+def test_an_empty_reply_is_asked_again_and_a_later_answer_is_used(agent):
+    FakeAdapter.script = [tool_use("query_metrics", {}), _empty(), _empty(), final("Revenue is AED 5,809,352.")]
+    result = loop.run_agent("Revenue?", ORGS, META)
+    assert result.status == "ok" and result.answer.startswith("Revenue is")
+    asked = [c["last"] for c in FakeAdapter.log]
+    assert loop.SHORTER in asked and loop.EMPTY_AGAIN in asked
+
+
+def test_an_answer_that_stays_empty_is_a_failed_answer_not_ok(agent):
+    FakeAdapter.script = [tool_use("query_metrics", {}), _empty(), _empty(), _empty()]
+    result = loop.run_agent("Revenue?", ORGS, META)
+    assert result.status == "error" and result.answer == ""
+    assert preview._status_and_notice(result)[0] == "failed"
