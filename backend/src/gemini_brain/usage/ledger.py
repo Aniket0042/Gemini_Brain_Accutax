@@ -274,8 +274,23 @@ def owners_of(organization_ids: Sequence[int]) -> Dict[int, Optional[int]]:
             conn = get_connection()
             cur = conn.cursor()
             try:
-                cur.execute("SELECT id, user_id FROM public.organizations WHERE id = ANY(%s);", (todo,))
-                found = {int(r[0]): (int(r[1]) if r[1] is not None else None) for r in cur.fetchall()}
+                # public.organizations has row-level security: a row shows only when the session names that company
+                # in app.current_org (the same way api/auth.py reads it). So look each company up on its own.
+                found: Dict[int, Optional[int]] = {}
+                previous = getattr(conn, "autocommit", False)
+                conn.autocommit = False
+                try:
+                    for oid in sorted({int(o) for o in todo}):
+                        cur.execute("SET LOCAL app.current_org = %s;", (str(oid),))
+                        cur.execute("SELECT id, user_id FROM public.organizations WHERE id = %s;", (oid,))
+                        for r in cur.fetchall():
+                            found[int(r[0])] = int(r[1]) if r[1] is not None else None
+                        conn.commit()
+                finally:
+                    try:
+                        conn.autocommit = previous
+                    except Exception:  # noqa: BLE001
+                        pass
             finally:
                 cur.close()
                 conn.close()
