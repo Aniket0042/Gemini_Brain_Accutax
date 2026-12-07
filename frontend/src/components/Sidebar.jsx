@@ -78,6 +78,8 @@ export const Sidebar = ({
   onLoadMoreHistory,
   scopeNames = [],
   activeHistoryId = null,
+  // Session ids whose answer is still coming: a small dot beside the chat's title.
+  runningSessions = null,
   onSelectHistory,
   onDeleteHistory,
   onRenameHistory,
@@ -233,6 +235,10 @@ export const Sidebar = ({
               </span>
             )}
           </div>
+        )}
+
+        {runningSessions && item.sessionId && runningSessions.has(item.sessionId) && (
+          <span className="history-running-dot" role="status" aria-label="Still answering" title="Still answering" />
         )}
 
         {/* Three dots menu button & dropdown */}

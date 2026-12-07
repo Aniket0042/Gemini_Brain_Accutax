@@ -1150,6 +1150,21 @@ h1, h2, h3, h4, h5 {
   border-radius: var(--radius-sm, 8px);
   transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
+.history-running-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: history-running-pulse 1.2s ease-in-out infinite;
+}
+@keyframes history-running-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-running-dot { animation: none; }
+}
 .history-item:hover {
   background-color: var(--surface-2);
 }

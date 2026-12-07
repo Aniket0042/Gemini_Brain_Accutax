@@ -543,10 +543,22 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // Execution & Streaming State
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(true);
-  // AbortController of the query in flight, so the composer's Stop button
-  // can cancel it. Null when nothing is running.
-  const queryControllerRef = useRef(null);
-  useEffect(()=>()=>queryControllerRef.current?.abort(),[]);
+  // Questions still being answered, one per chat, keyed by the chat's session id:
+  // { controller, historyId, convo }. `convo` is that chat's own copy of the conversation, so a
+  // chunk always lands in the chat that asked, even after the user has switched to another chat.
+  const runsRef = useRef(new Map());
+  // Session ids with an answer in progress (sidebar dot; the composer of an open running chat).
+  const [runningSessions, setRunningSessions] = useState(() => new Set());
+  useEffect(() => () => {
+    runsRef.current.forEach((run) => run.controller?.abort());
+    runsRef.current.clear();
+  }, []);
+  const markRunning = (sid, on) => setRunningSessions((prev) => {
+    if (prev.has(sid) === on) return prev;
+    const next = new Set(prev);
+    if (on) next.add(sid); else next.delete(sid);
+    return next;
+  });
   const [responseData, setResponseData] = useState(null);
   const [streamLogs, setStreamLogs] = useState([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -900,6 +912,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         if (cancelled) return;
         const mapped = mapApiTranscript(data.messages || [], data.context_window);
         if (mapped.length === 0) return;
+        // The server saves a turn when its answer ends: a chat still answering keeps its live copy.
+        if (runsRef.current.has(widgetSessionId)) return;
         setOlderMessages(
           data.has_more && data.messages?.[0]?.id != null
             ? { sessionId: widgetSessionId, beforeId: data.messages[0].id }
@@ -1118,7 +1132,20 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // must not touch its timestamp or shuffle the list. The whole list is
   // Helper to update active history transcript & preview without altering timestamp
   const updateActiveHistoryEntry = (updatedConvo, previewText) => {
-    const targetId = activeHistoryIdRef.current;
+    updateHistoryEntry(activeHistoryIdRef.current, updatedConvo, previewText);
+  };
+
+  // Apply one streamed change to the chat that asked (its session id). The open chat shows it at once;
+  // a chat in the background keeps it in its run and gets it in the sidebar copy when the answer ends.
+  const updateRun = (sid, fn, { persist = false, preview } = {}) => {
+    const run = runsRef.current.get(sid);
+    if (!run) return;
+    run.convo = fn(run.convo);
+    if (widgetSessionIdRef.current === sid) setConversation(run.convo);
+    if (persist) updateHistoryEntry(run.historyId, run.convo, preview);
+  };
+
+  const updateHistoryEntry = (targetId, updatedConvo, previewText) => {
     if (!targetId) return;
     const firstUser = (updatedConvo || []).find((m) => m.role === 'user');
     setChatHistory((prev) => {
@@ -1226,10 +1253,12 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     activeHistoryIdRef.current = null;
     setHistoryDirty(false);
     stripSessionIdFromUrl();
+    widgetSessionIdRef.current = null;
     setWidgetSessionId(null);
     setResponseData(null);
     setStreamLogs([]);
     setIsLoading(false);
+    setRunningAgent(null);
     setCanvasOpen(false);
     setCanvasSpec(null);
     setCanvasArtifact(null);
@@ -1253,16 +1282,22 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       if (!isScopeAccessible(ids) || !applyScope(ids)) return;
     }
     isSwitchingSessionRef.current = true;
-    setConversation(entry.conversation || []);
-    setThreadLoading(!(entry.conversation || []).length && isSessionId(entry.sessionId));
+    // A chat whose answer is still coming shows its live copy, and its composer stays busy.
+    const live = entry.sessionId ? runsRef.current.get(entry.sessionId) : null;
+    const shown = live ? live.convo : (entry.conversation || []);
+    setConversation(shown);
+    setThreadLoading(!live && !shown.length && isSessionId(entry.sessionId));
     setActiveHistoryId(id);
     activeHistoryIdRef.current = id;
     setHistoryDirty(false);
     // Chats saved before ids were always UUIDs ("chat-<ms>") have no server thread; continue them on a new one.
-    setWidgetSessionId(isSessionId(entry.sessionId) ? entry.sessionId : newSessionId());
+    const nextSid = isSessionId(entry.sessionId) ? entry.sessionId : newSessionId();
+    widgetSessionIdRef.current = nextSid;
+    setWidgetSessionId(nextSid);
     setResponseData(null);
     setStreamLogs([]);
-    setIsLoading(false);
+    setIsLoading(Boolean(live));
+    if (!live) setRunningAgent(null);
   };
 
   // Handle deleting a saved session — removes it from state and localStorage.
@@ -1289,6 +1324,12 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       }
     }
 
+    if (sessionId && runsRef.current.has(sessionId)) {
+      // A deleted chat's answer must not keep writing anywhere.
+      runsRef.current.get(sessionId).controller?.abort();
+      runsRef.current.delete(sessionId);
+      markRunning(sessionId, false);
+    }
     rememberDeletedSession(sessionId);
     stripSessionIdFromUrl();
     notifyWidgetSessionDeleted(sessionId);
@@ -1461,11 +1502,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       }
     }
 
-    // A query left running (e.g. after switching chats) would otherwise keep
-    // writing its chunks into this new turn.
-    queryControllerRef.current?.abort();
-    queryControllerRef.current = null;
-
+    // Questions in other chats keep running; each writes only into its own chat (runsRef).
     setIsLoading(true);
     setResponseData(null);
     setStreamLogs([]);
@@ -1508,6 +1545,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
       if (!currentSessionId) {
         currentSessionId = newSessionId();
+        widgetSessionIdRef.current = currentSessionId;
         setWidgetSessionId(currentSessionId);
       }
 
@@ -1547,12 +1585,24 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       });
     }
 
+    if (!currentSessionId) {
+      currentSessionId = newSessionId();
+      widgetSessionIdRef.current = currentSessionId;
+      setWidgetSessionId(currentSessionId);
+    }
+    const sid = currentSessionId;
+    // A second question in the same chat replaces the first one's run (the composer normally prevents it).
+    runsRef.current.get(sid)?.controller?.abort();
+    runsRef.current.set(sid, { controller: null, historyId: currentHistoryId, convo: nextConversation });
+    markRunning(sid, true);
+    const isOpen = () => widgetSessionIdRef.current === sid;
+
     const payload = {
       query: queryText,
       ...(scopeOrgIds.length > 1
         ? { organization_ids: scopeOrgIds }
         : { organization_id: activeTenant?.organization_id }),
-      session_id: widgetSessionId || undefined,
+      session_id: currentSessionId,
       ui_context: uiContext,
       brief: overrides.brief ?? brief,
       ...(overrides.attachments?.length ? { attachments: overrides.attachments } : {}),
@@ -1566,13 +1616,17 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
     const token = currentUser?.authenticated || '';
 
-    // Only the request that still owns queryControllerRef may clear loading —
-    // a stopped request's late finally must not touch a newer one.
+    // Only the run that still owns this chat may end it — a stopped request's late finally must
+    // not touch a newer one. The composer is freed only if this chat is the one on screen.
     const releaseQuery = (controller) => {
-      if (queryControllerRef.current !== controller) return;
-      queryControllerRef.current = null;
-      setIsLoading(false);
-      setRunningAgent(null);
+      const run = runsRef.current.get(sid);
+      if (!run || run.controller !== controller) return;
+      runsRef.current.delete(sid);
+      markRunning(sid, false);
+      if (isOpen()) {
+        setIsLoading(false);
+        setRunningAgent(null);
+      }
     };
 
     if (isStreaming) {
@@ -1596,7 +1650,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             }
           } else if (chunk.type === 'data_table' || chunk.table) {
             const tableMarkdown = chunk.table || '';
-            setConversation((prev) => {
+            updateRun(sid, (prev) => {
               const updated = [...prev];
               const lastIdx = updated.length - 1;
               if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1610,7 +1664,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             });
           } else if (chunk.type === 'notice' || chunk.notice) {
             const noticeObj = chunk.notice;
-            setConversation((prev) => {
+            updateRun(sid, (prev) => {
               const updated = [...prev];
               const lastIdx = updated.length - 1;
               if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1623,7 +1677,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             });
           } else if (chunk.token || chunk.type === 'token') {
             const tokenStr = chunk.token || '';
-            setConversation((prev) => {
+            updateRun(sid, (prev) => {
               const updated = [...prev];
               const lastIdx = updated.length - 1;
               if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1636,7 +1690,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
               return updated;
             });
           } else if (chunk.type === 'agent_step') {
-            setConversation((prev) => {
+            updateRun(sid, (prev) => {
               const updated = [...prev];
               const lastIdx = updated.length - 1;
               if (lastIdx >= 0 && updated[lastIdx].role === 'assistant' && updated[lastIdx].agentRun) {
@@ -1651,7 +1705,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                 at: Date.now(), status: chunk.final_result.agent_status, historyId: currentHistoryId, question: queryText,
               }));
             }
-            setConversation((prev) => {
+            updateRun(sid, (prev) => {
               const updated = [...prev];
               const lastIdx = updated.length - 1;
               if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1665,15 +1719,14 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                   ...(updated[lastIdx].agentRun ? { agentRun: { ...updated[lastIdx].agentRun, finishedAt: Date.now() } } : {}),
                 };
               }
-              updateActiveHistoryEntry(updated, chunk.final_result.answer);
               return updated;
-            });
-            setResponseData(chunk.final_result);
+            }, { persist: true, preview: chunk.final_result.answer });
+            if (isOpen()) setResponseData(chunk.final_result);
           } else if (chunk.status) {
             // Multi-org per-organization progress ("Org4: done") only drives the
             // live status line; listing ten of them under Agent steps is noise.
             const isOrgProgress = chunk.type === 'multi_org' && chunk.organization_id != null;
-            setConversation((prev) => {
+            updateRun(sid, (prev) => {
               const updated = [...prev];
               const lastIdx = updated.length - 1;
               if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1691,12 +1744,13 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
               }
               return updated;
             });
-            setStreamLogs((prev) => [...prev, chunk]);
-          } else {
+            if (isOpen()) setStreamLogs((prev) => [...prev, chunk]);
+          } else if (isOpen()) {
             setStreamLogs((prev) => [...prev, chunk]);
           }
         },
         (errMessage) => {
+          if (controller.signal.aborted) return;
           const fallbackNotice = {
             kind: 'failed',
             code: 'INTERNAL_ERROR',
@@ -1714,7 +1768,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             token_usage: { input_tokens: 0, output_tokens: 0, llm_calls: 0, cost_usd: 0, elapsed_seconds: 0 },
             agent_trace: [],
           };
-          setConversation((prev) => {
+          updateRun(sid, (prev) => {
             const updated = [...prev];
             const lastIdx = updated.length - 1;
             if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1727,13 +1781,13 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
               };
             }
             return updated;
-          });
-          setResponseData(errorRes);
+          }, { persist: true, preview: errMessage });
+          if (isOpen()) setResponseData(errorRes);
           releaseQuery(controller);
         },
         () => {
           if (controller.signal.aborted) return;
-          setConversation((prev) => {
+          updateRun(sid, (prev) => {
             const updated = [...prev];
             const lastIdx = updated.length - 1;
             if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1742,23 +1796,24 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                 isStreaming: false,
               };
             }
-            updateActiveHistoryEntry(updated, updated[lastIdx]?.streamingText || updated[lastIdx]?.responseData?.answer);
             return updated;
-          });
+          }, { persist: true });
           releaseQuery(controller);
         },
         token
       );
-      queryControllerRef.current = controller;
+      const live = runsRef.current.get(sid);
+      if (live) live.controller = controller;
     }
  else {
       // Synchronous API Call
       const controller = new AbortController();
-      queryControllerRef.current = controller;
+      const live = runsRef.current.get(sid);
+      if (live) live.controller = controller;
       try {
         const res = await fetchQueryResponse(payload, token, controller.signal);
         if (controller.signal.aborted) return;
-        setConversation((prev) => {
+        updateRun(sid, (prev) => {
           const updated = [...prev];
           const lastIdx = updated.length - 1;
           if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1770,8 +1825,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             };
           }
           return updated;
-        });
-        setResponseData(res);
+        }, { persist: true, preview: res.answer });
+        if (isOpen()) setResponseData(res);
       } catch (err) {
         if (controller.signal.aborted) return;
         const errorRes = {
@@ -1780,7 +1835,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           token_usage: { input_tokens: 0, output_tokens: 0, llm_calls: 0, cost_usd: 0, elapsed_seconds: 0 },
           agent_trace: [],
         };
-        setConversation((prev) => {
+        updateRun(sid, (prev) => {
           const updated = [...prev];
           const lastIdx = updated.length - 1;
           if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
@@ -1792,8 +1847,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             };
           }
           return updated;
-        });
-        setResponseData(errorRes);
+        }, { persist: true, preview: errorRes.answer });
+        if (isOpen()) setResponseData(errorRes);
       } finally {
         releaseQuery(controller);
       }
@@ -1803,11 +1858,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // Stop button: cancel the query in flight and keep whatever text has
   // streamed in so far, marked as stopped.
   const handleStopQuery = () => {
-    const controller = queryControllerRef.current;
-    if (!controller) return;
-    queryControllerRef.current = null;
-    controller.abort();
-    setConversation((prev) => {
+    const sid = widgetSessionIdRef.current;
+    const run = sid ? runsRef.current.get(sid) : null;
+    if (!run) return;
+    run.controller?.abort();
+    updateRun(sid, (prev) => {
       const updated = [...prev];
       const lastIdx = updated.length - 1;
       if (lastIdx >= 0 && updated[lastIdx].role === 'assistant' && updated[lastIdx].isStreaming) {
@@ -1816,11 +1871,13 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           isStreaming: false,
           stopped: true,
         };
-        updateActiveHistoryEntry(updated, updated[lastIdx].streamingText || 'Response stopped');
       }
       return updated;
-    });
+    }, { persist: true, preview: 'Response stopped' });
+    runsRef.current.delete(sid);
+    markRunning(sid, false);
     setIsLoading(false);
+    setRunningAgent(null);
   };
 
   // Every saved chat stays listed: those for the current org selection first,
@@ -1907,6 +1964,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           otherScopeHistory={historySections.otherScope}
           scopeNames={currentScopeNames}
           activeHistoryId={activeHistoryId}
+          runningSessions={runningSessions}
           onSelectHistory={handleSelectHistory}
           onDeleteHistory={handleDeleteHistory}
           onRenameHistory={handleRenameHistory}
