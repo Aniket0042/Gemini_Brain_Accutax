@@ -519,6 +519,10 @@ class GeminiBrainSettings(BaseSettings):
     )
     agent_max_tool_calls: int = Field(default=6, ge=1, le=12)
     agent_deadline_seconds: float = Field(default=75.0, ge=5.0, le=120.0)
+    agent_deadline_seconds_google: float = Field(
+        default=120.0, ge=5.0, le=120.0,
+        description="Time one question may take when a Google model (Gemma 4, Gemini 4) plans or writes: each of its "
+                    "model calls takes 13-40 s, and a question needs 3-4. Other models keep AGENT_DEADLINE_SECONDS.")
     agent_deadline_seconds_mcp: float = Field(
         default=75.0, ge=5.0, le=95.0,
         description="Time one MCP connector question may take. Kept under the 100 s a Cloudflare tunnel waits.")

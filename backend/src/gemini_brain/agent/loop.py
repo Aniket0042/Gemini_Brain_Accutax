@@ -33,7 +33,7 @@ from gemini_brain.policy.verifier import fix_sums, verify_answer
 from gemini_brain.privacy import sentinel, snapshots
 from gemini_brain.privacy.masking import PLACEHOLDER_RULES, Masking
 from gemini_brain.reasoning.bedrock_client import BedrockAdapter
-from gemini_brain.reasoning.openai_compat_client import make_adapter
+from gemini_brain.reasoning.openai_compat_client import is_openai_compat, make_adapter
 from gemini_brain.semantic import periods
 
 logger = logging.getLogger("gemini_brain.agent.loop")
@@ -63,6 +63,9 @@ OUT_OF_TIME = ("I could not finish this within the time limit. Please ask again,
 WRAP_UP_SECONDS = 15.0
 WRAP_UP = "Time or tool budget is nearly used up. Do not call more tools: answer now from the results you have."
 #: Sent once when an answer comes back cut off or empty (usually a table too long for the answer).
+#: Sent once more when the reply is still empty after SHORTER (Google's API sometimes returns no text at all).
+EMPTY_AGAIN = ("Your last reply was empty. Write the final answer to the person's question now, as plain text, from "
+               "the tool results you already have. Do not call tools.")
 SHORTER = ("Your answer was cut off or empty. Answer again in under 250 words from the tool results you have: "
            "summarise long series per organization (total, best and worst period) instead of a full table.")
 #: Sent once when a chart or file was asked for but the answer fetched nothing ("show me the graphs for the
@@ -308,7 +311,14 @@ def run_agent(
     is called after each tool call finishes (the live run card). `dismissed`: review findings the person marked as not a
     problem (keys); the review leaves them out."""
     started = time.monotonic()
-    deadline = started + (deadline_seconds or settings.agent_deadline_seconds)
+    planner_id = model_id or settings.agent_model_id or SONNET5_ID
+    writer_id = answer_model_id or settings.agent_answer_model_id or planner_id
+    # Google's models answer in 13-40 s per model call (Claude and Luna: 2-10 s) and need 3-4 calls, so a question
+    # on one of them gets longer. A caller's own deadline (the MCP connector's) is kept as it is.
+    base_seconds = settings.agent_deadline_seconds
+    if not deadline_seconds and any(is_openai_compat(i) for i in (planner_id, writer_id)):
+        base_seconds = max(base_seconds, settings.agent_deadline_seconds_google)
+    deadline = started + (deadline_seconds or base_seconds)
     orgs = [int(o) for o in organization_ids]
     # A question over many organizations often needs a call per organization ("top 5 customers for each"); they
     # run at the same time, so the budget grows with the organizations, up to MAX_TOOL_CALLS_MULTI_ORG.
@@ -323,8 +333,6 @@ def run_agent(
                             org_names={o: str((org_meta.get(o) or {}).get("name") or "") for o in orgs},
                             accutax=accutax_credential, write_actions=bool(write_actions and accutax_credential),
                             chart_tool=bool(chart_tool and not attachment))
-    planner_id = model_id or settings.agent_model_id or SONNET5_ID
-    writer_id = answer_model_id or settings.agent_answer_model_id or planner_id
     # Bedrock for every model except Google's ("gemini-api/..." ids), which get the OpenAI-style adapter.
     planner = make_adapter(planner_id, label="agent", bedrock_cls=BedrockAdapter)
     writer = planner if writer_id == planner_id else make_adapter(writer_id, label="agent-answer",
@@ -404,6 +412,7 @@ def run_agent(
         specs = tools.specs(ctx)
         used, asked_shorter, asked_fetch, asked_books, adapter = 0, False, False, False, planner
         asked_card = False
+        asked_empty_again = False
         has_files = bool(documents or document_ids)
         while True:
             if deadline - time.monotonic() < MIN_SECONDS_FOR_MODEL_CALL:
@@ -426,6 +435,12 @@ def run_agent(
                     if not message.get("content"):
                         message["content"] = [{"text": "(empty)"}]
                     messages.append({"role": "user", "content": [{"text": SHORTER}]})
+                    continue
+                if not answer and not asked_empty_again:
+                    asked_empty_again = True
+                    if not message.get("content"):
+                        message["content"] = [{"text": "(empty)"}]
+                    messages.append({"role": "user", "content": [{"text": EMPTY_AGAIN}]})
                     continue
                 wants = attachment or ("chart" if chart_request(calls) else None)
                 if wants and not data and not asked_fetch and used < budget:
@@ -484,6 +499,11 @@ def run_agent(
         logger.warning("agent failed: %s", e, exc_info=True)
         status, answer = "error", answer or ""
 
+    if status == "ok" and not answer:
+        # Still no text after the retries: this is a failed answer, not an empty success.
+        status = "error"
+        audit.event("empty_answer", user_id=user_id, session_id=session_id, organization_ids=orgs,
+                    model=getattr(writer, "model_id", writer_id))
     if final_writer_id and answer and status == "ok" and system:
         from gemini_brain.agent import final_writer
         sent = masking.outbound(messages, asked) if masked else messages
