@@ -602,3 +602,16 @@ def test_speed_gate_follows_max_running_but_not_for_mcp(monkeypatch):
     assert limits.speed_gate("mcp")[0] == 1
     monkeypatch.setattr(limits.settings, "usage_max_running", 1)
     assert limits.speed_gate()[0] == 1
+
+
+def test_super_admin_check_survives_a_missing_column(monkeypatch):
+    """EC2's users table has no is_super_admin column: the check says 'not staff' instead of raising."""
+    from gemini_brain.usage import store
+
+    def boom(*a, **k):
+        raise RuntimeError("column \"is_super_admin\" does not exist")
+
+    store._SUPER_ADMIN_CACHE.clear()
+    monkeypatch.setattr(store, "_run", boom)
+    assert store.is_super_admin(4242) is False
+    store._SUPER_ADMIN_CACHE.clear()

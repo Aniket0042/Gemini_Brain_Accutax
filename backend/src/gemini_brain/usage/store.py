@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import logging
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -17,6 +18,8 @@ from gemini_brain.db.connection import get_connection
 HOLD_MINUTES = 5
 INTERNAL = 0
 #: First key of the per-person advisory lock that makes the speed check and the event insert one step.
+logger = logging.getLogger(__name__)
+
 _GATE_LOCK = 7231
 
 
@@ -255,7 +258,13 @@ def is_super_admin(user_id: Optional[int]) -> bool:
     cached = _SUPER_ADMIN_CACHE.get(int(user_id))
     if cached and time.time() - cached[0] < _CACHE_SECONDS:
         return cached[1]
-    row = _run("SELECT is_super_admin FROM public.users WHERE id = %s", (user_id,), fetch="one")
+    try:
+        row = _run("SELECT is_super_admin FROM public.users WHERE id = %s", (user_id,), fetch="one")
+    except Exception as exc:  # noqa: BLE001
+        # Some databases (EC2) have no is_super_admin column, or the role may not read it. Then nobody is staff
+        # through the table; USAGE_ADMINS still names them. Never fail a question or a usage page over it.
+        logger.warning("users.is_super_admin not readable (%s); treating user as not a super-admin", type(exc).__name__)
+        row = None
     value = bool(row and row[0])
     _SUPER_ADMIN_CACHE[int(user_id)] = (time.time(), value)
     return value
