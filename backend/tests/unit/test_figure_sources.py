@@ -86,3 +86,32 @@ def test_range_ends_are_not_figures():
 def test_period_lengths_are_not_figures():
     block = figure_sources("A 90-day view; week 13 closes at 94,000 over the 13-week horizon.", DATA)
     assert block["checked"] == 1
+
+
+from gemini_brain.agent import history
+from gemini_brain.policy.figure_sources import build_index
+
+
+def test_earlier_turn_figures_trace_and_say_so():
+    earlier = build_index(DATA)
+    block = figure_sources("As we saw before, net profit was 94,000.", [], earlier=earlier)
+    fig = block["figures"][0]
+    assert fig["text"] == "94,000"
+    assert fig["source"]["earlier"] is True and fig["source"]["report"] == "Profit and loss"
+
+
+def test_this_turn_wins_over_an_earlier_turn():
+    now = [{"tool": "query_metrics", "input": {"view": "sales"}, "result": {"view": "sales", "rows": [
+        {"sales.total": "94000"}], "notes": ["Period: 2026"]}}]
+    block = figure_sources("Total 94,000.", now, earlier=build_index(DATA))
+    assert block["figures"][0]["source"]["report"] == "Sales"
+    assert "earlier" not in block["figures"][0]["source"]
+
+
+def test_evidence_is_saved_per_turn_and_only_the_last_few_kept():
+    state = {}
+    for _ in range(history.EVIDENCE_TURNS + 2):
+        state = history.add_evidence(state, DATA)
+    assert len(state[history.EVIDENCE_KEY]) == history.EVIDENCE_TURNS
+    assert history.earlier_evidence(state)[0]["field"] == "Net profit"
+    assert history.earlier_evidence({}) == []

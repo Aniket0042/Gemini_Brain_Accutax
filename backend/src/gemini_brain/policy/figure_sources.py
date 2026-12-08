@@ -213,12 +213,14 @@ def _match(text: str, value: float, index: List[Dict[str, Any]]) -> Optional[Dic
     return None
 
 
-def figure_sources(answer: str, data: Iterable[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
+                   earlier: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
     """The figure_sources block for `answer`, or None when it has no figures or the turn read no data."""
     figures = _numbers_in(answer or "")
     if not figures:
         return None
-    index = build_index(data)
+    # This turn's data first: a figure fetched now is cited from now, not from an older turn.
+    index = build_index(data) + [{**e, "earlier": True} for e in (earlier or [])]
     if not index:
         return None
     traced: List[Dict[str, Any]] = []
@@ -231,7 +233,7 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]]) -> Optional[Dict
         traced.append({
             "text": text,
             "value": value,
-            "source": {k: source[k] for k in ("report", "field", "row", "period", "data_as_of") if source.get(k)},
+            "source": {k: source[k] for k in ("report", "field", "row", "period", "data_as_of", "earlier") if source.get(k)},
         })
         if len(traced) >= MAX_FIGURES:
             break
