@@ -115,3 +115,12 @@ def test_evidence_is_saved_per_turn_and_only_the_last_few_kept():
     assert len(state[history.EVIDENCE_KEY]) == history.EVIDENCE_TURNS
     assert history.earlier_evidence(state)[0]["field"] == "Net profit"
     assert history.earlier_evidence({}) == []
+
+
+def test_fix_sums_leaves_a_figure_before_a_complete_equation_alone():
+    from gemini_brain.policy.verifier import fix_sums
+    text = "plus the overdue receivables of 3,344,208.47 (3,447,097.67 + 3,344,208.47 = 6,791,306.14)."
+    assert fix_sums(text) == (text, [])
+    # a real wrong sum is still corrected
+    fixed, fixes = fix_sums("AED 7,059.00 (3,549.00 + 1,953.00 + 1,921.50)")
+    assert "7,423.50" in fixed and fixes
