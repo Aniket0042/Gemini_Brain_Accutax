@@ -1,0 +1,209 @@
+"""figure_sources.py — say where each figure in an answer came from.
+
+The figure check (verifier.py) only answers "is this number somewhere in the data?". This module answers the
+question a finance reader asks next: "where?". For every figure in the answer that is found in the data the tools
+returned, it records the report, the line (the field and the row, such as the organization), the period and the
+date of the data. The chat shows those figures underlined in green; a click opens the source.
+
+Only figures found as they are in the data are traced (step 1 of number traceability). Figures worked out from the
+data (sums, shares) are left plain for now. Deterministic: no model is asked anything.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from gemini_brain.policy.verifier import _numbers_in
+
+#: Plain names of the query_metrics views, as a finance reader knows them.
+_VIEWS = {
+    "pnl": "Profit and loss",
+    "receivables": "Receivables (aged)",
+    "payables": "Payables (aged)",
+    "sales": "Sales",
+    "purchases": "Purchases",
+    "balance_sheet": "Balance sheet",
+    "vat": "VAT",
+    "bank_accounts": "Bank accounts",
+    "bank_transactions": "Bank transactions",
+    "inventory": "Inventory",
+    "ledger": "General ledger",
+    "payments": "Payments",
+    "payment_settlements": "Payment settlements",
+}
+
+#: Plain names of the other data tools.
+_TOOLS = {
+    "list_documents": "Document list",
+    "cash_forecast": "Cash forecast",
+    "review_vat": "VAT review",
+    "vat_return": "VAT return",
+    "vat_201_draft": "VAT 201 draft",
+    "app_guide": "Accutax guide",
+}
+
+#: Fields that name the row a figure sits on.
+_ROW_NAMES = ("organization_name", "customer_name", "supplier_name", "contact_name", "account_name", "name",
+              "document_number", "number", "reference", "description", "category", "bucket")
+
+#: Fields whose numbers are not figures a reader would trace (ids, counts of pages, codes).
+_SKIP_FIELD = re.compile(r"(?:^|_)(?:id|ids|code|trn|phone|page|pages|limit|offset)$", re.IGNORECASE)
+
+MAX_FIGURES = 60
+_MAX_DEPTH = 8
+
+
+def _humanize(key: str) -> str:
+    """'pnl.net_profit' -> 'Net profit'; 'totals' -> 'Totals'."""
+    tail = str(key).rsplit(".", 1)[-1]
+    tail = re.sub(r"_pct$", " %", tail)
+    words = tail.replace("_", " ").strip()
+    return (words[:1].upper() + words[1:]) if words else ""
+
+
+def _as_number(value: Any) -> Optional[float]:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str) and len(value) <= 40:
+        try:
+            return float(value.replace(",", ""))
+        except ValueError:
+            return None
+    return None
+
+
+def _row_label(row: Dict[str, Any]) -> str:
+    for key, value in row.items():
+        if key.rsplit(".", 1)[-1] in _ROW_NAMES and isinstance(value, str) and value.strip():
+            return value.strip()[:80]
+    return ""
+
+
+def _report(entry: Dict[str, Any]) -> str:
+    tool = str(entry.get("tool") or "")
+    result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
+    tool_input = entry.get("input") if isinstance(entry.get("input"), dict) else {}
+    if tool == "query_metrics":
+        view = str(result.get("view") or tool_input.get("view") or "")
+        return _VIEWS.get(view, _humanize(view) or "Report")
+    return _TOOLS.get(tool, _humanize(tool) or "Report")
+
+
+def _period(entry: Dict[str, Any]) -> str:
+    result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
+    tool_input = entry.get("input") if isinstance(entry.get("input"), dict) else {}
+    notes = result.get("notes")
+    if isinstance(notes, list) and notes and isinstance(notes[0], str):
+        return notes[0][:160]
+    for source in (result, tool_input):
+        for key in ("period", "period_label", "as_of", "date_range"):
+            value = source.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()[:160]
+            if isinstance(value, dict):
+                start, end = value.get("start") or value.get("from"), value.get("end") or value.get("to")
+                if start or end:
+                    return f"{start or '…'} to {end or '…'}"
+    return ""
+
+
+def _walk(payload: Any, path: Tuple[str, ...], row: str, out: List[Dict[str, Any]], depth: int = 0) -> None:
+    """Every number in `payload`, with the field it sits under and the row it belongs to."""
+    if depth > _MAX_DEPTH:
+        return
+    if isinstance(payload, dict):
+        row = _row_label(payload) or row
+        for key, value in payload.items():
+            if key in ("notes", "data_as_of", "view"):
+                continue
+            _walk(value, path + (str(key),), row, out, depth + 1)
+        return
+    if isinstance(payload, (list, tuple)):
+        for item in payload:
+            _walk(item, path, row, out, depth + 1)
+        return
+    field = path[-1] if path else ""
+    if _SKIP_FIELD.search(field.rsplit(".", 1)[-1]):
+        return
+    number = _as_number(payload)
+    if number is None:
+        return
+    # A total sits under "totals"; name it as the total of its field.
+    label = _humanize(field)
+    if "totals" in path[:-1]:
+        label = f"Total {label[:1].lower() + label[1:]}" if label else "Total"
+        row = ""
+    out.append({"value": number, "field": label, "row": row})
+
+
+def build_index(data: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Every number the tools returned in this turn, with its source."""
+    index: List[Dict[str, Any]] = []
+    for entry in data or []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("result"), (dict, list)):
+            continue
+        report = _report(entry)
+        period = _period(entry)
+        result = entry["result"]
+        as_of = result.get("data_as_of") if isinstance(result, dict) else None
+        found: List[Dict[str, Any]] = []
+        _walk(result, (), "", found)
+        for item in found:
+            item.update(report=report, period=period, data_as_of=str(as_of)[:19] if as_of else "")
+            index.append(item)
+    return index
+
+
+def _match(text: str, value: float, index: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The source of a figure: an exact match first (to the cent), then a rounded one.
+
+    A plain figure ("1,204") may only be the whole-number rounding of a known value. A figure written with a
+    unit ("45%", "1.2M") may also be within 1% of one, and a percentage may be a fraction in the data (0.45).
+    """
+    exact = [i for i in index if round(i["value"], 2) == round(value, 2)]
+    if exact:
+        return exact[0]
+    unit = bool(re.search(r"(?:%|[a-z]+)$", text, re.IGNORECASE))
+    candidates = (value, value / 100) if text.rstrip().endswith("%") else (value,)
+    for item in index:
+        known = item["value"]
+        if known == 0:
+            continue
+        for candidate in candidates:
+            if round(known) == round(candidate) and known != int(known):
+                return item
+            if unit and abs(known - candidate) / abs(known) <= 0.01:
+                return item
+    return None
+
+
+def figure_sources(answer: str, data: Iterable[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The figure_sources block for `answer`, or None when it has no figures or the turn read no data."""
+    figures = _numbers_in(answer or "")
+    if not figures:
+        return None
+    index = build_index(data)
+    if not index:
+        return None
+    traced: List[Dict[str, Any]] = []
+    seen = set()
+    for text, value in figures:
+        # The number pattern keeps a comma that ends a clause ("94,000, a margin"): not part of the figure.
+        text = re.sub(r",+(?=%|[a-z]*$)", "", text)
+        source = _match(text, value, index)
+        if source is None or text in seen:
+            continue
+        seen.add(text)
+        traced.append({
+            "text": text,
+            "value": value,
+            "source": {k: source[k] for k in ("report", "field", "row", "period", "data_as_of") if source.get(k)},
+        })
+        if len(traced) >= MAX_FIGURES:
+            break
+    if not traced:
+        return None
+    return {"type": "figure_sources", "figures": traced, "checked": len(figures),
+            "traced": sum(1 for t, v in figures if _match(t, v, index) is not None)}

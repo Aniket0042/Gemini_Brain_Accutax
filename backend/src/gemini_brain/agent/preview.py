@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from gemini_brain.agent import answer_log, links, tiles
 from gemini_brain.config.settings import settings
+from gemini_brain.policy.figure_sources import figure_sources
 
 logger = logging.getLogger("gemini_brain.agent.preview")
 
@@ -284,6 +285,10 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
     blocks = ([warning] if warning else []) + agent_badge(profile) + (
         cards + tiles.kpi_tiles(data) + review_cards + form201_cards + _cash_cards(data) + list(getattr(result, "blocks", None) or [])
         + links.guide_buttons(data))
+    if settings.figure_sources_enabled:
+        traced = figure_sources(answer_text, data)
+        if traced:
+            blocks.append(traced)
     wants_files = delivery is not None and getattr(delivery, "mode", "none") != "none"
     if wants_files:
         step({"phase": "start", "tool": FILES_STEP, "label": "Putting your files together"})
