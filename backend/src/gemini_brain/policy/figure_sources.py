@@ -212,9 +212,13 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
         return None
     shown = {round(abs(f["value"]), 2) for f in figures}  # what the answer itself states, to prefer its own working
     reader_knows = known_numbers(question, known)
+    typed = known_numbers(question)  # the reader's own assumptions: "if I cut expenses by 15%"
+
     def resolve(text: str, value: float) -> Optional[Dict[str, Any]]:
         hit = _match(text, value, index)
         if hit is None:
+            if round(abs(value), 2) in typed:
+                return {"label": "Your figure", "report": ""}
             return None
         return {"label": (hit.get("field") or "Figure") + (f" · {hit['row']}" if hit.get("row") else ""), "report": hit.get("report", ""),
                 **({"earlier": True} if hit.get("earlier") else {})}

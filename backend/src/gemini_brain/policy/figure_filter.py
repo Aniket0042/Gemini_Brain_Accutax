@@ -60,7 +60,8 @@ def mentions(text: str) -> List[Dict[str, Any]]:
         suffix = (m.group(2) or "").lower()
         if suffix and suffix != "%":
             value *= _SCALE.get(suffix, 1)
-        if value in _IGNORED or (1900 <= value <= 2100 and value == int(value) and not suffix):
+        # Small whole numbers are list counts and ordinals, but "8%" is a rate: a figure.
+        if (value in _IGNORED and suffix != "%") or (1900 <= value <= 2100 and value == int(value) and not suffix):
             continue
         start = cleaned.rfind("\n", 0, m.start()) + 1
         found.append({
