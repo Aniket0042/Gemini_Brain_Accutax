@@ -1,0 +1,149 @@
+"""figure_formulas.py — find the working behind a figure the books do not state.
+
+An answer often says "a net rise of AED 38,268" or "closing cash would be 5,675,002.11 if overdue items were
+settled". Those numbers are not in the data; the model worked them out. This module searches the figures the tools
+returned for a simple calculation that gives the same number, to the precision the answer shows:
+
+  a column total      the sum of one field over all rows        "total outstanding"
+  a share             a row over its column total (only when chance is rare)  "56% of the balance"
+  a difference or sum a - b, a + b                              "net rise", "combined"
+  three terms         a + b - c, a + b + c, a - b - c           "closing cash if overdue were settled"
+  a ratio or growth   a / b x 100, (a - b) / b x 100            "margin", "up 12.5%"
+
+Only a calculation found in the data counts. When none is found the figure stays plain: the page never shows a
+formula it did not verify. Deterministic: no model is asked anything.
+"""
+from __future__ import annotations
+
+import bisect
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+#: The values searched: the largest first, so a long result cannot make the search slow.
+MAX_VALUES = 90
+MAX_TRIPLE_VALUES = 45
+
+
+def decimals_of(text: str) -> int:
+    """Digits after the decimal point in a figure as written ("1,204.50" -> 2, "45%" -> 0)."""
+    m = re.search(r"\.(\d+)", text or "")
+    return len(m.group(1)) if m else 0
+
+
+def money(value: float) -> str:
+    return f"{value:,.2f}"
+
+
+def _label(item: Dict[str, Any]) -> str:
+    field, row = item.get("field") or "Figure", item.get("row") or ""
+    return f"{field} · {row}" if row else field
+
+
+def _part(item: Dict[str, Any], sign: str = "+") -> Dict[str, Any]:
+    return {"label": _label(item), "value": item["value"], "sign": sign, "report": item.get("report", ""),
+            **({"earlier": True} if item.get("earlier") else {})}
+
+
+def _distinct(index: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """One entry per distinct non-zero value (the first source wins), largest first."""
+    seen: Dict[float, Dict[str, Any]] = {}
+    for item in index:
+        v = round(item["value"], 2)
+        if v and v not in seen:
+            seen[v] = item
+    return sorted(seen.values(), key=lambda i: abs(i["value"]), reverse=True)[:MAX_VALUES]
+
+
+def _within(a: float, b: float, tolerance: float) -> bool:
+    return abs(a - b) <= tolerance + 1e-9
+
+
+def _columns(index: List[Dict[str, Any]]) -> Dict[Tuple[str, str, str], List[Dict[str, Any]]]:
+    """The rows of one field in one report and period: where a total or a share can be worked out."""
+    columns: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = {}
+    for item in index:
+        if item.get("row"):  # only a value that sits on a named row is part of a column
+            columns.setdefault((item.get("report", ""), item.get("field", ""), item.get("period", "")), []).append(item)
+    return {k: v for k, v in columns.items() if len(v) >= 2}
+
+
+def _result(formula: str, parts: List[Dict[str, Any]], value: float) -> Dict[str, Any]:
+    return {"formula": formula, "parts": parts, "result": value}
+
+
+def find_formula(text: str, value: float, index: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The calculation behind a figure, or None: {"formula", "parts": [{label, value, sign, report}], "result"}."""
+    if not index:
+        return None
+    suffix = re.search(r"(%|[a-z]+)$", text.strip(), re.IGNORECASE)
+    is_pct = bool(suffix and suffix.group(1) == "%")
+    if suffix and not is_pct:  # "1.2M": too coarse to prove a formula
+        return None
+    d = decimals_of(text)
+    tolerance = 0.5 * 10 ** -d
+    target = abs(value)
+    # A plain whole number can be a coincidence of two big numbers; only a large one is searched.
+    if not is_pct and d == 0 and target < 1000:
+        return None
+
+    columns = _columns(index)
+    # Column totals and shares first: the most common calculations in an answer.
+    for rows in columns.values():
+        total = sum(r["value"] for r in rows)
+        if not is_pct and _within(abs(total), target, tolerance):
+            first = rows[0]
+            return _result(f"Total of {first.get('field', 'the field').lower()} over {len(rows)} rows",
+                           [_part(r) for r in rows[:8]], total)
+        # A share is searched only where chance is rare: the row count times the rounding tolerance stays small.
+        if is_pct and total and len(rows) * tolerance * 2 / 100 <= 0.05:
+            for r in rows:
+                if _within(abs(r["value"] / total * 100), target, tolerance):
+                    return _result(f"{_label(r)} ÷ total of {r.get('field', 'the field').lower()} × 100",
+                                   [_part(r), {"label": f"Total of {r.get('field', 'the field').lower()}",
+                                               "value": total, "sign": "÷", "report": r.get("report", "")}],
+                                   r["value"] / total * 100)
+
+    values = _distinct(index)
+    if is_pct:
+        # A ratio of two stated figures is not searched: with a few dozen values some pair gives almost any
+        # percentage by chance, so a formula found that way would prove nothing.
+        return None
+
+    # Two terms.
+    for i, a in enumerate(values):
+        for b in values[i + 1:]:
+            if _within(abs(a["value"] - b["value"]), target, tolerance):
+                hi, lo = (a, b) if a["value"] >= b["value"] else (b, a)
+                return _result(f"{_label(hi)} − {_label(lo)}", [_part(hi), _part(lo, "−")], hi["value"] - lo["value"])
+            if _within(abs(a["value"] + b["value"]), target, tolerance):
+                return _result(f"{_label(a)} + {_label(b)}", [_part(a), _part(b, "+")], a["value"] + b["value"])
+
+    # Three terms: for each pair, look the third one up.
+    if d == 0 and target < 10_000:
+        return None
+    small = values[:MAX_TRIPLE_VALUES]
+    ordered = sorted(small, key=lambda i: i["value"])
+    keys = [i["value"] for i in ordered]
+
+    def lookup(wanted: float, skip: Tuple[Dict[str, Any], ...]) -> Optional[Dict[str, Any]]:
+        """A value within the tolerance of `wanted`, other than those in `skip`."""
+        at = bisect.bisect_left(keys, wanted - tolerance - 1e-9)
+        while at < len(keys) and keys[at] <= wanted + tolerance + 1e-9:
+            if all(ordered[at] is not s for s in skip):
+                return ordered[at]
+            at += 1
+        return None
+
+    for i, a in enumerate(small):
+        for b in small[i + 1:]:
+            for sign_b, bv in (("+", b["value"]), ("−", -b["value"])):
+                partial = a["value"] + bv
+                for sign_c, wanted in (("+", target - partial), ("−", partial - target)):
+                    c = lookup(wanted, (a, b))
+                    if c is None:
+                        continue
+                    total = partial + (c["value"] if sign_c == "+" else -c["value"])
+                    if _within(abs(total), target, tolerance):
+                        return _result(f"{_label(a)} {sign_b} {_label(b)} {sign_c} {_label(c)}",
+                                       [_part(a), _part(b, sign_b), _part(c, sign_c)], total)
+    return None

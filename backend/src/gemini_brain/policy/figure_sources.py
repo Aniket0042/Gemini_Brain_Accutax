@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from gemini_brain.policy.figure_formulas import find_formula
 from gemini_brain.policy.verifier import _IGNORED, _SCALE, _figure_text
 
 # Same as the verifier's figure pattern, except that a comma ending a clause ("AED 13,359.00, giving") does not
@@ -81,6 +82,8 @@ _ROW_NAMES = ("organization_name", "customer_name", "supplier_name", "contact_na
 _SKIP_FIELD = re.compile(r"(?:^|_)(?:id|ids|code|trn|phone|page|pages|limit|offset|weeks|horizon|horizon_weeks|horizon_days)$", re.IGNORECASE)
 
 MAX_FIGURES = 60
+#: Figures that get a formula search per answer (the search is the costly part).
+MAX_FORMULA_SEARCHES = 24
 _MAX_DEPTH = 8
 
 
@@ -225,19 +228,36 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
         return None
     traced: List[Dict[str, Any]] = []
     seen = set()
+    linked = calculated = 0
+    searched = 0
     for text, value in figures:
         source = _match(text, value, index)
-        if source is None or text in seen:
+        entry: Optional[Dict[str, Any]] = None
+        if source is not None:
+            entry = {"text": text, "value": value, "source": {
+                k: source[k] for k in ("report", "field", "row", "period", "data_as_of", "earlier") if source.get(k)}}
+        elif searched < MAX_FORMULA_SEARCHES:
+            searched += 1
+            found = find_formula(text, value, index)
+            if found:
+                parts = found["parts"]
+                entry = {"text": text, "value": value, "source": {
+                    "kind": "calculated", "formula": found["formula"],
+                    "parts": [{**p, "value": round(p["value"], 2)} for p in parts],
+                    "result": round(found["result"], 2),
+                    "report": parts[0].get("report", ""),
+                    **({"earlier": True} if any(p.get("earlier") for p in parts) else {}),
+                }}
+        if entry is None:
+            continue
+        linked += 1
+        if entry["source"].get("kind") == "calculated":
+            calculated += 1
+        if text in seen or len(traced) >= MAX_FIGURES:
             continue
         seen.add(text)
-        traced.append({
-            "text": text,
-            "value": value,
-            "source": {k: source[k] for k in ("report", "field", "row", "period", "data_as_of", "earlier") if source.get(k)},
-        })
-        if len(traced) >= MAX_FIGURES:
-            break
+        traced.append(entry)
     if not traced:
         return None
-    return {"type": "figure_sources", "figures": traced, "checked": len(figures),
-            "traced": sum(1 for t, v in figures if _match(t, v, index) is not None)}
+    return {"type": "figure_sources", "figures": traced, "checked": len(figures), "traced": linked,
+            "calculated": calculated}

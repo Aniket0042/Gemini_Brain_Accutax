@@ -4124,3 +4124,15 @@ a.vr-bill-number:hover { text-decoration: underline; }
 }
 .figure-src-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex: none; }
 .figure-src-hint { color: var(--ink-faint); }
+
+/* Figures worked out from the books: blue, with the working in the card. */
+.figure-src.is-calc .figure-src-value {
+  color: var(--info-ink);
+  text-decoration-color: var(--info);
+}
+.figure-src.is-calc .figure-src-value:hover,
+.figure-src.is-calc.is-open .figure-src-value { background: var(--info-soft); }
+.figure-src-working { font-weight: 600; color: var(--ink); }
+.figure-src-part { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.figure-src-part > span:last-child { white-space: nowrap; color: var(--ink); }
+.figure-src-part.is-result { border-top: 1px solid var(--border-strong); padding-top: 5px; font-weight: 600; }

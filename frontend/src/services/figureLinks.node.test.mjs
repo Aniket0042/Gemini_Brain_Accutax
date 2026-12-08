@@ -67,3 +67,8 @@ test('the ends of a range are not figures', () => {
   assert.deepEqual(figuresIn('Bucket 1–30 days and 31-60 days'), []);
   assert.deepEqual(figuresIn('Over 94,000 for 30 days'), [['94,000', 0], ['30', 3]]);
 });
+
+test('footer counts the figures worked out', () => {
+  assert.equal(footerText({ traced: 5, checked: 6, calculated: 2 }), '5 of 6 figures linked to your books · 2 worked out');
+  assert.equal(footerText({ traced: 3, checked: 3, calculated: 0 }), 'All 3 figures linked to your books');
+});
