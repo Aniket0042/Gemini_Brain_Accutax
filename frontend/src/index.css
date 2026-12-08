@@ -4136,3 +4136,14 @@ a.vr-bill-number:hover { text-decoration: underline; }
 .figure-src-part { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .figure-src-part > span:last-child { white-space: nowrap; color: var(--ink); }
 .figure-src-part.is-result { border-top: 1px solid var(--border-strong); padding-top: 5px; font-weight: 600; }
+
+/* Figures the books do not hold and no calculation gives: amber, "not checked". */
+.figure-src.is-unchecked .figure-src-value {
+  color: var(--warning-ink);
+  text-decoration: underline wavy var(--warning);
+  text-decoration-thickness: 1px;
+}
+.figure-src.is-unchecked .figure-src-value:hover,
+.figure-src.is-unchecked.is-open .figure-src-value { background: var(--warning-soft); }
+.figure-src.is-unchecked .figure-src-card-head { color: var(--warning-ink); }
+.figure-src-note { color: var(--ink-soft); }
