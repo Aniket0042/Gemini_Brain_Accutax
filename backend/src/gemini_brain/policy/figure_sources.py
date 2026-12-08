@@ -25,12 +25,14 @@ _NUMBER = re.compile(
 
 # Dates written 13-Dec-26 or 07-Mar-2027 (week-ending columns): no figure in them.
 _DASH_DATE = re.compile(r"\b\d{1,2}-[A-Za-z]{3}-\d{2,4}\b")
+# Ranges in bucket names and prose: "1–30 days", "31-60", "61 to 90 days". The ends are not amounts.
+_RANGE = re.compile(r"\b\d+\s?[–—-]\s?\d+\b|\b\d+\s+to\s+\d+(?=\s+days?\b)")
 
 
 def _numbers_in(text: str) -> List[tuple]:
     """(text as written, value) for every figure in `text` that carries a data claim."""
     found = []
-    for raw, suffix in _NUMBER.findall(_figure_text(_DASH_DATE.sub(" ", text or ""))):
+    for raw, suffix in _NUMBER.findall(_figure_text(_RANGE.sub(" ", _DASH_DATE.sub(" ", text or "")))):
         raw = raw.rstrip(",")
         try:
             value = float(raw.replace(",", ""))

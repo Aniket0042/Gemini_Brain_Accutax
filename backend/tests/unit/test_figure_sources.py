@@ -76,3 +76,8 @@ def test_dash_dates_are_not_figures_and_a_loss_matches_without_its_minus():
     data = [{"tool": "cash_forecast", "input": {}, "result": {"net": "-404365.78"}}]
     block = figure_sources("Week ending 27-Dec-26: net 404,365.78", data)
     assert block["checked"] == 1 and block["traced"] == 1
+
+
+def test_range_ends_are_not_figures():
+    block = figure_sources("The 31–60 days bucket holds 94,000; 1-30 days is empty.", DATA)
+    assert block["checked"] == 1 and [f["text"] for f in block["figures"]] == ["94,000"]
