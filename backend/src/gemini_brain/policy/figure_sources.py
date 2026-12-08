@@ -26,7 +26,7 @@ _NUMBER = re.compile(
 # Dates written 13-Dec-26 or 07-Mar-2027 (week-ending columns): no figure in them.
 _DASH_DATE = re.compile(r"\b\d{1,2}-[A-Za-z]{3}-\d{2,4}\b")
 # Ranges in bucket names and prose: "1–30 days", "31-60", "61 to 90 days". The ends are not amounts.
-_RANGE = re.compile(r"\b\d+\s?[–—-]\s?\d+\b|\b\d+\s+to\s+\d+(?=\s+days?\b)")
+_RANGE = re.compile(r"\b\d+\s?[–—-]\s?\d+\b|\b\d+\s+to\s+\d+(?=\s+days?\b)|\b\d+-(?:day|week|month|quarter|year)s?\b|\b(?:week|day|month|quarter|q)\s*\d{1,3}\b")
 
 
 def _numbers_in(text: str) -> List[tuple]:
