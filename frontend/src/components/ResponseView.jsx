@@ -282,6 +282,7 @@ const AssistantResponseCard = ({
                 onAsk={onRegenerate ? (q) => onRegenerate(q) : undefined}
                 blocks={chatFacingBlocks(blocks)}
                 verification={responseData?.verification}
+                figures={figureBlock?.figures}
                 onOpenCanvas={onOpenCanvas}
                 token={token}
                 onPreviewFile={onPreviewFile}

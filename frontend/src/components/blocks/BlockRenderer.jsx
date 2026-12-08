@@ -54,7 +54,7 @@ function UnknownBlock({ block }) {
   return <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-soft)' }}>{fallbackText}</p>;
 }
 
-export function BlockRenderer({ blocks, verification, onOpenCanvas, token, onPreviewFile, onAsk }) {
+export function BlockRenderer({ blocks, verification, onOpenCanvas, token, onPreviewFile, onAsk, figures }) {
   if (!Array.isArray(blocks) || blocks.length === 0) return null;
 
   return (
@@ -66,6 +66,7 @@ export function BlockRenderer({ blocks, verification, onOpenCanvas, token, onPre
             key={i}
             block={block}
             verification={verification}
+            figures={figures}
             onOpenCanvas={onOpenCanvas}
             token={token}
             onPreviewFile={onPreviewFile}

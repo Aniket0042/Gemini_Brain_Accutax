@@ -126,3 +126,9 @@ def test_fix_sums_leaves_a_figure_before_a_complete_equation_alone():
     # a real wrong sum is still corrected
     fixed, fixes = fix_sums("AED 7,059.00 (3,549.00 + 1,953.00 + 1,921.50)")
     assert "7,423.50" in fixed and fixes
+
+
+def test_tile_values_are_traced_when_added_after_the_answer():
+    tiles = "AED 94,000\n10.5%"
+    block = figure_sources("Short answer.\n\n" + tiles, DATA)
+    assert [f["text"] for f in block["figures"]][0] == "94,000"

@@ -134,3 +134,12 @@ export function footerParts(block) {
   if (unchecked) parts.push({ kind: 'unchecked', label: `${unchecked} not checked` });
   return parts;
 }
+
+/** The traced figure a displayed value ("AED 3,408,829.31", "10.5%") stands for, or null. */
+export function figureForText(figures, value) {
+  if (!Array.isArray(figures) || !figures.length) return null;
+  const m = /\d[\d,]*(?:\.\d+)?\s?(?:%|[kKmM]\b|bn\b)?/.exec(String(value ?? ''));
+  if (!m) return null;
+  const wanted = m[0].replace(/\s/g, '').toLowerCase();
+  return figures.find((f) => String(f?.text || '').replace(/\s/g, '').toLowerCase() === wanted) || null;
+}

@@ -88,3 +88,12 @@ test('the legend has one entry per kind used', () => {
   assert.deepEqual(footerParts({ traced: 2, calculated: 0, unchecked: 0 }), [{ kind: 'books', label: '2 from your books' }]);
   assert.deepEqual(footerParts({}), []);
 });
+
+test('a tile value is matched to its traced figure', async () => {
+  const { figureForText } = await import('./figureLinks.js');
+  const list = [{ text: '3,408,829.31', source: {} }, { text: '10.5%', source: {} }];
+  assert.equal(figureForText(list, 'AED 3,408,829.31').text, '3,408,829.31');
+  assert.equal(figureForText(list, '10.5 %').text, '10.5%');
+  assert.equal(figureForText(list, 'AED 99'), null);
+  assert.equal(figureForText(null, 'AED 99'), null);
+});
