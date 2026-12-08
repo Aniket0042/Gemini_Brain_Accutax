@@ -80,3 +80,36 @@ def test_rows_are_named_by_their_week_and_long_totals_are_capped():
     assert src["formula"].startswith("Total of net over 7 rows")
     assert src["parts"][0]["label"] == "Net · 2026-12-13"
     assert len(src["parts"]) == 6 and src["more"] == 1
+
+
+TOP5 = [{"tool": "query_metrics", "input": {"view": "receivables"}, "result": {
+    "view": "receivables", "notes": ["Current status on 2026-12-08."],
+    "rows": [{"receivables.customer_name": n, "receivables.outstanding": v} for n, v in [
+        ("Al Wasl", "510431.89"), ("Delta", "467500.22"), ("Oasis", "198146.97"), ("Gulf", "176894.55"),
+        ("Al Khayal", "157129.25"), ("Others", "2561214.82")]],
+    "totals": {"currency": "AED", "receivables.outstanding": "4071317.70"}}}]
+ANSWER = ("Sum: 510,431.89 + 467,500.22 + 198,146.97 + 176,894.55 + 157,129.25 = AED 1,510,102.88\n"
+          "Total receivables outstanding: AED 4,071,317.70\n"
+          "Share: 1,510,102.88 ÷ 4,071,317.70 = 37.1% of total outstanding receivables.")
+
+
+def test_the_answers_own_sum_and_share_are_worked_out_not_unchecked():
+    block = figure_sources(ANSWER, TOP5)
+    kinds = {f["text"]: f["source"].get("kind") for f in block["figures"]}
+    assert kinds["1,510,102.88"] == "calculated" and kinds["37.1%"] == "calculated"
+    assert block["unchecked"] == 0
+    total = [f for f in block["figures"] if f["text"] == "1,510,102.88"][0]["source"]
+    assert total["formula"] == "Sum of 5 figures" and len(total["parts"]) == 5
+    share = [f for f in block["figures"] if f["text"] == "37.1%"][0]["source"]
+    assert share["formula"].endswith("÷ Total · Outstanding".replace("Total · ", "Total ")) or "÷" in share["formula"]
+
+
+def test_a_wrong_sum_stays_not_checked():
+    block = figure_sources("510,431.89 + 467,500.22 = 999,999.99", TOP5)
+    kinds = {f["text"]: f["source"].get("kind") for f in block["figures"]}
+    assert kinds["999,999.99"] == "unchecked"
+
+
+def test_a_sum_with_an_untraced_term_stays_not_checked():
+    block = figure_sources("510,431.89 + 123,456.78 = 633,888.67", TOP5)
+    assert {f["text"]: f["source"].get("kind") for f in block["figures"]}["633,888.67"] == "unchecked"
