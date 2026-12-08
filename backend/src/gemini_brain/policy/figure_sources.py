@@ -14,7 +14,7 @@ import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from gemini_brain.policy.figure_filter import is_exempt, known_numbers, mentions
-from gemini_brain.policy.figure_formulas import find_formula
+from gemini_brain.policy.figure_formulas import find_formula, verify_equations
 
 
 #: Plain names of the query_metrics views, as a finance reader knows them.
@@ -212,6 +212,14 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
         return None
     shown = {round(abs(f["value"]), 2) for f in figures}  # what the answer itself states, to prefer its own working
     reader_knows = known_numbers(question, known)
+    def resolve(text: str, value: float) -> Optional[Dict[str, Any]]:
+        hit = _match(text, value, index)
+        if hit is None:
+            return None
+        return {"label": (hit.get("field") or "Figure") + (f" · {hit['row']}" if hit.get("row") else ""), "report": hit.get("report", ""),
+                **({"earlier": True} if hit.get("earlier") else {})}
+
+    equations = verify_equations(answer or "", resolve)
     traced: List[Dict[str, Any]] = []
     seen = set()
     checked = linked = calculated = unchecked = 0
@@ -225,6 +233,8 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
         if source is not None:
             entry = {"text": text, "value": value, "source": {
                 k: source[k] for k in ("report", "field", "row", "period", "data_as_of", "earlier") if source.get(k)}}
+        elif text in equations:
+            entry = {"text": text, "value": value, "source": equations[text]}
         elif searched < MAX_FORMULA_SEARCHES:
             searched += 1
             found = find_formula(text, value, index, shown)

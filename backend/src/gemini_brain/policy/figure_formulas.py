@@ -180,3 +180,104 @@ def find_formula(text: str, value: float, index: List[Dict[str, Any]],
                         candidates.append(_result(f"{_label(a)} {sign_b} {_label(b)} {sign_c} {_label(c)}",
                                                   [_part(a), _part(b, sign_b), _part(c, sign_c)], total))
     return _best(candidates, shown)
+
+
+# ── equations the answer writes out ──────────────────────────────────────────
+# "Sum: 510,431.89 + 467,500.22 + … = 1,510,102.88" and "1,510,102.88 ÷ 4,071,317.70 = 37.1%". The answer shows its
+# own working, so no search is needed: the arithmetic is checked here, and when every figure it uses traces to the
+# books (or to an earlier checked equation) the result is worked out from them. A result the arithmetic does not
+# give is left alone.
+
+import ast
+from typing import Callable
+
+_NUM = r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+_OPERAND = r"(?:[A-Z]{3}\s*)?" + _NUM
+_OP = r"(?:\s*[+×*÷/]\s*|\s+[−–\-x]\s+)"
+_EQUATION = re.compile(
+    r"(?<![\w.,])(" + _OPERAND + r"(?:" + _OP + _OPERAND + r")+)\s*=\s*(?:[A-Z]{3}\s*)?(" + _NUM + r")\s*(%)?")
+_TOKEN = re.compile(_NUM + r"|[+×*÷/−–\-]|\bx\b")
+_PY_OP = {"+": "+", "×": "*", "*": "*", "x": "*", "÷": "/", "/": "/", "−": "-", "–": "-", "-": "-"}
+
+
+def _evaluate(tokens: List[str]) -> Optional[float]:
+    """The value of numbers and + − × ÷ with the usual precedence; None for anything else."""
+    code = "".join(_PY_OP.get(t, t.replace(",", "")) for t in tokens)
+    try:
+        tree = ast.parse(code, mode="eval")
+    except SyntaxError:
+        return None
+
+    def walk(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return walk(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.BinOp):
+            a, b = walk(node.left), walk(node.right)
+            if isinstance(node.op, ast.Add):
+                return a + b
+            if isinstance(node.op, ast.Sub):
+                return a - b
+            if isinstance(node.op, ast.Mult):
+                return a * b
+            if isinstance(node.op, ast.Div):
+                return a / b
+        raise ValueError("unsupported")
+
+    try:
+        return walk(tree)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def verify_equations(answer: str, resolve: Callable[[str, float], Optional[Dict[str, Any]]]) -> Dict[str, Dict[str, Any]]:
+    """{result text: calculated source} for each equation in `answer` that adds up and whose figures all trace.
+
+    `resolve(text, value)` gives the part for a figure that traces to the books ({label, value, report, ...}) or
+    None. A result that was verified here also counts as traced in the equations after it."""
+    derived: Dict[float, Dict[str, Any]] = {}
+    out: Dict[str, Dict[str, Any]] = {}
+    for m in _EQUATION.finditer(answer or ""):
+        tokens = _TOKEN.findall(re.sub(r"[A-Z]{3}\s*(?=\d)", "", m.group(1)))
+        numbers = [t for t in tokens if t[0].isdigit()]
+        ops = [t for t in tokens if not t[0].isdigit()]
+        if len(numbers) < 2 or len(ops) != len(numbers) - 1:
+            continue
+        result_text, is_pct = m.group(2), bool(m.group(3))
+        result = float(result_text.replace(",", ""))
+        value = _evaluate(tokens)
+        if value is None:
+            continue
+        tolerance = 0.5 * 10 ** -decimals_of(result_text) + 1e-9
+        if not (abs(value - result) <= tolerance or (is_pct and abs(value * 100 - result) <= tolerance)):
+            continue
+        parts: List[Dict[str, Any]] = []
+        for i, text in enumerate(numbers):
+            v = float(text.replace(",", ""))
+            part = resolve(text, v) or derived.get(round(v, 2))
+            if part is None:
+                parts = []
+                break
+            parts.append({**part, "value": v, "sign": "+" if i == 0 else _PY_OP.get(ops[i - 1], "+")})
+        if not parts:
+            continue
+        shown_ops = [{"+": "+", "-": "−", "*": "×", "/": "÷"}[p["sign"]] for p in parts[1:]]
+        for p, sign in zip(parts[1:], shown_ops):
+            p["sign"] = sign
+        parts[0]["sign"] = "+"
+        if all(op == "+" for op in shown_ops) and len(parts) >= 3:
+            formula = f"Sum of {len(parts)} figures"
+        else:
+            formula = " ".join(f"{s} {p['label']}" if i else p["label"]
+                               for i, (p, s) in enumerate(zip(parts, [""] + shown_ops)))
+            if is_pct and "÷" in shown_ops:
+                formula += " × 100"
+        key = result_text + ("%" if is_pct else "")
+        source = {"kind": "calculated", "formula": formula, "parts": parts[:MAX_COLUMN_PARTS],
+                  "result": round(result, 2), "report": parts[0].get("report", ""),
+                  **({"more": len(parts) - MAX_COLUMN_PARTS} if len(parts) > MAX_COLUMN_PARTS else {}),
+                  **({"earlier": True} if any(p.get("earlier") for p in parts) else {})}
+        out.setdefault(key, source)
+        derived.setdefault(round(result, 2), {"label": formula, "report": parts[0].get("report", "")})
+    return out
