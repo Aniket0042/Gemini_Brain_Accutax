@@ -194,8 +194,15 @@ from typing import Callable
 _NUM = r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
 _OPERAND = r"(?:[A-Z]{3}\s*)?" + _NUM
 _OP = r"(?:\s*[+×*÷/]\s*|\s+[−–\-x]\s+)"
-_EQUATION = re.compile(
-    r"(?<![\w.,])(" + _OPERAND + r"(?:" + _OP + _OPERAND + r")+)\s*=\s*(?:[A-Z]{3}\s*)?(" + _NUM + r")\s*(%)?")
+_EXPR = _OPERAND + r"(?:" + _OP + _OPERAND + r")+"
+_AMOUNT = r"(?:[A-Z]{3}\s*)?(" + _NUM + r")\s*(%)?"
+#: "a + b = X", "X (a + b)" and "X = a + b": the result and its expression, in whichever order the answer writes them.
+#: Each entry: (pattern, expression group, result group, percent group).
+_EQUATIONS = (
+    (re.compile(r"(?<![\w.,])(" + _EXPR + r")\s*=\s*" + _AMOUNT), 1, 2, 3),
+    (re.compile(r"(?<![\w.,])" + _AMOUNT + r"\s*\(\s*(" + _EXPR + r")\s*\)"), 3, 1, 2),
+    (re.compile(r"(?<![\w.,])" + _AMOUNT + r"\s*=\s*(" + _EXPR + r")(?![\d,.]\d)"), 3, 1, 2),
+)
 _TOKEN = re.compile(_NUM + r"|[+×*÷/−–\-]|\bx\b")
 _PY_OP = {"+": "+", "×": "*", "*": "*", "x": "*", "÷": "/", "/": "/", "−": "-", "–": "-", "-": "-"}
 
@@ -236,15 +243,21 @@ def verify_equations(answer: str, resolve: Callable[[str, float], Optional[Dict[
 
     `resolve(text, value)` gives the part for a figure that traces to the books ({label, value, report, ...}) or
     None. A result that was verified here also counts as traced in the equations after it."""
+    # Bold and underline marks around a figure must not hide it from the patterns.
+    text = (answer or "").replace("**", "").replace("__", "")
+    found = []
+    for pattern, expr_group, result_group, pct_group in _EQUATIONS:
+        for m in pattern.finditer(text):
+            found.append((m.start(), m.group(expr_group), m.group(result_group), bool(m.group(pct_group))))
     derived: Dict[float, Dict[str, Any]] = {}
     out: Dict[str, Dict[str, Any]] = {}
-    for m in _EQUATION.finditer(answer or ""):
-        tokens = _TOKEN.findall(re.sub(r"[A-Z]{3}\s*(?=\d)", "", m.group(1)))
+    shown_sign = {"+": "+", "-": "−", "*": "×", "/": "÷"}
+    for _, expr, result_text, is_pct in sorted(found):
+        tokens = _TOKEN.findall(re.sub(r"[A-Z]{3}\s*(?=\d)", "", expr))
         numbers = [t for t in tokens if t[0].isdigit()]
         ops = [t for t in tokens if not t[0].isdigit()]
         if len(numbers) < 2 or len(ops) != len(numbers) - 1:
             continue
-        result_text, is_pct = m.group(2), bool(m.group(3))
         result = float(result_text.replace(",", ""))
         value = _evaluate(tokens)
         if value is None:
@@ -253,25 +266,22 @@ def verify_equations(answer: str, resolve: Callable[[str, float], Optional[Dict[
         if not (abs(value - result) <= tolerance or (is_pct and abs(value * 100 - result) <= tolerance)):
             continue
         parts: List[Dict[str, Any]] = []
-        for i, text in enumerate(numbers):
-            v = float(text.replace(",", ""))
-            part = resolve(text, v) or derived.get(round(v, 2))
+        for i, number in enumerate(numbers):
+            v = float(number.replace(",", ""))
+            part = resolve(number, v) or derived.get(round(v, 2))
             if part is None:
                 parts = []
                 break
-            parts.append({**part, "value": v, "sign": "+" if i == 0 else _PY_OP.get(ops[i - 1], "+")})
+            sign = "+" if i == 0 else shown_sign[_PY_OP[ops[i - 1]]]
+            parts.append({**part, "value": v, "sign": sign})
         if not parts:
             continue
-        shown_ops = [{"+": "+", "-": "−", "*": "×", "/": "÷"}[p["sign"]] for p in parts[1:]]
-        for p, sign in zip(parts[1:], shown_ops):
-            p["sign"] = sign
-        parts[0]["sign"] = "+"
-        if all(op == "+" for op in shown_ops) and len(parts) >= 3:
+        signs = [p["sign"] for p in parts[1:]]
+        if all(s == "+" for s in signs) and len(parts) >= 3:
             formula = f"Sum of {len(parts)} figures"
         else:
-            formula = " ".join(f"{s} {p['label']}" if i else p["label"]
-                               for i, (p, s) in enumerate(zip(parts, [""] + shown_ops)))
-            if is_pct and "÷" in shown_ops:
+            formula = parts[0]["label"] + "".join(f" {p['sign']} {p['label']}" for p in parts[1:])
+            if is_pct and "÷" in signs:
                 formula += " × 100"
         key = result_text + ("%" if is_pct else "")
         source = {"kind": "calculated", "formula": formula, "parts": parts[:MAX_COLUMN_PARTS],
