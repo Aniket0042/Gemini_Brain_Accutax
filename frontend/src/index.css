@@ -4074,20 +4074,22 @@ a.vr-bill-number:hover { text-decoration: underline; }
   font: inherit;
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--success);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+  /* A faint line: it marks the figure without competing with the text. Full strength on hover. */
+  --figure-line: var(--success);
+  text-decoration-color: color-mix(in srgb, var(--figure-line) 42%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
   text-decoration-skip-ink: none;
   cursor: pointer;
   border-radius: 2px;
 }
 .figure-src-value:hover,
-.figure-src.is-open .figure-src-value { background: var(--success-soft); }
+.figure-src.is-open .figure-src-value { background: var(--success-soft); text-decoration-color: var(--figure-line); }
 .figure-src-value:focus-visible { outline: 2px solid var(--success); outline-offset: 2px; }
-.figure-src.is-calc .figure-src-value { text-decoration-color: var(--info); }
+.figure-src.is-calc .figure-src-value { --figure-line: var(--info); }
 .figure-src.is-calc .figure-src-value:hover,
 .figure-src.is-calc.is-open .figure-src-value { background: var(--info-soft); }
-.figure-src.is-unchecked .figure-src-value { text-decoration-color: var(--warning); }
+.figure-src.is-unchecked .figure-src-value { --figure-line: var(--warning); }
 .figure-src.is-unchecked .figure-src-value:hover,
 .figure-src.is-unchecked.is-open .figure-src-value { background: var(--warning-soft); }
 .figure-src.is-calc .figure-src-value:focus-visible { outline-color: var(--info); }
