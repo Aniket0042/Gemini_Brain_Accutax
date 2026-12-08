@@ -289,7 +289,12 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
         # Figures the books do not hold are expected in a VAT-law answer and in one about an uploaded file: no
         # "not checked" marks there.
         books_only = not docs and not any(isinstance(b, dict) and b.get("type") == "fta_sources" for b in blocks)
-        traced = figure_sources(answer_text, data, earlier=thread.evidence, question=question,
+        # The headline tiles under the answer carry figures of their own: trace those too.
+        tiles_text = "\n".join(
+            str(item.get("value")) for b in blocks if isinstance(b, dict) and b.get("type") == "kpi_grid"
+            for item in b.get("items") or [] if isinstance(item, dict) and item.get("numeric"))
+        traced = figure_sources(answer_text + ("\n\n" + tiles_text if tiles_text else ""), data,
+                                earlier=thread.evidence, question=question,
                                 known=thread.figures, flag_unchecked=books_only)
         if traced:
             blocks.append(traced)

@@ -1,5 +1,7 @@
 import React from 'react';
 import { ShieldAlert } from 'lucide-react';
+import { FigureChip } from '../FigureSources';
+import { figureForText } from '../../services/figureLinks';
 
 /**
  * A figure is flagged only when it appears in the grounding check's
@@ -39,11 +41,16 @@ function isNoiseItem(item) {
   return k.startsWith('formatted_') || k.endsWith('_formatted');
 }
 
-function Figure({ item, verification }) {
+function Figure({ item, verification, figures }) {
   const flagged = isFlagged(item, verification);
+  const traced = item.numeric ? figureForText(figures, item.value) : null;
   return (
     <>
-      <span className="kpi-figure">{item.value}</span>
+      {traced ? (
+        <FigureChip figure={traced}><span className="kpi-figure">{item.value}</span></FigureChip>
+      ) : (
+        <span className="kpi-figure">{item.value}</span>
+      )}
       {flagged && (
         <ShieldAlert
           size={12}
@@ -56,7 +63,7 @@ function Figure({ item, verification }) {
   );
 }
 
-function MetricList({ items, verification }) {
+function MetricList({ items, verification, figures }) {
   if (!items.length) return null;
   return (
     <dl className="kpi-list">
@@ -64,7 +71,7 @@ function MetricList({ items, verification }) {
         <div key={`${item.label}-${i}`} className="kpi-row">
           <dt>{item.label}</dt>
           <dd>
-            <Figure item={item} verification={verification} />
+            <Figure item={item} verification={verification} figures={figures} />
           </dd>
         </div>
       ))}
@@ -77,7 +84,7 @@ function MetricList({ items, verification }) {
  * A handful of figures become a two-column list; grouped statements keep a
  * section heading above each cluster.
  */
-export function KpiGridBlock({ block, verification }) {
+export function KpiGridBlock({ block, verification, figures }) {
   const rawItems = (block.items || []).filter((item) => !isNoiseItem(item));
   const periodItem = rawItems.find(isPeriodItem);
   const metrics = rawItems.filter((item) => !isPeriodItem(item));
@@ -100,13 +107,14 @@ export function KpiGridBlock({ block, verification }) {
   return (
     <div className="kpi-grid">
       {period && <p className="kpi-caption">{period}</p>}
-      <MetricList items={ungrouped} verification={verification} />
+      <MetricList items={ungrouped} verification={verification} figures={figures} />
       {sections.map((section) => (
         <div key={section} className="kpi-section">
           <h4 className="kpi-section-title">{section}</h4>
           <MetricList
             items={metrics.filter((i) => i.section === section)}
             verification={verification}
+            figures={figures}
           />
         </div>
       ))}
