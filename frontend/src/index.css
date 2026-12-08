@@ -4082,10 +4082,8 @@ a.vr-bill-number:hover { text-decoration: underline; }
 .figure-src.is-open .figure-src-value { background: var(--success-soft); text-decoration-style: solid; }
 .figure-src-value:focus-visible { outline: 2px solid var(--success); outline-offset: 1px; }
 .figure-src-card {
-  position: absolute;
-  z-index: 60;
-  top: calc(100% + 6px);
-  left: 0;
+  position: fixed;
+  z-index: 1000;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -4103,8 +4101,6 @@ a.vr-bill-number:hover { text-decoration: underline; }
   text-align: left;
   white-space: normal;
 }
-.figure-src.is-right .figure-src-card { left: auto; right: 0; }
-.figure-src.is-up .figure-src-card { top: auto; bottom: calc(100% + 6px); }
 .figure-src-card-head {
   display: inline-flex;
   align-items: center;

@@ -54,3 +54,19 @@ def test_figure_with_trailing_comma_still_traces():
 def test_duplicates_listed_once_and_capped():
     block = figure_sources("94,000 then 94,000 again", DATA)
     assert len(block["figures"]) == 1
+
+
+def test_a_figure_before_a_comma_is_traced():
+    block = figure_sources("Revenue of AED 94,000, giving a margin of 45.2%.", DATA)
+    texts = [f["text"] for f in block["figures"]]
+    assert "94,000" in texts and block["checked"] == 2
+
+
+def test_currency_note_is_not_a_period_and_weeks_are_not_figures():
+    data = [{"tool": "cash_forecast", "input": {}, "result": {
+        "weeks": 12, "closing_cash": "3447097.67",
+        "notes": ["Figures are per organization, in that organization's currency."]}}]
+    block = figure_sources("Closing cash is 3,447,097.67 over 12 weeks.", data)
+    fig = block["figures"][0]
+    assert fig["source"].get("period") is None
+    assert [f["text"] for f in block["figures"]] == ["3,447,097.67"]
