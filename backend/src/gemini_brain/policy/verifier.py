@@ -178,6 +178,13 @@ def verify_answer(
     _collect_numbers(payload, known)
     if allow_derived and known:
         known |= _derived(known)
+    if allow_derived and known:
+        # The result of arithmetic the answer writes out ("a + b + c = X", "X (a ÷ b)") is checked too: when the sum
+        # adds up and every figure in it is known, X is not an unsupported figure.
+        from gemini_brain.policy.figure_formulas import verify_equations
+        cents = {round(abs(k), 2) for k in known}
+        for key in verify_equations(answer, lambda t, v: {"label": "", "report": ""} if round(abs(v), 2) in cents else None):
+            known.add(float(key.rstrip("%").replace(",", "")))
 
     for raw, suffix in _NUMBER.findall(_figure_text(answer)):
         try:

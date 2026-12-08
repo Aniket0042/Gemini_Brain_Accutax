@@ -113,3 +113,12 @@ def test_a_wrong_sum_stays_not_checked():
 def test_a_sum_with_an_untraced_term_stays_not_checked():
     block = figure_sources("510,431.89 + 123,456.78 = 633,888.67", TOP5)
     assert {f["text"]: f["source"].get("kind") for f in block["figures"]}["633,888.67"] == "unchecked"
+
+
+def test_the_older_check_accepts_the_result_of_arithmetic_that_adds_up():
+    from gemini_brain.policy.verifier import verify_answer
+    payload = [{"rows": [510431.89, 467500.22, 198146.97, 176894.55, 157129.25], "total": 4071317.70}]
+    good = "Total of top 5: 510,431.89 + 467,500.22 + 198,146.97 + 176,894.55 + 157,129.25 = AED 1,510,102.88"
+    assert verify_answer(good, payload).unmatched == []
+    bad = "Total of top 5: 510,431.89 + 467,500.22 = AED 1,510,102.88"
+    assert "1,510,102.88" in verify_answer(bad, payload).unmatched
