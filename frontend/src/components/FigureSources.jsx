@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { BookCheck } from 'lucide-react';
 import { FIGURE_PREFIX, footerText, sourceLine } from '../services/figureLinks';
 
@@ -19,38 +20,46 @@ function dataDate(value) {
 }
 
 export function FigureChip({ figure, children }) {
-  const [open, setOpen] = React.useState(false);
-  const [place, setPlace] = React.useState('');
+  const [pos, setPos] = React.useState(null); // null = closed; else fixed coordinates of the card
   const ref = React.useRef(null);
+  const cardRef = React.useRef(null);
   const cardId = `figure-src-card-${React.useId()}`;
   const source = figure.source || {};
+  const open = pos !== null;
 
   React.useEffect(() => {
     if (!open) return undefined;
-    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', close);
+    const close = () => setPos(null);
+    const outside = (e) => {
+      if (!ref.current?.contains(e.target) && !cardRef.current?.contains(e.target)) close();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('mousedown', outside);
     document.addEventListener('keydown', onKey);
+    // A scroll anywhere (the page, or a table's own scroll box) would leave the card behind: close it.
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
     return () => {
-      document.removeEventListener('mousedown', close);
+      document.removeEventListener('mousedown', outside);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
     };
   }, [open]);
 
   const toggle = () => {
+    if (open) { setPos(null); return; }
     const box = ref.current?.getBoundingClientRect();
-    if (box) {
-      const sides = [];
-      if (box.left + CARD_WIDTH > window.innerWidth - 16) sides.push('is-right');
-      if (box.bottom + CARD_HEIGHT > window.innerHeight && box.top > CARD_HEIGHT) sides.push('is-up');
-      setPlace(sides.join(' '));
-    }
-    setOpen((v) => !v);
+    if (!box) return;
+    // Below the figure; above it when there is no room below. Never past the screen's edges.
+    const left = Math.max(8, Math.min(box.left, window.innerWidth - CARD_WIDTH - 8));
+    const below = box.bottom + CARD_HEIGHT + 8 <= window.innerHeight || box.top < CARD_HEIGHT;
+    setPos(below ? { left, top: box.bottom + 6 } : { left, bottom: window.innerHeight - box.top + 6 });
   };
 
   const line = sourceLine(source);
   return (
-    <span ref={ref} className={`figure-src ${place} ${open ? 'is-open' : ''}`}>
+    <span ref={ref} className={`figure-src ${open ? 'is-open' : ''}`}>
       <button
         type="button"
         className="figure-src-value"
@@ -61,8 +70,9 @@ export function FigureChip({ figure, children }) {
       >
         {children}
       </button>
-      {open && (
-        <span className="figure-src-card" role="dialog" id={cardId} aria-label="Where this figure comes from">
+      {open && createPortal(
+        <span ref={cardRef} className="figure-src-card" role="dialog" id={cardId} style={pos}
+              aria-label="Where this figure comes from">
           <span className="figure-src-card-head">
             <BookCheck size={14} aria-hidden="true" /> From your books
           </span>
@@ -73,7 +83,8 @@ export function FigureChip({ figure, children }) {
           {source.data_as_of && (
             <span className="figure-src-row"><span>Data as of</span><span>{dataDate(source.data_as_of)}</span></span>
           )}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );

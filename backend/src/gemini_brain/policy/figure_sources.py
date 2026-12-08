@@ -13,7 +13,32 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from gemini_brain.policy.verifier import _numbers_in
+from gemini_brain.policy.verifier import _IGNORED, _SCALE, _figure_text
+
+# Same as the verifier's figure pattern, except that a comma ending a clause ("AED 13,359.00, giving") does not
+# hide the figure. The verifier skips such figures; here they must be traced.
+_NUMBER = re.compile(
+    r"(?<![\w.,])(\d[\d,]*(?:\.\d+)?)\s*(%|(?:k|m|bn|b)\b)?(?!\d|,\d|\.\d)",
+    re.IGNORECASE,
+)
+
+
+def _numbers_in(text: str) -> List[tuple]:
+    """(text as written, value) for every figure in `text` that carries a data claim."""
+    found = []
+    for raw, suffix in _NUMBER.findall(_figure_text(text)):
+        raw = raw.rstrip(",")
+        try:
+            value = float(raw.replace(",", ""))
+        except ValueError:
+            continue
+        suffix = (suffix or "").lower()
+        if suffix and suffix != "%":
+            value *= _SCALE.get(suffix, 1)
+        if value in _IGNORED or (1900 <= value <= 2100 and value == int(value) and not suffix):
+            continue
+        found.append((f"{raw}{suffix}" if suffix else raw, value))
+    return found
 
 #: Plain names of the query_metrics views, as a finance reader knows them.
 _VIEWS = {
@@ -47,7 +72,7 @@ _ROW_NAMES = ("organization_name", "customer_name", "supplier_name", "contact_na
               "document_number", "number", "reference", "description", "category", "bucket")
 
 #: Fields whose numbers are not figures a reader would trace (ids, counts of pages, codes).
-_SKIP_FIELD = re.compile(r"(?:^|_)(?:id|ids|code|trn|phone|page|pages|limit|offset)$", re.IGNORECASE)
+_SKIP_FIELD = re.compile(r"(?:^|_)(?:id|ids|code|trn|phone|page|pages|limit|offset|weeks|horizon|horizon_weeks|horizon_days)$", re.IGNORECASE)
 
 MAX_FIGURES = 60
 _MAX_DEPTH = 8
@@ -95,8 +120,11 @@ def _period(entry: Dict[str, Any]) -> str:
     result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
     tool_input = entry.get("input") if isinstance(entry.get("input"), dict) else {}
     notes = result.get("notes")
-    if isinstance(notes, list) and notes and isinstance(notes[0], str):
-        return notes[0][:160]
+    if isinstance(notes, list):
+        # The period note names a year; other notes (currency, row limit) do not.
+        for note in notes:
+            if isinstance(note, str) and re.search(r"\b20\d\d\b", note) and "currenc" not in note.lower():
+                return note[:160]
     for source in (result, tool_input):
         for key in ("period", "period_label", "as_of", "date_range"):
             value = source.get(key)
@@ -190,8 +218,6 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]]) -> Optional[Dict
     traced: List[Dict[str, Any]] = []
     seen = set()
     for text, value in figures:
-        # The number pattern keeps a comma that ends a clause ("94,000, a margin"): not part of the figure.
-        text = re.sub(r",+(?=%|[a-z]*$)", "", text)
         source = _match(text, value, index)
         if source is None or text in seen:
             continue
