@@ -62,3 +62,8 @@ test('footer and block lookup', () => {
 test('a date written 27-Dec-26 holds no figure', () => {
   assert.deepEqual(figuresIn('Week ending 27-Dec-26 and 03-Jan-27'), []);
 });
+
+test('the ends of a range are not figures', () => {
+  assert.deepEqual(figuresIn('Bucket 1–30 days and 31-60 days'), []);
+  assert.deepEqual(figuresIn('Over 94,000 for 30 days'), [['94,000', 0], ['30', 3]]);
+});
