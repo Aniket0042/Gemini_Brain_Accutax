@@ -23,10 +23,14 @@ _NUMBER = re.compile(
 )
 
 
+# Dates written 13-Dec-26 or 07-Mar-2027 (week-ending columns): no figure in them.
+_DASH_DATE = re.compile(r"\b\d{1,2}-[A-Za-z]{3}-\d{2,4}\b")
+
+
 def _numbers_in(text: str) -> List[tuple]:
     """(text as written, value) for every figure in `text` that carries a data claim."""
     found = []
-    for raw, suffix in _NUMBER.findall(_figure_text(text)):
+    for raw, suffix in _NUMBER.findall(_figure_text(_DASH_DATE.sub(" ", text or ""))):
         raw = raw.rstrip(",")
         try:
             value = float(raw.replace(",", ""))
@@ -190,7 +194,7 @@ def _match(text: str, value: float, index: List[Dict[str, Any]]) -> Optional[Dic
     A plain figure ("1,204") may only be the whole-number rounding of a known value. A figure written with a
     unit ("45%", "1.2M") may also be within 1% of one, and a percentage may be a fraction in the data (0.45).
     """
-    exact = [i for i in index if round(i["value"], 2) == round(value, 2)]
+    exact = [i for i in index if round(abs(i["value"]), 2) == round(abs(value), 2)]
     if exact:
         return exact[0]
     unit = bool(re.search(r"(?:%|[a-z]+)$", text, re.IGNORECASE))

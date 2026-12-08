@@ -58,3 +58,7 @@ test('footer and block lookup', () => {
   assert.equal(figureSourcesOf([{ type: 'markdown' }]), null);
   assert.equal(figureSourcesOf([{ type: 'figure_sources', figures }]).figures.length, 4);
 });
+
+test('a date written 27-Dec-26 holds no figure', () => {
+  assert.deepEqual(figuresIn('Week ending 27-Dec-26 and 03-Jan-27'), []);
+});
