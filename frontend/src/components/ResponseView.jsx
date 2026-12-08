@@ -15,6 +15,8 @@ import { MarkdownLink } from './markdownLinks';
 import { SortableMarkdownTable } from './SortableMarkdownTable';
 import { ReportActions } from './blocks/ReportActions';
 import { PrivacyBadge } from './PrivacyBadge';
+import { FigureSourcesFooter, figureLinkRenderer } from './FigureSources';
+import { figureSourcesOf, remarkFigureLinks } from '../services/figureLinks';
 
 // The "N names and IDs hidden from the AI" dropdown under answers. The masking itself always runs; this only shows
 // the dropdown. Off unless the build sets VITE_SHOW_PRIVACY_BADGE=true.
@@ -69,7 +71,7 @@ const customMarkdownComponents = {
  * PacedMarkdownStream — Streams text smoothly word-by-word at natural reading speed
  * with an active glowing cursor at the leading edge.
  */
-const PacedMarkdownStream = ({ text, isStreaming, sources }) => {
+const PacedMarkdownStream = ({ text, isStreaming, sources, figureBlock }) => {
   // Messages loaded from saved history (or any already-finished answer) arrive
   // with isStreaming false/undefined from the start — those should render as
   // static text immediately, not replay the live-typing animation meant only
@@ -142,10 +144,23 @@ const PacedMarkdownStream = ({ text, isStreaming, sources }) => {
     () => (sources ? { ...customMarkdownComponents, a: citationLinkRenderer(sources) } : customMarkdownComponents),
     [sources],
   );
+  // Figures traced to the books: green and clickable, only once the answer is complete.
+  const traced = !isStillPacing && figureBlock;
+  const figureComponents = useMemo(
+    () => (figureBlock ? { ...components, a: figureLinkRenderer(figureBlock, components.a) } : components),
+    [components, figureBlock],
+  );
+  const plugins = useMemo(
+    () => (figureBlock ? [remarkGfm, remarkFigureLinks(figureBlock.figures)] : [remarkGfm]),
+    [figureBlock],
+  );
 
   return (
     <div className="markdown-body" style={styles.markdownWrapper}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={cite ? components : customMarkdownComponents}>
+      <ReactMarkdown
+        remarkPlugins={traced ? plugins : [remarkGfm]}
+        components={traced ? figureComponents : cite ? components : customMarkdownComponents}
+      >
         {cite ? linkCitations(currentSlice, sources) : currentSlice}
       </ReactMarkdown>
       {isStillPacing && <span className="streaming-cursor" />}
@@ -192,10 +207,11 @@ const AssistantResponseCard = ({
   const botAgentKey = allBotAgents().some((a) => a.key === answerAgent) ? answerAgent : null;
   const sensitiveKinds = sensitiveBlock?.kinds || msg.sensitiveRemoved;
   const blocks = Array.isArray(allBlocks)
-    ? allBlocks.filter((b) => b?.type !== 'privacy' && b?.type !== 'sensitive_notice' && b?.type !== 'agent_badge')
+    ? allBlocks.filter((b) => !['privacy', 'sensitive_notice', 'agent_badge', 'figure_sources'].includes(b?.type))
     : allBlocks;
   const showBlocks = !isStreaming && hasPortedBlocks(blocks);
   const sources = isStreaming ? null : citationSources(blocks);
+  const figureBlock = isStreaming ? null : figureSourcesOf(allBlocks);
   const isSecurityError = Boolean(!notice && (responseData?.error || (responseData?.answer && responseData.answer.startsWith('Error:'))));
   const isError = Boolean(msg.isError || isSecurityError || responseData?.status === 'failed');
 
@@ -254,7 +270,10 @@ const AssistantResponseCard = ({
               </div>
             </div>
           ) : content ? (
-            <PacedMarkdownStream text={content} isStreaming={isStreaming} sources={sources} />
+            <>
+              <PacedMarkdownStream text={content} isStreaming={isStreaming} sources={sources} figureBlock={figureBlock} />
+              {figureBlock && <FigureSourcesFooter block={figureBlock} />}
+            </>
           ) : null}
 
           {showBlocks ? (

@@ -517,6 +517,10 @@ class GeminiBrainSettings(BaseSettings):
         default=False,
         description="Offer the make_chart tool: the model asks for a chart in any wording, beside the keyword detector.",
     )
+    figure_sources_enabled: bool = Field(
+        default=False,
+        description="Underline figures found in the books in green; a click shows the report, line, period and date.",
+    )
     agent_max_tool_calls: int = Field(default=9, ge=1, le=12)
     agent_deadline_seconds: float = Field(default=75.0, ge=5.0, le=120.0)
     agent_deadline_seconds_google: float = Field(
