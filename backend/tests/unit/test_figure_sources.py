@@ -81,3 +81,8 @@ def test_dash_dates_are_not_figures_and_a_loss_matches_without_its_minus():
 def test_range_ends_are_not_figures():
     block = figure_sources("The 31–60 days bucket holds 94,000; 1-30 days is empty.", DATA)
     assert block["checked"] == 1 and [f["text"] for f in block["figures"]] == ["94,000"]
+
+
+def test_period_lengths_are_not_figures():
+    block = figure_sources("A 90-day view; week 13 closes at 94,000 over the 13-week horizon.", DATA)
+    assert block["checked"] == 1
