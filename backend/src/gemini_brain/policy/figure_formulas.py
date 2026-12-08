@@ -192,7 +192,7 @@ import ast
 from typing import Callable
 
 _NUM = r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
-_OPERAND = r"(?:[A-Z]{3}\s*)?" + _NUM
+_OPERAND = r"(?:[A-Z]{3}\s*)?" + _NUM + r"(?:\s*%)?"
 _OP = r"(?:\s*[+×*÷/]\s*|\s+[−–\-x]\s+)"
 _EXPR = _OPERAND + r"(?:" + _OP + _OPERAND + r")+"
 _AMOUNT = r"(?:[A-Z]{3}\s*)?(" + _NUM + r")\s*(%)?"
@@ -203,13 +203,13 @@ _EQUATIONS = (
     (re.compile(r"(?<![\w.,])" + _AMOUNT + r"\s*\(\s*(" + _EXPR + r")\s*\)"), 3, 1, 2),
     (re.compile(r"(?<![\w.,])" + _AMOUNT + r"\s*=\s*(" + _EXPR + r")(?![\d,.]\d)"), 3, 1, 2),
 )
-_TOKEN = re.compile(_NUM + r"|[+×*÷/−–\-]|\bx\b")
+_TOKEN = re.compile(_NUM + r"%?|[+×*÷/−–\-]|\bx\b")
 _PY_OP = {"+": "+", "×": "*", "*": "*", "x": "*", "÷": "/", "/": "/", "−": "-", "–": "-", "-": "-"}
 
 
 def _evaluate(tokens: List[str]) -> Optional[float]:
     """The value of numbers and + − × ÷ with the usual precedence; None for anything else."""
-    code = "".join(_PY_OP.get(t, t.replace(",", "")) for t in tokens)
+    code = "".join(_PY_OP.get(t, f"({t[:-1].replace(',', '')}/100)" if t.endswith("%") else t.replace(",", "")) for t in tokens)
     try:
         tree = ast.parse(code, mode="eval")
     except SyntaxError:
@@ -253,7 +253,7 @@ def verify_equations(answer: str, resolve: Callable[[str, float], Optional[Dict[
     out: Dict[str, Dict[str, Any]] = {}
     shown_sign = {"+": "+", "-": "−", "*": "×", "/": "÷"}
     for _, expr, result_text, is_pct in sorted(found):
-        tokens = _TOKEN.findall(re.sub(r"[A-Z]{3}\s*(?=\d)", "", expr))
+        tokens = _TOKEN.findall(re.sub(r"\s+%", "%", re.sub(r"[A-Z]{3}\s*(?=\d)", "", expr)))
         numbers = [t for t in tokens if t[0].isdigit()]
         ops = [t for t in tokens if not t[0].isdigit()]
         if len(numbers) < 2 or len(ops) != len(numbers) - 1:
@@ -267,8 +267,9 @@ def verify_equations(answer: str, resolve: Callable[[str, float], Optional[Dict[
             continue
         parts: List[Dict[str, Any]] = []
         for i, number in enumerate(numbers):
-            v = float(number.replace(",", ""))
-            part = resolve(number, v) or derived.get(round(v, 2))
+            bare = number.rstrip("%")
+            v = float(bare.replace(",", ""))
+            part = resolve(bare, v) or derived.get(round(v, 2))
             if part is None:
                 parts = []
                 break
