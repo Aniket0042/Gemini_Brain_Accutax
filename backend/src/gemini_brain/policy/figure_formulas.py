@@ -67,12 +67,37 @@ def _columns(index: List[Dict[str, Any]]) -> Dict[Tuple[str, str, str], List[Dic
     return {k: v for k, v in columns.items() if len(v) >= 2}
 
 
-def _result(formula: str, parts: List[Dict[str, Any]], value: float) -> Dict[str, Any]:
-    return {"formula": formula, "parts": parts, "result": value}
+def _result(formula: str, parts: List[Dict[str, Any]], value: float, more: int = 0) -> Dict[str, Any]:
+    return {"formula": formula, "parts": parts, "result": value, **({"more": more} if more else {})}
 
 
-def find_formula(text: str, value: float, index: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The calculation behind a figure, or None: {"formula", "parts": [{label, value, sign, report}], "result"}."""
+MAX_COLUMN_PARTS = 6
+MAX_CANDIDATES = 40
+
+
+def _score(found: Dict[str, Any], shown: set) -> int:
+    """How many of a formula's parts the answer itself states: its own working beats an equal one it never shows."""
+    return sum(1 for p in found["parts"] if round(abs(p["value"]), 2) in shown)
+
+
+def _best(candidates: List[Dict[str, Any]], shown: set) -> Optional[Dict[str, Any]]:
+    if not candidates:
+        return None
+    return max(candidates, key=lambda f: (_score(f, shown), -len(f["parts"])))
+
+
+def _complete(found: Optional[Dict[str, Any]], shown: set) -> bool:
+    """True when every part of the formula is stated in the answer, so nothing better can be found."""
+    return found is not None and _score(found, shown) == len(found["parts"])
+
+
+def find_formula(text: str, value: float, index: List[Dict[str, Any]],
+                 shown: Optional[set] = None) -> Optional[Dict[str, Any]]:
+    """The calculation behind a figure, or None: {"formula", "parts": [{label, value, sign, report}], "result"}.
+
+    `shown` holds the figures the answer itself states (rounded to cents, unsigned). Of several calculations that
+    give the same number, the one whose parts the answer states is returned, since that is the working it shows."""
+    shown = shown or set()
     if not index:
         return None
     suffix = re.search(r"(%|[a-z]+)$", text.strip(), re.IGNORECASE)
@@ -86,41 +111,49 @@ def find_formula(text: str, value: float, index: List[Dict[str, Any]]) -> Option
     if not is_pct and d == 0 and target < 1000:
         return None
 
-    columns = _columns(index)
+    candidates: List[Dict[str, Any]] = []
     # Column totals and shares first: the most common calculations in an answer.
-    for rows in columns.values():
+    for rows in _columns(index).values():
         total = sum(r["value"] for r in rows)
+        field = (rows[0].get("field") or "the field").lower()
         if not is_pct and _within(abs(total), target, tolerance):
-            first = rows[0]
-            return _result(f"Total of {first.get('field', 'the field').lower()} over {len(rows)} rows",
-                           [_part(r) for r in rows[:8]], total)
+            candidates.append(_result(f"Total of {field} over {len(rows)} rows",
+                                      [_part(r) for r in rows[:MAX_COLUMN_PARTS]], total,
+                                      more=max(0, len(rows) - MAX_COLUMN_PARTS)))
         # A share is searched only where chance is rare: the row count times the rounding tolerance stays small.
         if is_pct and total and len(rows) * tolerance * 2 / 100 <= 0.05:
             for r in rows:
                 if _within(abs(r["value"] / total * 100), target, tolerance):
-                    return _result(f"{_label(r)} ÷ total of {r.get('field', 'the field').lower()} × 100",
-                                   [_part(r), {"label": f"Total of {r.get('field', 'the field').lower()}",
-                                               "value": total, "sign": "÷", "report": r.get("report", "")}],
-                                   r["value"] / total * 100)
-
-    values = _distinct(index)
+                    candidates.append(_result(
+                        f"{_label(r)} ÷ total of {field} × 100",
+                        [_part(r), {"label": f"Total of {field}", "value": total, "sign": "÷",
+                                    "report": r.get("report", "")}], r["value"] / total * 100))
     if is_pct:
         # A ratio of two stated figures is not searched: with a few dozen values some pair gives almost any
         # percentage by chance, so a formula found that way would prove nothing.
-        return None
+        return _best(candidates, shown)
+    if _complete(_best(candidates, shown), shown):
+        return _best(candidates, shown)
 
     # Two terms.
+    values = _distinct(index)
     for i, a in enumerate(values):
         for b in values[i + 1:]:
+            if len(candidates) >= MAX_CANDIDATES:
+                break
             if _within(abs(a["value"] - b["value"]), target, tolerance):
                 hi, lo = (a, b) if a["value"] >= b["value"] else (b, a)
-                return _result(f"{_label(hi)} − {_label(lo)}", [_part(hi), _part(lo, "−")], hi["value"] - lo["value"])
+                candidates.append(_result(f"{_label(hi)} − {_label(lo)}", [_part(hi), _part(lo, "−")],
+                                          hi["value"] - lo["value"]))
             if _within(abs(a["value"] + b["value"]), target, tolerance):
-                return _result(f"{_label(a)} + {_label(b)}", [_part(a), _part(b, "+")], a["value"] + b["value"])
+                candidates.append(_result(f"{_label(a)} + {_label(b)}", [_part(a), _part(b, "+")],
+                                          a["value"] + b["value"]))
+    if _complete(_best(candidates, shown), shown):
+        return _best(candidates, shown)
 
     # Three terms: for each pair, look the third one up.
     if d == 0 and target < 10_000:
-        return None
+        return _best(candidates, shown)
     small = values[:MAX_TRIPLE_VALUES]
     ordered = sorted(small, key=lambda i: i["value"])
     keys = [i["value"] for i in ordered]
@@ -140,10 +173,10 @@ def find_formula(text: str, value: float, index: List[Dict[str, Any]]) -> Option
                 partial = a["value"] + bv
                 for sign_c, wanted in (("+", target - partial), ("−", partial - target)):
                     c = lookup(wanted, (a, b))
-                    if c is None:
+                    if c is None or len(candidates) >= MAX_CANDIDATES:
                         continue
                     total = partial + (c["value"] if sign_c == "+" else -c["value"])
                     if _within(abs(total), target, tolerance):
-                        return _result(f"{_label(a)} {sign_b} {_label(b)} {sign_c} {_label(c)}",
-                                       [_part(a), _part(b, sign_b), _part(c, sign_c)], total)
-    return None
+                        candidates.append(_result(f"{_label(a)} {sign_b} {_label(b)} {sign_c} {_label(c)}",
+                                                  [_part(a), _part(b, sign_b), _part(c, sign_c)], total))
+    return _best(candidates, shown)

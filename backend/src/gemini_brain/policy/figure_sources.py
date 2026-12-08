@@ -75,8 +75,11 @@ _TOOLS = {
 }
 
 #: Fields that name the row a figure sits on.
-_ROW_NAMES = ("organization_name", "customer_name", "supplier_name", "contact_name", "account_name", "name",
-              "document_number", "number", "reference", "description", "category", "bucket")
+#: Fields that name the row a figure sits on, best first. The organization comes last: it is the same on every
+#: row of a one-company answer, so it says nothing about which row this is.
+_ROW_NAMES = ("customer_name", "supplier_name", "contact_name", "account_name", "name", "document_number", "number",
+              "reference", "description", "category", "bucket", "week_ending", "week_start", "week", "month", "date",
+              "period", "organization_name")
 
 #: Fields whose numbers are not figures a reader would trace (ids, counts of pages, codes).
 _SKIP_FIELD = re.compile(r"(?:^|_)(?:id|ids|code|trn|phone|page|pages|limit|offset|weeks|horizon|horizon_weeks|horizon_days)$", re.IGNORECASE)
@@ -109,8 +112,10 @@ def _as_number(value: Any) -> Optional[float]:
 
 
 def _row_label(row: Dict[str, Any]) -> str:
-    for key, value in row.items():
-        if key.rsplit(".", 1)[-1] in _ROW_NAMES and isinstance(value, str) and value.strip():
+    by_name = {key.rsplit(".", 1)[-1]: value for key, value in row.items()}
+    for name in _ROW_NAMES:
+        value = by_name.get(name)
+        if isinstance(value, str) and value.strip():
             return value.strip()[:80]
     return ""
 
@@ -222,6 +227,7 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
     figures = _numbers_in(answer or "")
     if not figures:
         return None
+    shown = {round(abs(v), 2) for _, v in figures}  # what the answer itself states, to prefer its own working
     # This turn's data first: a figure fetched now is cited from now, not from an older turn.
     index = build_index(data) + [{**e, "earlier": True} for e in (earlier or [])]
     if not index:
@@ -238,12 +244,13 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
                 k: source[k] for k in ("report", "field", "row", "period", "data_as_of", "earlier") if source.get(k)}}
         elif searched < MAX_FORMULA_SEARCHES:
             searched += 1
-            found = find_formula(text, value, index)
+            found = find_formula(text, value, index, shown)
             if found:
                 parts = found["parts"]
                 entry = {"text": text, "value": value, "source": {
                     "kind": "calculated", "formula": found["formula"],
                     "parts": [{**p, "value": round(p["value"], 2)} for p in parts],
+                    **({"more": found["more"]} if found.get("more") else {}),
                     "result": round(found["result"], 2),
                     "report": parts[0].get("report", ""),
                     **({"earlier": True} if any(p.get("earlier") for p in parts) else {}),

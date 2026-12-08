@@ -93,6 +93,9 @@ export function FigureChip({ figure, children }) {
                   <span>{money(p.value)}</span>
                 </span>
               ))}
+              {source.more > 0 && (
+                <span className="figure-src-part"><span>… and {source.more} more {source.more === 1 ? 'row' : 'rows'}</span><span /></span>
+              )}
               <span className="figure-src-part is-result"><span>Result</span><span>{money(source.result)}</span></span>
             </>
           ) : (

@@ -47,3 +47,36 @@ def test_formula_may_use_an_earlier_turn():
     block = figure_sources("Cash rose by 38,268.", [], earlier=build_index(CASH))
     assert block["figures"][0]["source"]["kind"] == "calculated"
     assert block["figures"][0]["source"]["earlier"] is True
+
+
+SCENARIO = [{"tool": "cash_forecast", "input": {}, "result": {
+    "opening_cash": "3408829.31", "closing_cash": "3447097.67", "overdue_receivables": "3344208.47",
+    "overdue_payables": "1116304.03", "closing_cash_if_overdue_settled": "5675002.11",
+    "weeks": [{"week_ending": "2026-12-13", "net": "221126.56"}, {"week_ending": "2026-12-20", "net": "-404365.78"},
+              {"week_ending": "2026-12-27", "net": "121701.93"}, {"week_ending": "2027-01-03", "net": "58191.59"},
+              {"week_ending": "2027-01-10", "net": "-2884.94"}, {"week_ending": "2027-01-17", "net": "44499.00"},
+              {"week_ending": "2027-01-24", "net": "0"}],
+    "notes": ["Period: 2026"]}}]
+
+
+def test_the_working_the_answer_shows_wins():
+    answer = "3,447,097.67 + 3,344,208.47 = AED 6,791,306.14"
+    block = figure_sources(answer, SCENARIO)
+    src = [f for f in block["figures"] if f["text"] == "6,791,306.14"][0]["source"]
+    assert {p["label"].split(" · ")[0] for p in src["parts"]} == {"Closing cash", "Overdue receivables"}
+
+
+def test_net_change_prefers_closing_minus_opening_when_the_answer_shows_it():
+    block = figure_sources("3,447,097.67 − 3,408,829.31 = 38,268.36", SCENARIO)
+    src = [f for f in block["figures"] if f["text"] == "38,268.36"][0]["source"]
+    assert src["formula"] == "Closing cash − Opening cash"
+
+
+def test_rows_are_named_by_their_week_and_long_totals_are_capped():
+    weeks_only = [{"tool": "cash_forecast", "input": {}, "result": {
+        "weeks": SCENARIO[0]["result"]["weeks"], "notes": ["Period: 2026"]}}]
+    block = figure_sources("The weekly nets add up to 38,268.36.", weeks_only)
+    src = block["figures"][0]["source"]
+    assert src["formula"].startswith("Total of net over 7 rows")
+    assert src["parts"][0]["label"] == "Net · 2026-12-13"
+    assert len(src["parts"]) == 6 and src["more"] == 1
