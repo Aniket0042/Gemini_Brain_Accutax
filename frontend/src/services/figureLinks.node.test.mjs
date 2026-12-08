@@ -1,7 +1,7 @@
 // Run: node --test src/services/figureLinks.node.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { figurePattern, splitFigures, remarkFigureLinks, footerText, figureSourcesOf, FIGURE_PREFIX } from './figureLinks.js';
+import { figurePattern, splitFigures, remarkFigureLinks, footerText, footerParts, figureSourcesOf, FIGURE_PREFIX } from './figureLinks.js';
 
 const figures = [
   { text: '94,000', source: { report: 'Profit and loss' } },
@@ -77,4 +77,14 @@ test('footer counts the figures not checked', () => {
   assert.equal(footerText({ traced: 4, checked: 6, calculated: 1, unchecked: 2 }),
     '4 of 6 figures linked to your books · 1 worked out · 2 not checked');
   assert.equal(footerText({ traced: 0, checked: 2, unchecked: 2 }), '0 of 2 figures linked to your books · 2 not checked');
+});
+
+test('the legend has one entry per kind used', () => {
+  assert.deepEqual(footerParts({ traced: 5, calculated: 2, unchecked: 1 }), [
+    { kind: 'books', label: '3 from your books' },
+    { kind: 'calc', label: '2 worked out' },
+    { kind: 'unchecked', label: '1 not checked' },
+  ]);
+  assert.deepEqual(footerParts({ traced: 2, calculated: 0, unchecked: 0 }), [{ kind: 'books', label: '2 from your books' }]);
+  assert.deepEqual(footerParts({}), []);
 });
