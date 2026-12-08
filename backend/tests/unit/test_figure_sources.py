@@ -70,3 +70,9 @@ def test_currency_note_is_not_a_period_and_weeks_are_not_figures():
     fig = block["figures"][0]
     assert fig["source"].get("period") is None
     assert [f["text"] for f in block["figures"]] == ["3,447,097.67"]
+
+
+def test_dash_dates_are_not_figures_and_a_loss_matches_without_its_minus():
+    data = [{"tool": "cash_forecast", "input": {}, "result": {"net": "-404365.78"}}]
+    block = figure_sources("Week ending 27-Dec-26: net 404,365.78", data)
+    assert block["checked"] == 1 and block["traced"] == 1

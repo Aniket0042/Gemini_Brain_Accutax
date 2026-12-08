@@ -43,7 +43,7 @@ export function figurePattern(figures) {
   if (!parts.length) return null;
   const alternatives = parts.map((p) => `(${p.source})`).join('|');
   return {
-    regex: new RegExp(`(?<![\\w.,])(?<!\\d-)(?:${alternatives})(?!\\d|,\\d|\\.\\d|\\s+${MONTHS}|-\\d)`, 'gi'),
+    regex: new RegExp(`(?<![\\w.,])(?<!\\d-)(?<!-[a-z]{3}-)(?:${alternatives})(?!\\d|,\\d|\\.\\d|\\s+${MONTHS}|-\\d|-[a-z]{3}-)`, 'gi'),
     order: parts.map((p) => p.i),
   };
 }
