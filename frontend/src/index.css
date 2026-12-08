@@ -4061,26 +4061,37 @@ a.vr-bill-number:hover { text-decoration: underline; }
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
-/* ── Figures traced to the books (number traceability, step 1) ─────────────── */
+/* ── Figures traced to the books (number traceability) ───────────────────────
+   The number keeps its normal text colour; only the line under it is coloured:
+   green = from your books, blue = worked out from them, amber = not checked. */
 .figure-src { position: relative; display: inline; }
 .figure-src-value {
   display: inline;
-  padding: 0;
+  padding: 0 0 1px;
   margin: 0;
   border: 0;
   background: none;
   font: inherit;
-  color: var(--success-ink);
-  font-weight: inherit;
-  text-decoration: underline dotted rgba(var(--success-rgb), 0.7);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--success);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 .figure-src-value:hover,
-.figure-src.is-open .figure-src-value { background: var(--success-soft); text-decoration-style: solid; }
-.figure-src-value:focus-visible { outline: 2px solid var(--success); outline-offset: 1px; }
+.figure-src.is-open .figure-src-value { background: var(--success-soft); }
+.figure-src-value:focus-visible { outline: 2px solid var(--success); outline-offset: 2px; }
+.figure-src.is-calc .figure-src-value { text-decoration-color: var(--info); }
+.figure-src.is-calc .figure-src-value:hover,
+.figure-src.is-calc.is-open .figure-src-value { background: var(--info-soft); }
+.figure-src.is-unchecked .figure-src-value { text-decoration-color: var(--warning); }
+.figure-src.is-unchecked .figure-src-value:hover,
+.figure-src.is-unchecked.is-open .figure-src-value { background: var(--warning-soft); }
+.figure-src.is-calc .figure-src-value:focus-visible { outline-color: var(--info); }
+.figure-src.is-unchecked .figure-src-value:focus-visible { outline-color: var(--warning); }
 .figure-src-card {
   position: fixed;
   z-index: 1000;
@@ -4111,39 +4122,30 @@ a.vr-bill-number:hover { text-decoration: underline; }
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
+.figure-src.is-calc ~ .figure-src-card .figure-src-card-head { color: var(--info-ink); }
 .figure-src-card-value { font-size: 1.15em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .figure-src-row { display: grid; grid-template-columns: 82px 1fr; gap: 8px; }
 .figure-src-row > span:first-child { color: var(--ink-faint); }
-.figure-src-footer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: var(--text-xs);
-  color: var(--ink-soft);
-}
-.figure-src-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex: none; }
-.figure-src-hint { color: var(--ink-faint); }
-
-/* Figures worked out from the books: blue, with the working in the card. */
-.figure-src.is-calc .figure-src-value {
-  color: var(--info-ink);
-  text-decoration-color: var(--info);
-}
-.figure-src.is-calc .figure-src-value:hover,
-.figure-src.is-calc.is-open .figure-src-value { background: var(--info-soft); }
 .figure-src-working { font-weight: 600; color: var(--ink); }
 .figure-src-part { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .figure-src-part > span:last-child { white-space: nowrap; color: var(--ink); }
 .figure-src-part.is-result { border-top: 1px solid var(--border-strong); padding-top: 5px; font-weight: 600; }
-
-/* Figures the books do not hold and no calculation gives: amber, "not checked". */
-.figure-src.is-unchecked .figure-src-value {
-  color: var(--warning-ink);
-  text-decoration: underline wavy var(--warning);
-  text-decoration-thickness: 1px;
-}
-.figure-src.is-unchecked .figure-src-value:hover,
-.figure-src.is-unchecked.is-open .figure-src-value { background: var(--warning-soft); }
-.figure-src.is-unchecked .figure-src-card-head { color: var(--warning-ink); }
 .figure-src-note { color: var(--ink-soft); }
+.figure-src-card.is-calc .figure-src-card-head { color: var(--info-ink); }
+.figure-src-card.is-unchecked .figure-src-card-head { color: var(--warning-ink); }
+
+/* The legend under an answer: a coloured dot for each kind of underline it uses. */
+.figure-src-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+.figure-src-key { display: inline-flex; align-items: center; gap: 6px; }
+.figure-src-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--success); }
+.figure-src-dot.is-calc { background: var(--info); }
+.figure-src-dot.is-unchecked { background: var(--warning); }
+.figure-src-hint { color: var(--ink-faint); }

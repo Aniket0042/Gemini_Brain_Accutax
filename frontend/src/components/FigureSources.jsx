@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { BookCheck, Calculator, TriangleAlert } from 'lucide-react';
-import { FIGURE_PREFIX, footerText, sourceLine } from '../services/figureLinks';
+import { FIGURE_PREFIX, footerParts, sourceLine } from '../services/figureLinks';
 
 /**
  * Figures traced to the books. Each one is drawn green with a dotted underline; a click (or Enter) opens a card
@@ -78,7 +78,7 @@ export function FigureChip({ figure, children }) {
         {children}
       </button>
       {open && createPortal(
-        <span ref={cardRef} className="figure-src-card" role="dialog" id={cardId} style={pos}
+        <span ref={cardRef} className={`figure-src-card ${calc ? 'is-calc' : ''} ${unchecked ? 'is-unchecked' : ''}`} role="dialog" id={cardId} style={pos}
               aria-label="Where this figure comes from">
           <span className="figure-src-card-head">
             {unchecked ? <TriangleAlert size={14} aria-hidden="true" /> : calc ? <Calculator size={14} aria-hidden="true" /> : <BookCheck size={14} aria-hidden="true" />}
@@ -138,13 +138,17 @@ export function figureLinkRenderer(block, Inner) {
 }
 
 export function FigureSourcesFooter({ block }) {
-  const text = footerText(block);
-  if (!text) return null;
+  const parts = footerParts(block);
+  if (!parts.length) return null;
   return (
     <div className="figure-src-footer">
-      <span className="figure-src-dot" aria-hidden="true" />
-      {text}
-      <span className="figure-src-hint"> · click a coloured figure to see its source</span>
+      {parts.map((p) => (
+        <span className="figure-src-key" key={p.kind}>
+          <span className={`figure-src-dot ${p.kind === 'books' ? '' : `is-${p.kind}`}`} aria-hidden="true" />
+          {p.label}
+        </span>
+      ))}
+      <span className="figure-src-hint">click an underlined figure to see why</span>
     </div>
   );
 }

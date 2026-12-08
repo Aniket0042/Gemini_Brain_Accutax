@@ -121,3 +121,16 @@ export function footerText(block) {
   if (unchecked) parts.push(`${unchecked} not checked`);
   return parts.join(' · ');
 }
+
+/** The legend under an answer: one entry per kind of underline used, with its count. */
+export function footerParts(block) {
+  const traced = Number(block?.traced) || 0;
+  const calculated = Number(block?.calculated) || 0;
+  const unchecked = Number(block?.unchecked) || 0;
+  const books = Math.max(0, traced - calculated);
+  const parts = [];
+  if (books) parts.push({ kind: 'books', label: `${books} from your books` });
+  if (calculated) parts.push({ kind: 'calc', label: `${calculated} worked out` });
+  if (unchecked) parts.push({ kind: 'unchecked', label: `${unchecked} not checked` });
+  return parts;
+}
