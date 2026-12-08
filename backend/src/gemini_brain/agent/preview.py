@@ -286,7 +286,7 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
         cards + tiles.kpi_tiles(data) + review_cards + form201_cards + _cash_cards(data) + list(getattr(result, "blocks", None) or [])
         + links.guide_buttons(data))
     if settings.figure_sources_enabled:
-        traced = figure_sources(answer_text, data)
+        traced = figure_sources(answer_text, data, earlier=thread.evidence)
         if traced:
             blocks.append(traced)
     wants_files = delivery is not None and getattr(delivery, "mode", "none") != "none"
@@ -689,6 +689,8 @@ class Thread:
     specs: List[Dict[str, Any]] = field(default_factory=list)
     delivery: Optional[Dict[str, Any]] = None
     figures: List[float] = field(default_factory=list)
+    #: Where figures of earlier turns came from (history.earlier_evidence).
+    evidence: List[Dict[str, Any]] = field(default_factory=list)
     model_key: Optional[str] = None
     agent_key: Optional[str] = None
     #: Files attached earlier in this thread that still exist: id -> short summary (uploads.context.state_entry).
@@ -742,6 +744,7 @@ def thread_context(session_id: Optional[str], organization_ids: Sequence[int], u
         float(e[k]) for e in remembered.values() for k in ("subtotal", "tax", "total") if isinstance(e.get(k), (int, float))]
     return Thread(messages=list(messages or []), specs=list(state.get(history.STATE_KEY) or []),
                   delivery=state.get(history.DELIVERY_KEY), figures=figures,
+                  evidence=history.earlier_evidence(state) if settings.figure_sources_enabled else [],
                   model_key=state.get(MODEL_STATE_KEY), agent_key=state.get(AGENT_STATE_KEY), documents=remembered)
 
 
@@ -757,6 +760,8 @@ def record_turn(session_id: str, question: str, tool_calls: Sequence[Dict[str, A
         state = dict(get_state_by_session(session_id, db_name=db_name) or {})
         state = history.add_spec(state, question, tool_calls)
         state = history.add_figures(state, data or [])
+        if settings.figure_sources_enabled:
+            state = history.add_evidence(state, data or [])
         state[history.DELIVERY_KEY] = _delivery_state(delivery)
         if model_key:
             state[MODEL_STATE_KEY] = model_key

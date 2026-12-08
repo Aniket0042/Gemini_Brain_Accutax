@@ -32,6 +32,11 @@ DELIVERY_KEY = "last_delivery"
 FIGURES_KEY = "recent_figures"
 FIGURE_TURNS = 3
 MAX_FIGURES_PER_TURN = 400
+#: Where each figure of the last few turns came from (policy.figure_sources), so an answer that quotes an earlier
+#: figure can still show its source.
+EVIDENCE_KEY = "figure_evidence"
+EVIDENCE_TURNS = 4
+MAX_EVIDENCE_PER_TURN = 300
 
 SUMMARY_HEAD = ("Earlier in this chat (older turns, summarized; their figures are not kept — fetch them again "
                 "if they are needed):")
@@ -143,6 +148,19 @@ def add_figures(state: Dict[str, Any], data: Sequence[Dict[str, Any]]) -> Dict[s
     turns_kept = list(state.get(FIGURES_KEY) or [])
     turns_kept.append(sorted(set(numbers), key=abs, reverse=True)[:MAX_FIGURES_PER_TURN])
     return {**state, FIGURES_KEY: turns_kept[-FIGURE_TURNS:]}
+
+
+def add_evidence(state: Dict[str, Any], data: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """conversation_state with this turn's figure sources appended (only the last few turns kept)."""
+    from gemini_brain.policy.figure_sources import build_index
+    turns = list(state.get(EVIDENCE_KEY) or [])
+    turns.append(build_index(data or [])[:MAX_EVIDENCE_PER_TURN])
+    return {**state, EVIDENCE_KEY: turns[-EVIDENCE_TURNS:]}
+
+
+def earlier_evidence(state: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The figure sources kept from earlier turns, newest turn first."""
+    return [e for turn in reversed(state.get(EVIDENCE_KEY) or []) for e in turn or [] if isinstance(e, dict)]
 
 
 def earlier_figures(state: Dict[str, Any]) -> List[float]:

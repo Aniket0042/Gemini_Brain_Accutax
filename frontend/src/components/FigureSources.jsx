@@ -80,6 +80,9 @@ export function FigureChip({ figure, children }) {
           <span className="figure-src-row"><span>Report</span><span>{source.report || '—'}</span></span>
           {line && <span className="figure-src-row"><span>Line</span><span>{line}</span></span>}
           {source.period && <span className="figure-src-row"><span>Period</span><span>{source.period}</span></span>}
+          {source.earlier && (
+            <span className="figure-src-row"><span>Taken from</span><span>An earlier answer in this chat</span></span>
+          )}
           {source.data_as_of && (
             <span className="figure-src-row"><span>Data as of</span><span>{dataDate(source.data_as_of)}</span></span>
           )}
