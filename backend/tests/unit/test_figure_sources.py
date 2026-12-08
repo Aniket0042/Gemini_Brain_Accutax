@@ -29,11 +29,13 @@ def test_traces_a_figure_to_its_report_line_and_period():
     assert src["data_as_of"].startswith("2026-12-01")
 
 
-def test_counts_checked_and_traced_and_skips_untraced():
+def test_counts_checked_and_traced_and_marks_the_untraced_as_not_checked():
     block = figure_sources("Profit 94,000 and a surprise 777,777.", DATA)
     assert block["checked"] == 2
     assert block["traced"] == 1
-    assert [f["text"] for f in block["figures"]] == ["94,000"]
+    assert block["unchecked"] == 1
+    kinds = {f["text"]: f["source"].get("kind") for f in block["figures"]}
+    assert kinds == {"94,000": None, "777,777": "unchecked"}
 
 
 def test_ids_are_not_sources():

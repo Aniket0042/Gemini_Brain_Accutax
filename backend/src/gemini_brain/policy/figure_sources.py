@@ -13,39 +13,9 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from gemini_brain.policy.figure_filter import is_exempt, known_numbers, mentions
 from gemini_brain.policy.figure_formulas import find_formula
-from gemini_brain.policy.verifier import _IGNORED, _SCALE, _figure_text
 
-# Same as the verifier's figure pattern, except that a comma ending a clause ("AED 13,359.00, giving") does not
-# hide the figure. The verifier skips such figures; here they must be traced.
-_NUMBER = re.compile(
-    r"(?<![\w.,])(\d[\d,]*(?:\.\d+)?)\s*(%|(?:k|m|bn|b)\b)?(?!\d|,\d|\.\d)",
-    re.IGNORECASE,
-)
-
-
-# Dates written 13-Dec-26 or 07-Mar-2027 (week-ending columns): no figure in them.
-_DASH_DATE = re.compile(r"\b\d{1,2}-[A-Za-z]{3}-\d{2,4}\b")
-# Ranges in bucket names and prose: "1–30 days", "31-60", "61 to 90 days". The ends are not amounts.
-_RANGE = re.compile(r"\b\d+\s?[–—-]\s?\d+\b|\b\d+\s+to\s+\d+(?=\s+days?\b)|\b\d+-(?:day|week|month|quarter|year)s?\b|\b(?:week|day|month|quarter|q)\s*\d{1,3}\b")
-
-
-def _numbers_in(text: str) -> List[tuple]:
-    """(text as written, value) for every figure in `text` that carries a data claim."""
-    found = []
-    for raw, suffix in _NUMBER.findall(_figure_text(_RANGE.sub(" ", _DASH_DATE.sub(" ", text or "")))):
-        raw = raw.rstrip(",")
-        try:
-            value = float(raw.replace(",", ""))
-        except ValueError:
-            continue
-        suffix = (suffix or "").lower()
-        if suffix and suffix != "%":
-            value *= _SCALE.get(suffix, 1)
-        if value in _IGNORED or (1900 <= value <= 2100 and value == int(value) and not suffix):
-            continue
-        found.append((f"{raw}{suffix}" if suffix else raw, value))
-    return found
 
 #: Plain names of the query_metrics views, as a finance reader knows them.
 _VIEWS = {
@@ -163,6 +133,9 @@ def _walk(payload: Any, path: Tuple[str, ...], row: str, out: List[Dict[str, Any
             _walk(value, path + (str(key),), row, out, depth + 1)
         return
     if isinstance(payload, (list, tuple)):
+        # How many rows a list holds is a figure too: "13 open invoices".
+        if len(payload) >= 2 and all(isinstance(x, dict) for x in payload):
+            out.append({"value": float(len(payload)), "field": "Rows returned", "row": ""})
         for item in payload:
             _walk(item, path, row, out, depth + 1)
         return
@@ -222,23 +195,33 @@ def _match(text: str, value: float, index: List[Dict[str, Any]]) -> Optional[Dic
 
 
 def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
-                   earlier: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
-    """The figure_sources block for `answer`, or None when it has no figures or the turn read no data."""
-    figures = _numbers_in(answer or "")
+                   earlier: Optional[List[Dict[str, Any]]] = None, *, question: str = "",
+                   known: Optional[List[float]] = None, flag_unchecked: bool = True) -> Optional[Dict[str, Any]]:
+    """The figure_sources block for `answer`, or None when it has no figures or the turn read no data.
+
+    Each figure is linked to the books (green), worked out from them (blue), or, when neither works and it is a
+    number that should have come from the books, marked "not checked" (amber). `question` and `known` hold numbers
+    the reader typed or earlier turns fetched: those are not marked. `flag_unchecked=False` turns the amber marks
+    off (an answer from the VAT law or from an uploaded file has figures the books do not hold)."""
+    figures = mentions(answer or "")
     if not figures:
         return None
-    shown = {round(abs(v), 2) for _, v in figures}  # what the answer itself states, to prefer its own working
     # This turn's data first: a figure fetched now is cited from now, not from an older turn.
     index = build_index(data) + [{**e, "earlier": True} for e in (earlier or [])]
     if not index:
         return None
+    shown = {round(abs(f["value"]), 2) for f in figures}  # what the answer itself states, to prefer its own working
+    reader_knows = known_numbers(question, known)
     traced: List[Dict[str, Any]] = []
     seen = set()
-    linked = calculated = 0
+    checked = linked = calculated = unchecked = 0
     searched = 0
-    for text, value in figures:
+    for f in figures:
+        text, value = f["text"], f["value"]
         source = _match(text, value, index)
         entry: Optional[Dict[str, Any]] = None
+        if source is not None and source.get("field") == "Rows returned" and is_exempt(f, reader_knows):
+            continue  # "30 days" must not be linked to a list that happens to hold 30 rows
         if source is not None:
             entry = {"text": text, "value": value, "source": {
                 k: source[k] for k in ("report", "field", "row", "period", "data_as_of", "earlier") if source.get(k)}}
@@ -256,15 +239,21 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
                     **({"earlier": True} if any(p.get("earlier") for p in parts) else {}),
                 }}
         if entry is None:
-            continue
-        linked += 1
-        if entry["source"].get("kind") == "calculated":
-            calculated += 1
+            if not flag_unchecked or is_exempt(f, reader_knows):
+                continue
+            entry = {"text": text, "value": value, "source": {"kind": "unchecked"}}
+        checked += 1
+        kind = entry["source"].get("kind")
+        if kind == "unchecked":
+            unchecked += 1
+        else:
+            linked += 1
+            calculated += kind == "calculated"
         if text in seen or len(traced) >= MAX_FIGURES:
             continue
         seen.add(text)
         traced.append(entry)
     if not traced:
         return None
-    return {"type": "figure_sources", "figures": traced, "checked": len(figures), "traced": linked,
-            "calculated": calculated}
+    return {"type": "figure_sources", "figures": traced, "checked": checked, "traced": linked,
+            "calculated": calculated, "unchecked": unchecked}

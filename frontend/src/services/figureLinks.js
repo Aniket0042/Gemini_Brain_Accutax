@@ -101,15 +101,23 @@ export function sourceLine(source) {
   return [source?.field, source?.row].filter(Boolean).join(' · ');
 }
 
-/** The footer under an answer: "12 of 14 figures linked to your books · 3 worked out". */
+/** The footer under an answer: "12 of 14 figures linked to your books · 3 worked out · 2 not checked". */
 export function footerText(block) {
   const traced = Number(block?.traced) || 0;
   const checked = Number(block?.checked) || 0;
   const calculated = Number(block?.calculated) || 0;
-  if (!traced) return '';
+  const unchecked = Number(block?.unchecked) || 0;
+  if (!traced && !unchecked) return '';
   const noun = checked === 1 ? 'figure' : 'figures';
-  const head = traced >= checked
-    ? `All ${checked} ${noun} linked to your books`
-    : `${traced} of ${checked} ${noun} linked to your books`;
-  return calculated ? `${head} · ${calculated} worked out` : head;
+  const parts = [];
+  if (traced) {
+    parts.push(traced >= checked
+      ? `All ${checked} ${noun} linked to your books`
+      : `${traced} of ${checked} ${noun} linked to your books`);
+  } else {
+    parts.push(`0 of ${checked} ${noun} linked to your books`);
+  }
+  if (calculated) parts.push(`${calculated} worked out`);
+  if (unchecked) parts.push(`${unchecked} not checked`);
+  return parts.join(' · ');
 }

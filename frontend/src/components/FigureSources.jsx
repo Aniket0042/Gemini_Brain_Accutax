@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { BookCheck, Calculator } from 'lucide-react';
+import { BookCheck, Calculator, TriangleAlert } from 'lucide-react';
 import { FIGURE_PREFIX, footerText, sourceLine } from '../services/figureLinks';
 
 /**
@@ -64,14 +64,15 @@ export function FigureChip({ figure, children }) {
 
   const line = sourceLine(source);
   const calc = source.kind === 'calculated';
+  const unchecked = source.kind === 'unchecked';
   return (
-    <span ref={ref} className={`figure-src ${calc ? 'is-calc' : ''} ${open ? 'is-open' : ''}`}>
+    <span ref={ref} className={`figure-src ${calc ? 'is-calc' : ''} ${unchecked ? 'is-unchecked' : ''} ${open ? 'is-open' : ''}`}>
       <button
         type="button"
         className="figure-src-value"
         aria-expanded={open}
         aria-controls={cardId}
-        title={calc ? 'Worked out from your books. Click to see how.' : 'From your books. Click to see where.'}
+        title={unchecked ? 'Not checked against your books. Click for details.' : calc ? 'Worked out from your books. Click to see how.' : 'From your books. Click to see where.'}
         onClick={toggle}
       >
         {children}
@@ -80,11 +81,16 @@ export function FigureChip({ figure, children }) {
         <span ref={cardRef} className="figure-src-card" role="dialog" id={cardId} style={pos}
               aria-label="Where this figure comes from">
           <span className="figure-src-card-head">
-            {calc ? <Calculator size={14} aria-hidden="true" /> : <BookCheck size={14} aria-hidden="true" />}
-            {calc ? 'Worked out from your books' : 'From your books'}
+            {unchecked ? <TriangleAlert size={14} aria-hidden="true" /> : calc ? <Calculator size={14} aria-hidden="true" /> : <BookCheck size={14} aria-hidden="true" />}
+            {unchecked ? 'Not checked' : calc ? 'Worked out from your books' : 'From your books'}
           </span>
           <span className="figure-src-card-value">{figure.text}</span>
-          {calc ? (
+          {unchecked ? (
+            <span className="figure-src-note">
+              This figure is not in the data the AI read, and no calculation on that data gives it. Check it against
+              your books before you rely on it.
+            </span>
+          ) : calc ? (
             <>
               <span className="figure-src-working">{source.formula}</span>
               {(source.parts || []).map((p, i) => (
@@ -138,7 +144,7 @@ export function FigureSourcesFooter({ block }) {
     <div className="figure-src-footer">
       <span className="figure-src-dot" aria-hidden="true" />
       {text}
-      <span className="figure-src-hint"> · click a green figure to see its source</span>
+      <span className="figure-src-hint"> · click a coloured figure to see its source</span>
     </div>
   );
 }

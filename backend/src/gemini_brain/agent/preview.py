@@ -286,7 +286,11 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
         cards + tiles.kpi_tiles(data) + review_cards + form201_cards + _cash_cards(data) + list(getattr(result, "blocks", None) or [])
         + links.guide_buttons(data))
     if settings.figure_sources_enabled:
-        traced = figure_sources(answer_text, data, earlier=thread.evidence)
+        # Figures the books do not hold are expected in a VAT-law answer and in one about an uploaded file: no
+        # "not checked" marks there.
+        books_only = not docs and not any(isinstance(b, dict) and b.get("type") == "fta_sources" for b in blocks)
+        traced = figure_sources(answer_text, data, earlier=thread.evidence, question=question,
+                                known=thread.figures, flag_unchecked=books_only)
         if traced:
             blocks.append(traced)
     wants_files = delivery is not None and getattr(delivery, "mode", "none") != "none"

@@ -72,3 +72,9 @@ test('footer counts the figures worked out', () => {
   assert.equal(footerText({ traced: 5, checked: 6, calculated: 2 }), '5 of 6 figures linked to your books · 2 worked out');
   assert.equal(footerText({ traced: 3, checked: 3, calculated: 0 }), 'All 3 figures linked to your books');
 });
+
+test('footer counts the figures not checked', () => {
+  assert.equal(footerText({ traced: 4, checked: 6, calculated: 1, unchecked: 2 }),
+    '4 of 6 figures linked to your books · 1 worked out · 2 not checked');
+  assert.equal(footerText({ traced: 0, checked: 2, unchecked: 2 }), '0 of 2 figures linked to your books · 2 not checked');
+});
