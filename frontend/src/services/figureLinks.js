@@ -101,13 +101,15 @@ export function sourceLine(source) {
   return [source?.field, source?.row].filter(Boolean).join(' · ');
 }
 
-/** The footer under an answer: "12 of 14 figures linked to your books". */
+/** The footer under an answer: "12 of 14 figures linked to your books · 3 worked out". */
 export function footerText(block) {
   const traced = Number(block?.traced) || 0;
   const checked = Number(block?.checked) || 0;
+  const calculated = Number(block?.calculated) || 0;
   if (!traced) return '';
   const noun = checked === 1 ? 'figure' : 'figures';
-  return traced >= checked
+  const head = traced >= checked
     ? `All ${checked} ${noun} linked to your books`
     : `${traced} of ${checked} ${noun} linked to your books`;
+  return calculated ? `${head} · ${calculated} worked out` : head;
 }

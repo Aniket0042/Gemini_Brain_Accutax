@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { BookCheck } from 'lucide-react';
+import { BookCheck, Calculator } from 'lucide-react';
 import { FIGURE_PREFIX, footerText, sourceLine } from '../services/figureLinks';
 
 /**
@@ -11,6 +11,11 @@ import { FIGURE_PREFIX, footerText, sourceLine } from '../services/figureLinks';
 
 const CARD_WIDTH = 300;
 const CARD_HEIGHT = 200;
+
+function money(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(value ?? '');
+}
 
 function dataDate(value) {
   if (!value) return '';
@@ -58,14 +63,15 @@ export function FigureChip({ figure, children }) {
   };
 
   const line = sourceLine(source);
+  const calc = source.kind === 'calculated';
   return (
-    <span ref={ref} className={`figure-src ${open ? 'is-open' : ''}`}>
+    <span ref={ref} className={`figure-src ${calc ? 'is-calc' : ''} ${open ? 'is-open' : ''}`}>
       <button
         type="button"
         className="figure-src-value"
         aria-expanded={open}
         aria-controls={cardId}
-        title="From your books. Click to see where."
+        title={calc ? 'Worked out from your books. Click to see how.' : 'From your books. Click to see where.'}
         onClick={toggle}
       >
         {children}
@@ -74,11 +80,27 @@ export function FigureChip({ figure, children }) {
         <span ref={cardRef} className="figure-src-card" role="dialog" id={cardId} style={pos}
               aria-label="Where this figure comes from">
           <span className="figure-src-card-head">
-            <BookCheck size={14} aria-hidden="true" /> From your books
+            {calc ? <Calculator size={14} aria-hidden="true" /> : <BookCheck size={14} aria-hidden="true" />}
+            {calc ? 'Worked out from your books' : 'From your books'}
           </span>
           <span className="figure-src-card-value">{figure.text}</span>
-          <span className="figure-src-row"><span>Report</span><span>{source.report || '—'}</span></span>
-          {line && <span className="figure-src-row"><span>Line</span><span>{line}</span></span>}
+          {calc ? (
+            <>
+              <span className="figure-src-working">{source.formula}</span>
+              {(source.parts || []).map((p, i) => (
+                <span className="figure-src-part" key={i}>
+                  <span>{p.sign && i > 0 ? `${p.sign} ` : ''}{p.label}</span>
+                  <span>{money(p.value)}</span>
+                </span>
+              ))}
+              <span className="figure-src-part is-result"><span>Result</span><span>{money(source.result)}</span></span>
+            </>
+          ) : (
+            <>
+              <span className="figure-src-row"><span>Report</span><span>{source.report || '—'}</span></span>
+              {line && <span className="figure-src-row"><span>Line</span><span>{line}</span></span>}
+            </>
+          )}
           {source.period && <span className="figure-src-row"><span>Period</span><span>{source.period}</span></span>}
           {source.earlier && (
             <span className="figure-src-row"><span>Taken from</span><span>An earlier answer in this chat</span></span>
