@@ -213,7 +213,10 @@ _AMT = r"(?:[A-Z]{3}\s*)?(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)(?![\d%
 _OP = r"\s+([+\-−–])\s+"
 _EXPR = _AMT + r"(?:" + _OP + _AMT + r")+"
 #: "7,059.00 (3,549.00 + 1,953.00 + 1,921.50" and "3,549.00 + 1,953.00 = 5,502.00".
-_RESULT_FIRST = re.compile(r"(?<![\w.,\-])" + _AMT + r"\s*\(\s*(" + _EXPR + r")")
+# A parenthesis that goes on to say "= result" is a complete equation of its own ("plus overdue receivables of
+# 3,344,208.47 (3,447,097.67 + 3,344,208.47 = 6,791,306.14)"): the figure before it is not its result. The lookahead
+# also stops the expression from being cut short, before a further "+ term" or inside a number.
+_RESULT_FIRST = re.compile(r"(?<![\w.,\-])" + _AMT + r"\s*\(\s*(" + _EXPR + r")(?!\d|[.,]\d|\s*[=+\-−–])")
 _RESULT_LAST = re.compile(r"(?<![\w.,\-])(" + _EXPR + r")\s*=\s*" + _AMT)
 _TERM = re.compile(r"(^|" + _OP + r")" + _AMT)
 
