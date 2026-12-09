@@ -506,6 +506,46 @@ export const completeOutlookConnect = async (url, token = '') => {
   return body;
 };
 
+// ── File connectors (backend sharepoint/, gdrive/): /api/v1/sharepoint and /api/v1/gdrive, read only ──────
+const FILE_NONE = { available: false, connected: false };
+
+export const fetchFileStatus = async (provider, token = '') => {
+  try {
+    const response = await fetch(`/api/v1/${provider}/status`, { headers: gmailHeaders(token) });
+    return response.ok ? await response.json() : FILE_NONE;
+  } catch {
+    return FILE_NONE;
+  }
+};
+
+export const startFileConnect = async (provider, returnTo = '/', token = '') => {
+  const response = await fetch(`/api/v1/${provider}/connect`, {
+    method: 'POST',
+    headers: gmailHeaders(token, true),
+    body: JSON.stringify({ return_to: returnTo }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body?.url) throw new Error((body && body.detail) || 'Could not start the sign-in');
+  return body.url;
+};
+
+export const disconnectFiles = async (provider, token = '') => {
+  const response = await fetch(`/api/v1/${provider}/disconnect`, { method: 'POST', headers: gmailHeaders(token) });
+  if (!response.ok) throw new Error('Could not disconnect');
+  return response.json();
+};
+
+export const completeFileConnect = async (provider, url, token = '') => {
+  const response = await fetch(`/api/v1/${provider}/complete`, {
+    method: 'POST',
+    headers: gmailHeaders(token, true),
+    body: JSON.stringify({ url }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((body && body.detail) || 'Could not finish connecting');
+  return body;
+};
+
 export const completeGmailConnect = async (url, token = '') => {
   const response = await fetch('/api/v1/gmail/complete', {
     method: 'POST',

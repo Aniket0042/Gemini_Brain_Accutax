@@ -1,5 +1,5 @@
 import React from 'react';
-import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail } from 'lucide-react';
+import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail, FolderOpen } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
 import { UsageMeter } from './UsageMeter';
 
@@ -30,6 +30,8 @@ export const Header = ({
   botsUnreadCount = 0,
   onOpenMail,
   mailConnected = false,
+  onOpenFiles,
+  filesConnected = false,
   usage,
   onOpenUsage,
 }) => {
@@ -79,6 +81,30 @@ export const Header = ({
             title="Check AI service health diagnostics"
           >
             <Activity size={16} color="var(--ink-soft)" />
+          </button>
+        )}
+        {onOpenFiles && (
+          <button
+            className="icon-btn"
+            style={{ ...styles.iconBtn, position: 'relative' }}
+            onClick={onOpenFiles}
+            title={filesConnected ? 'Files connected (SharePoint / Google Drive)' : 'Connect SharePoint or Google Drive'}
+            aria-label="Connect files"
+          >
+            <FolderOpen size={16} color="var(--ink-soft)" />
+            {filesConnected && (
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: '4px',
+                  right: '3px',
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  background: 'var(--success)',
+                }}
+              />
+            )}
           </button>
         )}
         {onOpenMail && (

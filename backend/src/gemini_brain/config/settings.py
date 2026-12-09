@@ -268,6 +268,44 @@ class GeminiBrainSettings(BaseSettings):
             "Mail.ReadWrite, so people connect Outlook again once. Never sends or deletes mail."
         ),
     )
+    # ── File connectors (files/, sharepoint/, gdrive/): read-only SharePoint / OneDrive and Google Drive ──
+    sharepoint_enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets a person connect SharePoint and OneDrive (read only). Uses the Outlook Entra app and key: "
+            "OUTLOOK_CLIENT_ID, OUTLOOK_CLIENT_SECRET, OUTLOOK_TOKEN_KEY and OUTLOOK_TENANT must be set. The Entra app "
+            "needs the Files.Read.All and Sites.Read.All delegated permissions and one more redirect address "
+            "(SHAREPOINT_REDIRECT_URI)."
+        ),
+    )
+    sharepoint_redirect_uri: str = Field(
+        default="",
+        description=(
+            "Redirect address of the SharePoint sign-in, registered on the Entra app. Empty = the Outlook redirect "
+            "address with /outlook/callback replaced by /sharepoint/callback."
+        ),
+    )
+    sharepoint_token_dir: str = Field(
+        default="", description="Directory for encrypted SharePoint tokens. Empty = a sharepoint folder next to the Outlook one."
+    )
+    gdrive_enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets a person connect Google Drive (read only). Uses the Gmail Google client and key: GMAIL_CLIENT_ID, "
+            "GMAIL_CLIENT_SECRET and GMAIL_TOKEN_KEY must be set. The Google project needs the Drive API on, the "
+            "drive.readonly scope, and one more redirect address (GDRIVE_REDIRECT_URI)."
+        ),
+    )
+    gdrive_redirect_uri: str = Field(
+        default="",
+        description=(
+            "Redirect address of the Google Drive sign-in, registered on the Google client. Empty = the Gmail "
+            "redirect address with /gmail/callback replaced by /gdrive/callback."
+        ),
+    )
+    gdrive_token_dir: str = Field(
+        default="", description="Directory for encrypted Google Drive tokens. Empty = a gdrive folder next to the Gmail one."
+    )
     bot_scheduler_interval_seconds: int = Field(
         default=300,
         description="Seconds between bot scheduler cycles (at least 60).",

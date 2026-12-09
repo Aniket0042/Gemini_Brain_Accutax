@@ -25,7 +25,7 @@ from gemini_brain.agent import history as thread_history
 from gemini_brain.agent import models as agent_models
 from gemini_brain.agent import audit, law, tools
 from gemini_brain.policy import injection
-from gemini_brain.agent.prompt import BOTH_MAILBOXES, system_prompt
+from gemini_brain.agent.prompt import BOTH_DRIVES, BOTH_MAILBOXES, system_prompt
 from gemini_brain.config.constants import SONNET5_ID
 from gemini_brain.config.settings import settings
 from gemini_brain.pii.redactor import redact_pii
@@ -402,6 +402,7 @@ def run_agent(
                                   writes=tools.writes_offered(ctx), chart_tool=ctx.chart_tool,
                                   write_state=_write_state(ctx))
                     + (BOTH_MAILBOXES if _both_mailboxes(ctx) else "")
+                    + (BOTH_DRIVES if _both_drives(ctx) else "")
                     + (PLACEHOLDER_RULES if placeholders else "") + CANARY_RULE.format(marker=CANARY))
 
         system = build_system(masking.org_meta(org_meta) if masked else org_meta, masked)
@@ -619,6 +620,13 @@ def _both_mailboxes(ctx: "tools.ToolContext") -> bool:
     from gemini_brain.gmail import tool as gmail_tool
     from gemini_brain.outlook import tool as outlook_tool
     return bool(gmail_tool.offered(ctx) and outlook_tool.offered(ctx))
+
+
+def _both_drives(ctx: "tools.ToolContext") -> bool:
+    """The person connected both SharePoint and Google Drive, so the prompt says what to do when none is named."""
+    from gemini_brain.gdrive import tool as gdrive_tool
+    from gemini_brain.sharepoint import tool as sharepoint_tool
+    return bool(sharepoint_tool.offered(ctx) and gdrive_tool.offered(ctx))
 
 
 def _write_state(ctx: "tools.ToolContext") -> str:

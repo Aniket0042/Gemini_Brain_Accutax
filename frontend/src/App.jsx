@@ -10,7 +10,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus, fetchFileStatus } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -19,6 +19,7 @@ import { UsageModal } from './components/UsageModal';
 import { worstOwner, CreditStrip } from './components/UsageMeter';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
 import { GmailModal } from './components/GmailModal';
+import { FilesModal } from './components/FilesModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
 import { clearUploadBlobs } from './services/uploadBlobs';
 import { FilePreviewPanel, ImageLightbox } from './components/FilePreview';
@@ -513,6 +514,28 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // Outlook: the same, for Microsoft's sign-in (?outlook=…).
   const [outlookStatus, setOutlookStatus] = useState({ available: false, connected: false });
   const [outlookNotice, setOutlookNotice] = useState('');
+  // SharePoint and Google Drive (read only): one popup, a tab each, and the result the sign-in came back with
+  // (?sharepoint=… / ?gdrive=…).
+  const [showFiles, setShowFiles] = useState(false);
+  const [filesFirst, setFilesFirst] = useState('sharepoint');
+  const [filesStatus, setFilesStatus] = useState({
+    sharepoint: { available: false, connected: false }, gdrive: { available: false, connected: false },
+  });
+  const [filesNotice, setFilesNotice] = useState('');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const which = ['sharepoint', 'gdrive'].find((k) => params.get(k));
+    if (!which) return;
+    const label = which === 'gdrive' ? 'Google Drive' : 'SharePoint';
+    const message = params.get(`${which}_message`) || '';
+    setFilesNotice(params.get(which) === 'connected' ? `${label} is connected.` : message || `${label} was not connected.`);
+    setFilesFirst(which);
+    setShowFiles(true);
+    params.delete(which);
+    params.delete(`${which}_message`);
+    const rest = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+  }, []);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const result = params.get('outlook');
@@ -1486,6 +1509,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     fetchOutlookStatus(token).then((o) => {
       if (!cancelled) setOutlookStatus(o || { available: false, connected: false });
     });
+    ['sharepoint', 'gdrive'].forEach((key) => {
+      fetchFileStatus(key, token).then((st) => {
+        if (!cancelled) setFilesStatus((prev) => ({ ...prev, [key]: st || { available: false, connected: false } }));
+      });
+    });
     fetchPrivacyAccess(token).then((access) => {
       if (!cancelled) setPrivacyAccess(access || { admin: false });
     });
@@ -2045,6 +2073,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             setShowMail(true);
           } : undefined}
           mailConnected={!!(gmailStatus.connected || outlookStatus.connected)}
+          onOpenFiles={filesStatus.sharepoint.available || filesStatus.gdrive.available ? () => {
+            setFilesFirst(filesStatus.sharepoint.available ? 'sharepoint' : 'gdrive');
+            setShowFiles(true);
+          } : undefined}
+          filesConnected={!!(filesStatus.sharepoint.connected || filesStatus.gdrive.connected)}
         />
         {page !== 'chat' ? (
           <div className="main-stage">
@@ -2268,6 +2301,17 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onClose={() => { setShowMail(false); setGmailNotice(''); setOutlookNotice(''); }}
           onChange={(which, s) => (which === 'outlook' ? setOutlookStatus(s) : setGmailStatus(s))}
           notice={mailFirst === 'outlook' ? outlookNotice : gmailNotice}
+        />
+      )}
+      {showFiles && (
+        <FilesModal
+          provider={filesFirst}
+          token={currentUser?.authenticated || ''}
+          available={{ sharepoint: filesStatus.sharepoint.available, gdrive: filesStatus.gdrive.available }}
+          connected={{ sharepoint: !!filesStatus.sharepoint.connected, gdrive: !!filesStatus.gdrive.connected }}
+          onClose={() => { setShowFiles(false); setFilesNotice(''); }}
+          onChange={(which, st) => setFilesStatus((prev) => ({ ...prev, [which]: st }))}
+          notice={filesNotice}
         />
       )}
       {showPrivacy && privacyAccess.admin && (

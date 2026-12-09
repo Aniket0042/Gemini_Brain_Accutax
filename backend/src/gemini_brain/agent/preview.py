@@ -46,6 +46,11 @@ _STEP = {
     "outlook_draft_email": "Writing an Outlook draft",
     "outlook_organize_mail": "Preparing an Outlook change",
     "outlook_export_attachments": "Packing Outlook attachments into a ZIP",
+    "sharepoint_search_files": "Searching your SharePoint",
+    "sharepoint_list_folder": "Listing a SharePoint folder",
+    "sharepoint_read_file": "Reading a SharePoint file",
+    "drive_search_files": "Searching your Google Drive",
+    "drive_read_file": "Reading a Google Drive file",
 }
 
 #: query_metrics views, as a person would name them ("Pulling your profit and loss").

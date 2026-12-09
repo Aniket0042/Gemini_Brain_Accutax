@@ -39,7 +39,10 @@ TOOL_LABEL = {"query_metrics": "Looked up figures", "list_documents": "Listed do
               "outlook_search_mail": "Searched Outlook", "outlook_read_mail": "Read an Outlook email",
               "outlook_read_attachment": "Read an Outlook attachment",
               "outlook_draft_email": "Prepared an Outlook draft", "outlook_organize_mail": "Prepared an Outlook change",
-              "outlook_export_attachments": "Prepared a ZIP of Outlook attachments"}
+              "outlook_export_attachments": "Prepared a ZIP of Outlook attachments",
+              "sharepoint_search_files": "Searched SharePoint", "sharepoint_list_folder": "Listed a SharePoint folder",
+              "sharepoint_read_file": "Read a SharePoint file", "drive_search_files": "Searched Google Drive",
+              "drive_read_file": "Read a Google Drive file"}
 MAX_FIELD_EXAMPLES = 6
 
 
