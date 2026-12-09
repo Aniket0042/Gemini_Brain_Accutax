@@ -27,3 +27,8 @@ def test_monthly_pnl_is_one_call():
 
 def test_portal_deadline_allows_slow_answers():
     assert settings.agent_deadline_seconds >= 60
+
+
+def test_not_booked_bank_transactions_always_list_the_rows():
+    assert "view bank_transactions for the individual rows" in prompt.RULES
+    assert "Never answer with only the" in prompt.RULES
