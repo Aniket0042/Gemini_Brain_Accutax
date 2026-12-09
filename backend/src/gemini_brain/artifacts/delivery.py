@@ -29,7 +29,22 @@ EXPORT_GENERIC = re.compile(
     re.IGNORECASE,
 )
 
-CHART_OF_ACCOUNTS = re.compile(r"\bchart of accounts\b", re.IGNORECASE)
+#: "README.md", "invoice.pdf": a name, not a format request.
+FILE_NAME = re.compile(r"[\w\-]+\.(?:md|pdf|docx?|xlsx?|csv|pptx?|txt)\b", re.IGNORECASE)
+#: Files that live in a connected store (Drive, SharePoint, OneDrive) or a folder.
+STORE_WORDS = re.compile(r"\b(?:g\s?drive|google\s+drive|drive|sharepoint|share\s?point|onedrive|one\s+drive|folders?)\b", re.IGNORECASE)
+#: Wording that asks for a NEW file to be made.
+MAKE_FILE = re.compile(
+    r"\b(?:export|download|convert|save|generate|create|make|send me|give me|as an?\s+(?:pdf|word|excel|csv|file)|"
+    r"as (?:pdf|docx|xlsx|csv)|in (?:pdf|docx|xlsx|csv) format)\b",
+    re.IGNORECASE,
+)
+FILE_FORMAT_WORDS = re.compile(
+    r"\b(?:pdf|docx|csv|xlsx?|pptx?|markdown|word\s+doc(?:ument)?|(?:^|\s)docs?(?:\s|$)|slides?|presentation|spreadsheet|workbook)\b",
+    re.IGNORECASE,
+)
+
+CHART_OF_ACCOUNTS =re.compile(r"\bchart of accounts\b", re.IGNORECASE)
 CHART_WORDS = re.compile(
     r"\b(charts?|graphs?|plotted|plots?|visuali[sz]e|visuali[sz]ation|"
     # "graphical representation", "show it visually", "a diagram of this": no chart word, still a chart
@@ -131,6 +146,11 @@ def detect_delivery(query: str) -> Delivery:
     raw = (query or "").strip()
     if not raw:
         return Delivery(mode="none")
+    # A file NAME ("read README.md") or a talk about files in a connected store ("list the docs in my drive")
+    # is not a request to make a file. Only an explicit export wording keeps a file request there.
+    raw = FILE_NAME.sub(" ", raw)
+    if STORE_WORDS.search(raw) and not MAKE_FILE.search(raw):
+        raw = FILE_FORMAT_WORDS.sub(" ", raw)
 
     # "chart of accounts" is an accounting report, not a visualisation.
     stripped = CHART_OF_ACCOUNTS.sub(" ", raw)
