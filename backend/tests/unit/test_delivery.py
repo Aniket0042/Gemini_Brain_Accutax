@@ -181,3 +181,15 @@ def test_not_a_chart():
         "create an invoice for 5 hours",
     ):
         assert not detect_delivery(q).wants_chart, q
+
+
+def test_file_names_and_store_talk_are_not_file_requests():
+    from gemini_brain.artifacts.delivery import detect_delivery
+    for q in ("okay read README.md and summarize this to me",
+              "open functional requirements folder in my gdrive and list all the docs",
+              "find the Falcon invoice pdf in my Drive",
+              "read invoice.pdf from sharepoint"):
+        assert detect_delivery(q).mode == "none", q
+    # a real export still works, also next to a store word
+    assert detect_delivery("export the P&L as pdf").format == "pdf"
+    assert detect_delivery("download the invoices in my drive as excel").format == "xlsx"
