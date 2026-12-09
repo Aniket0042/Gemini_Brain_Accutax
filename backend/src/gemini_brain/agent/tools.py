@@ -189,6 +189,12 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
         from gemini_brain.outlook import actions as outlook_actions
         if outlook_actions.offered(ctx):
             out += list(outlook_actions.SPECS)
+    from gemini_brain.sharepoint import tool as sharepoint_tool
+    if sharepoint_tool.offered(ctx):
+        out += list(sharepoint_tool.SPECS)
+    from gemini_brain.gdrive import tool as gdrive_tool
+    if gdrive_tool.offered(ctx):
+        out += list(gdrive_tool.SPECS)
     if ctx.document_ids:
         out.append(READ_DOCUMENT_SPEC)
     if ctx.write_actions:
@@ -275,6 +281,18 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
             if not outlook_actions.offered(ctx):
                 return {"error": "Outlook actions are not available in this chat. Tell the person."}, False
             res = outlook_actions.run(name, params, ctx)
+            return res, "error" not in res
+        if name in ("sharepoint_search_files", "sharepoint_list_folder", "sharepoint_read_file"):
+            from gemini_brain.sharepoint import tool as sharepoint_tool
+            if not sharepoint_tool.offered(ctx):
+                return {"error": "SharePoint is not connected in this chat. Tell the person to connect SharePoint first."}, False
+            res = sharepoint_tool.run(name, params, ctx)
+            return res, "error" not in res
+        if name in ("drive_search_files", "drive_read_file"):
+            from gemini_brain.gdrive import tool as gdrive_tool
+            if not gdrive_tool.offered(ctx):
+                return {"error": "Google Drive is not connected in this chat. Tell the person to connect Google Drive first."}, False
+            res = gdrive_tool.run(name, params, ctx)
             return res, "error" not in res
         if name in WRITE_RUNNERS:
             import importlib

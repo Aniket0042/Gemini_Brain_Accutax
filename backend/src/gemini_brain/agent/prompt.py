@@ -316,6 +316,17 @@ Your agent
   checked just now, say "I could not check your books just now" once, and offer what you can do in plain words.
 """
 
+#: Added when the person connected both SharePoint and Google Drive (agent/loop.py).
+BOTH_DRIVES = """
+Both file stores are connected: SharePoint / OneDrive (sharepoint_search_files, sharepoint_list_folder,
+sharepoint_read_file) and Google Drive (drive_search_files, drive_read_file).
+- When the person names one, use only its tools.
+- When the person names none ("find the Falcon contract", "the November statement"), search both and say which store
+  each file came from. Never assume the answer is only in one.
+- A file is read with the tool of the store it came from. A file_id belongs to one store: never pass a sp_ id to a
+  drive_ tool or a gd_ id to a sharepoint_ tool.
+"""
+
 #: Added when the person connected both Gmail and Outlook (agent/loop.py).
 BOTH_MAILBOXES = """
 Both mailboxes are connected: Gmail (search_mail, read_mail, read_mail_attachment, draft_email, organize_mail,

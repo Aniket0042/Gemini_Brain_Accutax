@@ -11,6 +11,24 @@ export const GmailIcon = ({ size = 16 }) => (
   </svg>
 );
 
+export const SharePointIcon = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="SharePoint">
+    <circle cx="14.5" cy="7.5" r="5.5" fill="#1B9DA3" />
+    <circle cx="17.5" cy="14" r="5" fill="#37C6D0" />
+    <circle cx="11.5" cy="18" r="4" fill="#106A6F" />
+    <rect x="2" y="6.5" width="11" height="11" rx="1.6" fill="#03787C" />
+    <path d="M6 14.6c.5.4 1.1.6 1.7.6.7 0 1.2-.3 1.2-.9 0-.6-.5-.8-1.3-1.1-1-.3-1.9-.7-1.9-1.8 0-1.1 1-1.8 2.2-1.8.7 0 1.3.2 1.7.5" fill="none" stroke="#fff" strokeWidth="1.1" strokeLinecap="round" />
+  </svg>
+);
+
+export const DriveIcon = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Google Drive">
+    <polygon fill="#0066DA" points="5.2,20 18.8,20 22,14.5 8.4,14.5" />
+    <polygon fill="#00AC47" points="8.6,3 2,14.5 5.2,20 11.8,8.6" />
+    <polygon fill="#FFBA00" points="8.6,3 15.4,3 22,14.5 15.2,14.5" />
+  </svg>
+);
+
 export const OutlookIcon = ({ size = 16 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Outlook">
     <rect x="9" y="5" width="13" height="14" rx="1.6" fill="#28A8EA" />

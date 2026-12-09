@@ -270,6 +270,12 @@ def create_app() -> FastAPI:
     app.include_router(gmail_router)
     from gemini_brain.api.outlook_routes import router as outlook_router
     app.include_router(outlook_router)
+    from gemini_brain import gdrive, sharepoint
+    from gemini_brain.api.file_routes import build_router as file_router
+    from gemini_brain.gdrive import oauth as gdrive_oauth, store as gdrive_store
+    from gemini_brain.sharepoint import oauth as sharepoint_oauth, store as sharepoint_store
+    app.include_router(file_router(sharepoint, sharepoint_oauth, sharepoint_store))
+    app.include_router(file_router(gdrive, gdrive_oauth, gdrive_store))
 
     return app
 
