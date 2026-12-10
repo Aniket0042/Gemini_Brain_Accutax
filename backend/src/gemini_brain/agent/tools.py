@@ -195,6 +195,9 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
     from gemini_brain.gdrive import tool as gdrive_tool
     if gdrive_tool.offered(ctx):
         out += list(gdrive_tool.SPECS)
+    from gemini_brain.files import actions_tool as file_actions
+    if file_actions.offered(ctx):
+        out += file_actions.specs(ctx)
     if ctx.document_ids:
         out.append(READ_DOCUMENT_SPEC)
     if ctx.write_actions:
@@ -293,6 +296,12 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
             if not gdrive_tool.offered(ctx):
                 return {"error": "Google Drive is not connected in this chat. Tell the person to connect Google Drive first."}, False
             res = gdrive_tool.run(name, params, ctx)
+            return res, "error" not in res
+        if name == "files_check_bills":
+            from gemini_brain.files import actions_tool as file_actions
+            if not file_actions.offered(ctx):
+                return {"error": "No file store is connected in this chat. Tell the person to connect SharePoint or Google Drive first."}, False
+            res = file_actions.run(name, params, ctx)
             return res, "error" not in res
         if name in WRITE_RUNNERS:
             import importlib

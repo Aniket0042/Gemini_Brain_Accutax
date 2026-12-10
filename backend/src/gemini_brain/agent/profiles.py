@@ -108,7 +108,7 @@ _PROFILES: Tuple[AgentProfile, ...] = (
                          "outlook_search_mail", "outlook_read_mail", "outlook_read_attachment",
                          "outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments",
                          "sharepoint_search_files", "sharepoint_list_folder", "sharepoint_read_file",
-                         "drive_search_files", "drive_read_file"}),
+                         "drive_search_files", "drive_read_file", "files_check_bills"}),
         instructions=(
             "You are the AP / Bills Agent. Your job is supplier bills: spend and balances by supplier, duplicates, odd "
             "bills, and checking an uploaded bill or statement against the books. For totals by supplier (top vendors, "
@@ -131,7 +131,8 @@ _PROFILES: Tuple[AgentProfile, ...] = (
             "only for Gmail and the outlook_* tools only for Outlook. When SharePoint or Google Drive is connected, "
             "sharepoint_search_files / sharepoint_read_file and drive_search_files / drive_read_file find and read "
             "bills, statements and contracts stored there (read only), and list_documents checks whether a bill "
-            "found there is already in the books."
+            "found there is already in the books. To check a whole folder of bills against the books, call "
+            "files_check_bills with the folder's file_id: it gives a verdict per file worked out in code (copy it)."
         ),
         run_prompt="Check my bills for this year to date for duplicates and anything odd.",
         run_label="Duplicate and odd-bill scan",
@@ -161,6 +162,7 @@ _PROFILES: Tuple[AgentProfile, ...] = (
               ("sharepoint_read_file", "Read a SharePoint file", False),
               ("drive_search_files", "Search your Google Drive", False),
               ("drive_read_file", "Read a Google Drive file", False),
+              ("files_check_bills", "Check a folder of bills against the books", False),
               ("read_inbox_document", "Read an inbox document", False),
               ("search_vat_kb", "Check the FTA rules behind the findings", False)),
         routines=("Check every uploaded bill", "Weekly duplicate scan"),

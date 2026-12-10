@@ -18,7 +18,7 @@ KNOWN_TOOLS = set(tools.DATA_TOOLS) | {"search_vat_kb", "app_guide", "vat_penalt
                                        "outlook_search_mail", "outlook_read_mail", "outlook_read_attachment",
                                        "outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments",
                                        "sharepoint_search_files", "sharepoint_list_folder",
-                                       "sharepoint_read_file", "drive_search_files", "drive_read_file"}
+                                       "sharepoint_read_file", "drive_search_files", "drive_read_file", "files_check_bills"}
 
 
 # ── Registry ─────────────────────────────────────────────────────────────────
