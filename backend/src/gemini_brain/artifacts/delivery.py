@@ -39,6 +39,13 @@ MAKE_FILE = re.compile(
     r"as (?:pdf|docx|xlsx|csv)|in (?:pdf|docx|xlsx|csv) format)\b",
     re.IGNORECASE,
 )
+#: "Save that PDF to my Google Drive": the file already exists, so nothing new is made (files_save_report saves it).
+SAVE_EXISTING = re.compile(
+    r"^\W*(?:please\s+|now\s+|can you\s+|could you\s+)?(?:save|upload|put|store|copy|move)\s+"
+    r"(?:that|it|this|the\s+(?:same\s+|above\s+|last\s+)?(?:pdf|file|report|excel|xlsx|csv|document))\b[^.?!]*\b"
+    r"(?:g\s?drive|google\s+drive|drive|sharepoint|share\s?point|onedrive|one\s+drive|folders?)\b",
+    re.IGNORECASE,
+)
 FILE_FORMAT_WORDS = re.compile(
     r"\b(?:pdf|docx|csv|xlsx?|pptx?|markdown|word\s+doc(?:ument)?|(?:^|\s)docs?(?:\s|$)|slides?|presentation|spreadsheet|workbook)\b",
     re.IGNORECASE,
@@ -148,6 +155,8 @@ def detect_delivery(query: str) -> Delivery:
         return Delivery(mode="none")
     # A file NAME ("read README.md") or a talk about files in a connected store ("list the docs in my drive")
     # is not a request to make a file. Only an explicit export wording keeps a file request there.
+    if SAVE_EXISTING.search(raw):
+        return Delivery(mode="none")
     raw = FILE_NAME.sub(" ", raw)
     if STORE_WORDS.search(raw) and not MAKE_FILE.search(raw):
         raw = FILE_FORMAT_WORDS.sub(" ", raw)
