@@ -128,6 +128,8 @@ class AgentResult:
     #: Successful figure-tool and app_guide results, in call order: {"tool", "input", "result"}.
     #: Used to build files and links into the app.
     data: List[Dict[str, Any]] = field(default_factory=list)
+    #: Results of files_check_bills / files_reconcile_statement: a PDF or Excel asked for after them is built from these.
+    file_results: List[Dict[str, Any]] = field(default_factory=list)
     #: Blocks shown with the answer; the law route's FTA sources (citation chips and source list).
     blocks: List[Dict[str, Any]] = field(default_factory=list)
     #: PII masking of this request (PII_MODE shadow or on): mode, values hidden per kind, unresolved placeholders, ms.
@@ -340,6 +342,7 @@ def run_agent(
     calls: List[Dict[str, Any]] = []
     ok_results: List[Dict[str, Any]] = []
     data: List[Dict[str, Any]] = []
+    file_results: List[Dict[str, Any]] = []
     answer, status = "", "ok"
     # PII_MODE: "on" sends the model placeholders and keeps the real values here; "shadow" only reports them.
     masking = Masking.start(pii_mode or settings.pii_mode, orgs, {o: org_meta.get(o) or {} for o in orgs},
@@ -490,6 +493,8 @@ def run_agent(
                     budget = _room_for_unread_attachments(budget, used, result, use.get("name"), max_tool_calls)
                     if use.get("name") in tools.DATA_TOOLS or use.get("name") == "app_guide":
                         data.append({"tool": use.get("name"), "input": use.get("input"), "result": result})
+                    elif use.get("name") in ("files_check_bills", "files_reconcile_statement"):
+                        file_results.append({"tool": use.get("name"), "input": use.get("input"), "result": result})
                 results.append({"toolResult": {"toolUseId": use["toolUseId"], "content": [{"json": result}],
                                                "status": "success" if ok else "error"}})
             if used >= budget or deadline - time.monotonic() < WRAP_UP_SECONDS:
@@ -552,6 +557,7 @@ def run_agent(
         usage=_usage(planner, writer, *([written.adapter] if written is not None and written.adapter else [])),
         elapsed_ms=int((time.monotonic() - started) * 1000),
         data=data,
+        file_results=file_results,
         chart_request=chart_request(calls),
         blocks=([fta] if fta else []) + list(ctx.cards),
         privacy=masking.stats() if masking is not None else {},

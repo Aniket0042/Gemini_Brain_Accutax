@@ -689,7 +689,7 @@ def _files(question: str, result: Any, orgs: List[int], meta: Dict[int, Dict[str
         if delivery is None or delivery.mode == "none":
             return []
         from gemini_brain.artifacts.attach import attach_delivery
-        rows = export_rows(getattr(result, "data", None) or [])
+        rows = export_rows(list(getattr(result, "data", None) or []) + list(getattr(result, "file_results", None) or []))
         if not rows and documents:  # nothing from the books to draw: use the figures of the attached files
             from gemini_brain.uploads.blocks import file_rows
             rows = file_rows(documents)

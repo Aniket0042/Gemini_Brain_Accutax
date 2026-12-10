@@ -36,3 +36,18 @@ def test_the_file_result_wins_over_a_bigger_books_query_and_the_latest_one_is_us
     assert len(export_rows([books, first])) == 2
     assert export_rows([books, first, later])[0]["Result"] == "Matched, differs"
     assert export_rows([books]) and "Result" not in export_rows([books])[0]
+
+
+def test_a_pdf_after_a_file_check_is_built_from_the_checks_own_result(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from gemini_brain.agent import preview
+    from gemini_brain.artifacts import store
+    from gemini_brain.config.settings import settings
+    monkeypatch.setattr(settings, "artifact_dir", str(tmp_path))
+    store.reset_for_tests()
+    result = SimpleNamespace(data=[], file_results=[{"tool": "files_check_bills", "input": {}, "result": CHECK}])
+    blocks = preview._files("Make a PDF of that.", result, [10173], {10173: {"name": "Al Noor"}}, user_id=1, session_id="s",
+                            answer_text="One bill is not booked.")
+    assert any(b.get("type") == "artifact" for b in blocks)
+    assert not any("only build a file" in (b.get("text") or "") for b in blocks)
+    store.reset_for_tests()
