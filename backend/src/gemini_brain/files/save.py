@@ -66,8 +66,10 @@ def spec(ctx: Any) -> Dict[str, Any]:
     return {"toolSpec": {
         "name": NAME,
         "description": (
-            f"Save a file you made in this chat (a report, an Excel or PDF) to the person's {where}. It is saved only "
-            "when the person clicks the card's button. It makes a new file; nothing is replaced or deleted. Google "
+            f"Call this whenever the person asks to save, upload or put a file from this chat (a report, an Excel or PDF) "
+            f"into their {where}. store 'gdrive' is Google Drive; store 'sharepoint' is SharePoint or OneDrive. When they "
+            "named the place, do not ask which store, and do not re-run any check or query first: call this at once. "
+            "It is saved only when the person clicks the card's button. It makes a new file; nothing is replaced or deleted. Google "
             "Drive: the file goes in a folder 'Accutax AI Reports'. SharePoint / OneDrive: pass folder_id (a folder "
             "from sharepoint_search_files or sharepoint_list_folder) or it goes in 'Accutax AI Reports' in their "
             "OneDrive. By default it saves the newest file made in this chat; pass artifact_id to choose another. If "

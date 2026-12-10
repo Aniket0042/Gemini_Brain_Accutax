@@ -193,3 +193,12 @@ def test_file_names_and_store_talk_are_not_file_requests():
     # a real export still works, also next to a store word
     assert detect_delivery("export the P&L as pdf").format == "pdf"
     assert detect_delivery("download the invoices in my drive as excel").format == "xlsx"
+
+
+def test_saving_an_existing_file_to_a_store_is_not_a_request_to_make_one():
+    for q in ("Save that PDF to my Google Drive.", "save it to my SharePoint folder Finance Reports",
+              "Please upload the report to OneDrive", "Save the same report to my Drive"):
+        assert detect_delivery(q).mode == "none", q
+    # making a new file and saving it still builds the file
+    assert detect_delivery("Make a PDF of the VAT summary and save it to my Google Drive").mode == "file"
+    assert detect_delivery("Export the VAT summary as PDF").mode == "file"
