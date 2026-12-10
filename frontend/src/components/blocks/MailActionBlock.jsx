@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Archive, Check, Download, ExternalLink, FileArchive, Loader2, Mail, X } from 'lucide-react';
+import { AlertTriangle, Archive, Check, Download, ExternalLink, FileArchive, FolderUp, Loader2, Mail, X } from 'lucide-react';
 import { discardDraft, fetchDraft, saveDraft } from '../../services/salesDrafts';
 
 /**
@@ -8,7 +8,8 @@ import { discardDraft, fetchDraft, saveDraft } from '../../services/salesDrafts'
  * Nothing changes in the mailbox until the person clicks the button; the server then runs it once, as them. A draft
  * is only saved to Drafts, never sent. view.provider is 'outlook' for Outlook; absent means Gmail.
  */
-const labelsFor = (M) => ({
+const labelsFor = (M, S) => ({
+  save: { title: `Save to ${S}`, button: `Save to ${S}`, busy: 'Saving…', done: `Saved to ${S}`, icon: FolderUp },
   draft: { title: `${M} draft`, button: `Save to ${M} Drafts`, busy: 'Saving…', done: 'Saved to Drafts', icon: Mail },
   organize: { title: 'Change emails', button: `Apply in ${M}`, busy: 'Applying…', done: 'Applied', icon: Archive },
   export: { title: 'ZIP of attachments', button: 'Download ZIP', busy: 'Preparing…', done: 'Downloaded', icon: FileArchive },
@@ -53,7 +54,7 @@ export function MailActionBlock({ block, token }) {
   if (!card?.view) return null;
   const v = card.view;
   const M = v.provider === 'outlook' ? 'Outlook' : 'Gmail';
-  const LABELS = labelsFor(M);
+  const LABELS = labelsFor(M, v.store_label || 'your files');
   const kind = LABELS[v.kind] ? v.kind : 'draft';
   const L = LABELS[kind];
   const Icon = L.icon;
@@ -99,6 +100,13 @@ export function MailActionBlock({ block, token }) {
           </dl>
           <p className="sd-notes mail-body">{v.body}</p>
         </>
+      )}
+
+      {kind === 'save' && (
+        <dl className="sd-meta">
+          <div><dt>File</dt><dd>{v.file_name} ({size(v.size_bytes)})</dd></div>
+          <div><dt>Folder</dt><dd>{v.folder}</dd></div>
+        </dl>
       )}
 
       {kind === 'organize' && (
@@ -155,7 +163,7 @@ export function MailActionBlock({ block, token }) {
       {kind !== 'export' && status === 'done' && result.open_url && (
         <div className="report-actions sd-actions">
           <a className="report-action" href={result.open_url} target="_blank" rel="noreferrer">
-            <ExternalLink size={14} aria-hidden="true" />{kind === 'draft' ? `Open ${M} Drafts` : `Open in ${M}`}
+            <ExternalLink size={14} aria-hidden="true" />{kind === 'save' ? `Open in ${v.store_label}` : kind === 'draft' ? `Open ${M} Drafts` : `Open in ${M}`}
           </a>
         </div>
       )}
@@ -170,7 +178,8 @@ export function MailActionBlock({ block, token }) {
       {kind === 'export' && status === 'done' && !zipLive && <p className="sd-faint sd-foot">The download link expired. Ask again for a new ZIP.</p>}
       {open && (
         <p className="sd-faint sd-foot">
-          {kind === 'draft' ? `Nothing is sent. The draft waits in ${M} Drafts until you send it yourself.`
+          {kind === 'save' ? 'A new file is added. Nothing is replaced or deleted.'
+            : kind === 'draft' ? `Nothing is sent. The draft waits in ${M} Drafts until you send it yourself.`
             : kind === 'organize' ? `Nothing changes in ${M} until you click Apply.`
               : 'Click Download ZIP to get the files. You can download it again for one hour.'}
         </p>
