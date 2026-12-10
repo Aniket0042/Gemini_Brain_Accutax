@@ -92,3 +92,17 @@ Put the demo PDFs from `Outlook_Demo_Files` in a Drive folder `Bills` and a Shar
 - Up to 5 files per read call; the rest are listed as not read.
 - SharePoint search is Microsoft's: a word in the middle of a file name may not match (a start-of-name match is added).
 - A search lists at most 25 files.
+
+## 6. Actions on files (10 Dec 2026)
+
+Details: `FILE_ACTIONS_PLAN.md`. Use the AP / Bills agent, one organization selected (or name it).
+
+| # | Ask | Expect |
+|---|---|---|
+| 11 | Check the bills in my Drive folder Bills against the books. | One row per file: booked, different, not_booked, duplicate_in_folder, not_a_bill, with reasons and the amount not in the books |
+| 12 | Reconcile the Desert Line statement in SharePoint with our books. | Matched, only on the statement, only in the books, credits, and the totals |
+| 13 | Create a bill from the Nimbus invoice in Drive. | A card: supplier, number, lines, VAT, total, a Save as draft button. Nothing saved until you click |
+| 14 | Click Save as draft. | The card says saved, with a link to the draft bill in Accutax |
+| 15 | Create a bill from the Falcon invoice (already booked). | Refused: already in the books |
+
+Test 13 and 14 need `files_draft_bill` named in `AI_WRITE_TOOLS` in the server `.env` (it is off by default), and the supplier must exist in Accutax.

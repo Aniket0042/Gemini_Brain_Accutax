@@ -108,7 +108,8 @@ _PROFILES: Tuple[AgentProfile, ...] = (
                          "outlook_search_mail", "outlook_read_mail", "outlook_read_attachment",
                          "outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments",
                          "sharepoint_search_files", "sharepoint_list_folder", "sharepoint_read_file",
-                         "drive_search_files", "drive_read_file", "files_check_bills"}),
+                         "drive_search_files", "drive_read_file", "files_check_bills",
+                         "files_reconcile_statement", "files_draft_bill"}),
         instructions=(
             "You are the AP / Bills Agent. Your job is supplier bills: spend and balances by supplier, duplicates, odd "
             "bills, and checking an uploaded bill or statement against the books. For totals by supplier (top vendors, "
@@ -132,7 +133,9 @@ _PROFILES: Tuple[AgentProfile, ...] = (
             "sharepoint_search_files / sharepoint_read_file and drive_search_files / drive_read_file find and read "
             "bills, statements and contracts stored there (read only), and list_documents checks whether a bill "
             "found there is already in the books. To check a whole folder of bills against the books, call "
-            "files_check_bills with the folder's file_id: it gives a verdict per file worked out in code (copy it)."
+            "files_check_bills with the folder's file_id: it gives a verdict per file worked out in code (copy it). "
+            "To reconcile a supplier statement stored there with the books, call files_reconcile_statement with the "
+            "statement's file_id: it matches the lines in code (copy its tables and totals)."
         ),
         run_prompt="Check my bills for this year to date for duplicates and anything odd.",
         run_label="Duplicate and odd-bill scan",
@@ -163,6 +166,8 @@ _PROFILES: Tuple[AgentProfile, ...] = (
               ("drive_search_files", "Search your Google Drive", False),
               ("drive_read_file", "Read a Google Drive file", False),
               ("files_check_bills", "Check a folder of bills against the books", False),
+              ("files_reconcile_statement", "Reconcile a supplier statement with the books", False),
+              ("files_draft_bill", "Prepare a draft bill from a file", False),
               ("read_inbox_document", "Read an inbox document", False),
               ("search_vat_kb", "Check the FTA rules behind the findings", False)),
         routines=("Check every uploaded bill", "Weekly duplicate scan"),

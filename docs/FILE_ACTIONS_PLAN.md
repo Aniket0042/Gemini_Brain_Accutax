@@ -1,6 +1,6 @@
 # File connector actions: plan
 
-Written 10 Dec 2026. Status: Action 1 (bills to books check) built and committed locally, not deployed. Actions 2 and 3 not built.
+Written 10 Dec 2026. Status: Action 1 (bills to books check) deployed to the VM. Actions 2 (statement reconciliation) and 3 (draft bill from a file) built and committed locally, not deployed.
 Builds on `FILE_CONNECTORS_PLAN.md` and `FILE_CONNECTORS_DEMO.md` (SharePoint, OneDrive and Google Drive are connected, read only).
 
 Three actions, in this order:
@@ -71,7 +71,7 @@ The connectors stay read only. No Drive or SharePoint permission is added. Nothi
 
 **What happens:** the agent reads the file, then shows a card with the supplier, number, date, due date, lines, VAT and total. The person confirms or discards. Only on confirm does anything write to Accutax. The source file is never changed.
 
-**Step 0 (blocker): the write path.** Today only sales documents are written. Before building:
+**Step 0: the write path (answered 10 Dec).** Accutax has `POST expense/create` (CreateExpenseDTO, `expense_type` BILL, `is_draft` true; used by the inbox and e-invoice drafts). It needs an `items_id` on each line, so unmatched lines go on the organization's shared `IMPORTED-LINE` item when it exists, and the card warns otherwise. Suppliers are contacts of type 5 (customers are 4): to verify on real data. Original text: Today only sales documents are written. Before building:
 - Find the Accutax API route that creates a supplier bill (and the fields it requires: supplier, lines, tax codes, account).
 - Confirm the permission the person's token needs and whether the route can create a **draft** (not posted) bill. A draft is the only thing this action may create.
 - If the route does not exist, it is a backend request (like gateway PR #56). Actions 1 and 2 do not wait for it.
@@ -113,3 +113,10 @@ Put these in the Drive folder `Bills` and the SharePoint library `Bills`:
 ## 7. Out of scope
 
 Writing, moving, renaming or sharing files in a store; posting a bill (only drafts); bank statements (a later, separate plan); automatic runs without a person asking (the folder watch is a bot, planned separately).
+
+## 8. As built (10 Dec 2026)
+
+- **Action 2** `files_reconcile_statement` (`files/statement.py`, `files/actions_tool.py`): Excel and CSV statements are read in code (header row with Date and Debit, Credit or Amount); PDF statements use the chat reader's statement lines. Matching by number, then by amount and date; the three lists and totals are worked out in code. Payments and credits are listed, not matched.
+- **Action 3** `files_draft_bill` (`billing/bill.py`): reads one bill, refuses statements, credit notes, bills with no number and figures that do not add up, stops when the bill is already in the books, finds the supplier by tax number then name, makes the card (the sales-document card with supplier wording) and saves with `POST expense/create`, `is_draft` true, only when the person clicks.
+- **Off by default.** `files_draft_bill` is an opt-in write tool: name it in `AI_WRITE_TOOLS` (for example `AI_WRITE_TOOLS=files_draft_bill`; naming only it keeps the other write tools on). `AI_WRITE_ACTIONS_ENABLED` must be on.
+- Not verified on real data: supplier contact type 5, the `IMPORTED-LINE` item, the shape of the `expense/create` answer.

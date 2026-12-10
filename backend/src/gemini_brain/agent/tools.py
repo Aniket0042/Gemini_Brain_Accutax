@@ -43,7 +43,8 @@ DATA_TOOLS = {"query_metrics": query_metrics, "list_documents": list_documents, 
 WRITE_RUNNERS = {"draft_sales_document": "gemini_brain.invoicing.draft",
                  "copy_sales_document": "gemini_brain.invoicing.duplicate",
                  "create_customer": "gemini_brain.invoicing.customer",
-                 "finalise_sales_invoice": "gemini_brain.invoicing.finalise"}
+                 "finalise_sales_invoice": "gemini_brain.invoicing.finalise",
+                 "files_draft_bill": "gemini_brain.billing.bill"}
 
 _SCOPE_PROPERTY = {
     "type": "array", "items": {"type": "integer"},
@@ -206,6 +207,9 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
         from gemini_brain.invoicing import duplicate as sales_copy
         from gemini_brain.invoicing import finalise as sales_finalise
         out += [sales_draft.SPEC, sales_copy.SPEC, sales_customer.SPEC, sales_finalise.SPEC]
+        if file_actions.offered(ctx):
+            from gemini_brain.billing import bill as file_bill
+            out.append(file_bill.SPEC)
     out = [s for s in out if ctx.allows(s["toolSpec"]["name"]) and _write_allowed(s["toolSpec"]["name"], ctx)]
     if ctx.chart_tool:  # a control tool: every agent may use it, whatever its tool list
         from gemini_brain.agent import chart_tool
@@ -297,7 +301,7 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
                 return {"error": "Google Drive is not connected in this chat. Tell the person to connect Google Drive first."}, False
             res = gdrive_tool.run(name, params, ctx)
             return res, "error" not in res
-        if name == "files_check_bills":
+        if name in ("files_check_bills", "files_reconcile_statement"):
             from gemini_brain.files import actions_tool as file_actions
             if not file_actions.offered(ctx):
                 return {"error": "No file store is connected in this chat. Tell the person to connect SharePoint or Google Drive first."}, False
