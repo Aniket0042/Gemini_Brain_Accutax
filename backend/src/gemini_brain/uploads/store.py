@@ -5,6 +5,7 @@ Per upload, in the upload directory (UPLOAD_DIR):
   <id>.meta.json   owner, thread, organizations, name, kind, size, sha256, pages, status;
   audit-YYYY-MM-DD.jsonl   append-only log (uploaded / downloaded / denied / attached / deleted / swept);
   usage-YYYY-MM-DD.json    pages uploaded per user that day, for the daily cap.
+  seen-YYYY-MM-DD.json     per user, the files (sha256) already counted that day: reading one again is free.
 
 Retention (docs/DOCUMENT_UPLOAD_PLAN.md, phase 1): an upload lives as long as its thread. Deleting the thread
 deletes its files. An upload never sent with a question is deleted after UNATTACHED_HOURS. The sweep also
@@ -213,6 +214,31 @@ def pages_used_today(user_id: int, *, now: Optional[float] = None) -> int:
         return _read_usage(ts).get(str(int(user_id)), 0)
 
 
+def _seen_path(ts: float) -> Path:
+    return _dir() / f"seen-{_day(ts)}.json"
+
+
+def _seen_today(user_id: int, sha256: str, ts: float) -> bool:
+    """Whether this person already had this exact file counted today (reading it again costs no pages)."""
+    try:
+        return sha256 in (json.loads(_seen_path(ts).read_text(encoding="utf-8")).get(str(int(user_id))) or [])
+    except (FileNotFoundError, ValueError):
+        return False
+
+
+def _mark_seen(user_id: int, sha256: str, ts: float) -> None:
+    try:
+        seen = json.loads(_seen_path(ts).read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        seen = {}
+    key = str(int(user_id))
+    if sha256 not in seen.get(key, []):
+        seen[key] = [*seen.get(key, []), sha256]
+        tmp = _seen_path(ts).with_suffix(".tmp")
+        tmp.write_text(json.dumps(seen), encoding="utf-8")
+        _replace(tmp, _seen_path(ts))
+
+
 def _add_usage(user_id: int, pages: int, ts: float) -> None:
     usage = _read_usage(ts)
     key = str(int(user_id))
@@ -254,6 +280,8 @@ def put(
         created_at=ts,
     )
     with _lock:  # the cap is checked and the pages added under one lock, so two uploads cannot both squeeze in
+        if rec.counted_pages and _seen_today(rec.user_id, rec.sha256, ts):
+            rec.counted_pages = 0   # the same file again today (a folder checked twice): no new pages
         used = _read_usage(ts).get(str(rec.user_id), 0)
         if used + rec.counted_pages > settings.upload_daily_pages:
             raise DailyLimitReached(used, settings.upload_daily_pages)
@@ -261,6 +289,7 @@ def put(
         _write(rec)
         if rec.counted_pages:
             _add_usage(rec.user_id, rec.counted_pages, ts)
+            _mark_seen(rec.user_id, rec.sha256, ts)
     record_event(rec.id, "uploaded", user_id=rec.user_id, now=ts,
                  detail={"kind": rec.kind, "size_bytes": rec.size_bytes, "pages": rec.pages,
                          "sha256": rec.sha256, "session_id": rec.session_id})
@@ -473,8 +502,8 @@ def sweep(
                     counts["orphaned"] += 1
     fail_stale_reads(ts)
     cutoff = ts - USAGE_KEEP_DAYS * 86_400
-    for usage in _dir().glob("usage-*.json"):
-        match = re.fullmatch(r"usage-(\d{4}-\d{2}-\d{2})\.json", usage.name)
+    for usage in [*_dir().glob("usage-*.json"), *_dir().glob("seen-*.json")]:
+        match = re.fullmatch(r"(?:usage|seen)-(\d{4}-\d{2}-\d{2})\.json", usage.name)
         if match and datetime.strptime(match.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() < cutoff:
             try:
                 os.remove(usage)

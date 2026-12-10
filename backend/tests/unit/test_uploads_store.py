@@ -165,3 +165,15 @@ def test_who_may_upload(monkeypatch, flag, users, uid, email, expected):
     monkeypatch.setattr(settings, "uploads_enabled", flag)
     monkeypatch.setattr(settings, "upload_users", users)
     assert enabled_for(uid, email) is expected
+
+
+def test_the_same_file_read_again_today_costs_no_pages(monkeypatch):
+    monkeypatch.setattr(settings, "upload_daily_pages", 3)
+    pdf = f.pdf(3)
+    first = _put(content=pdf)
+    again = _put(content=pdf)          # a folder checked a second time reads the same bytes
+    assert first.counted_pages == 3 and again.counted_pages == 0
+    assert store.pages_used_today(7, now=1_000_000.0) == 3
+    with pytest.raises(store.DailyLimitReached):
+        _put(content=f.pdf(2))          # a different file still counts
+    assert _put(user=8, content=pdf).counted_pages == 3   # and another person is counted on their own
