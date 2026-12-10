@@ -60,14 +60,22 @@ def test_scopes_follow_the_switch_and_a_write_sign_in_is_told_apart(monkeypatch)
     assert gdrive.can_write({"scope": f"{gdrive.READ_SCOPE} {gdrive.SAVE_SCOPE}"}) and not gdrive.can_write({"scope": gdrive.READ_SCOPE})
 
 
-def test_the_tool_is_offered_only_with_the_switch_and_the_write_permission(monkeypatch):
+def test_the_tool_is_offered_only_with_the_switch_and_a_connected_store(monkeypatch):
     with patch.object(actions_tool, "_stores_for", return_value=["gdrive"]), patch.object(save, "_writable", return_value=True):
         assert "files_save_report" in [s["toolSpec"]["name"] for s in tools.specs(ctx())]
         monkeypatch.setattr(settings, "file_save_enabled", False)
         assert "files_save_report" not in [s["toolSpec"]["name"] for s in tools.specs(ctx())]
     monkeypatch.setattr(settings, "file_save_enabled", True)
-    with patch.object(actions_tool, "_stores_for", return_value=["gdrive"]), patch.object(save, "_writable", return_value=False):
+    with patch.object(actions_tool, "_stores_for", return_value=[]):
         assert "files_save_report" not in [s["toolSpec"]["name"] for s in tools.specs(ctx())]
+
+
+def test_a_read_only_connection_gets_a_reconnect_message_not_a_missing_tool(monkeypatch):
+    report()
+    with patch.object(actions_tool, "_stores_for", return_value=["gdrive"]), patch.object(save, "_writable", return_value=False):
+        assert "files_save_report" in [s["toolSpec"]["name"] for s in tools.specs(ctx())]
+        out, ok = tools.execute("files_save_report", {"store": "gdrive"}, ctx())
+    assert not ok and "read access only" in out["error"] and "connect it again" in out["error"]
 
 
 def test_a_card_is_made_for_the_newest_file_of_this_chat_and_nothing_is_uploaded(both):

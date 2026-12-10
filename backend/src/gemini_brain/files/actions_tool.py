@@ -165,6 +165,8 @@ def check_bills(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
     start, end = bills.books_range(entries, today)
     deadline = ctx.call_deadline()
     scan = scan_bills(org, start, end, subject=ctx.subject, deadline=deadline)
+    # By file name, so the later of two copies is the one called the duplicate, whatever order the store listed.
+    entries = sorted(entries, key=lambda e: str(e.get("filename") or "").lower())
     rows = bills.judge(entries, scan.bills)
     out: Dict[str, Any] = {
         "folder": folder, "organization_id": org, "books_from": start.isoformat(), "books_to": end.isoformat(),
