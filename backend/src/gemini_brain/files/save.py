@@ -48,11 +48,12 @@ def _writable(store: str, user_id: Any) -> bool:
 
 
 def stores_for(ctx: Any) -> List[str]:
-    """The connected stores the person gave the write permission to."""
+    """The connected stores, when saving is switched on. A store with read-only access is still listed: the tool then
+    tells the person to reconnect, instead of vanishing and leaving the model to guess."""
     if not enabled():
         return []
     from gemini_brain.files import actions_tool
-    return [s for s in actions_tool._stores_for(ctx) if _writable(s, ctx.user_id)]
+    return actions_tool._stores_for(ctx)
 
 
 def offered(ctx: Any) -> bool:
@@ -101,6 +102,9 @@ def prepare(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
     store = str(params.get("store") or "").strip().lower()
     if store not in stores_for(ctx):
         raise ToolInputError("store must be one of: " + ", ".join(stores_for(ctx)))
+    if not _writable(store, ctx.user_id):
+        raise ToolInputError(f"{STORE_WORDS[store]} is connected with read access only. Tell the person to disconnect "
+                             f"{STORE_WORDS[store]} (folder icon) and connect it again, and allow saving files; then ask again.")
     rec = _artifact(params, ctx)
     folder_ref: Optional[Dict[str, Any]] = None
     folder_name, warnings = "Accutax AI Reports", []
