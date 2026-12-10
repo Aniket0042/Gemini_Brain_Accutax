@@ -42,7 +42,8 @@ TOOL_LABEL = {"query_metrics": "Looked up figures", "list_documents": "Listed do
               "outlook_export_attachments": "Prepared a ZIP of Outlook attachments",
               "sharepoint_search_files": "Searched SharePoint", "sharepoint_list_folder": "Listed a SharePoint folder",
               "sharepoint_read_file": "Read a SharePoint file", "drive_search_files": "Searched Google Drive",
-              "drive_read_file": "Read a Google Drive file"}
+              "drive_read_file": "Read a Google Drive file",
+              "files_check_bills": "Checked a folder of bills against the books"}
 MAX_FIELD_EXAMPLES = 6
 
 

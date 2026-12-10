@@ -51,6 +51,7 @@ _STEP = {
     "sharepoint_read_file": "Reading a SharePoint file",
     "drive_search_files": "Searching your Google Drive",
     "drive_read_file": "Reading a Google Drive file",
+    "files_check_bills": "Checking the bills in a folder against your books",
 }
 
 #: query_metrics views, as a person would name them ("Pulling your profit and loss").
