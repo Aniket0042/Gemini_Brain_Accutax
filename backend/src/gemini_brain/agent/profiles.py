@@ -109,7 +109,7 @@ _PROFILES: Tuple[AgentProfile, ...] = (
                          "outlook_draft_email", "outlook_organize_mail", "outlook_export_attachments",
                          "sharepoint_search_files", "sharepoint_list_folder", "sharepoint_read_file",
                          "drive_search_files", "drive_read_file", "files_check_bills",
-                         "files_reconcile_statement", "files_draft_bill"}),
+                         "files_reconcile_statement", "files_draft_bill", "files_save_report"}),
         instructions=(
             "You are the AP / Bills Agent. Your job is supplier bills: spend and balances by supplier, duplicates, odd "
             "bills, and checking an uploaded bill or statement against the books. For totals by supplier (top vendors, "
@@ -168,6 +168,7 @@ _PROFILES: Tuple[AgentProfile, ...] = (
               ("files_check_bills", "Check a folder of bills against the books", False),
               ("files_reconcile_statement", "Reconcile a supplier statement with the books", False),
               ("files_draft_bill", "Prepare a draft bill from a file", False),
+              ("files_save_report", "Prepare saving a report to your files", False),
               ("read_inbox_document", "Read an inbox document", False),
               ("search_vat_kb", "Check the FTA rules behind the findings", False)),
         routines=("Check every uploaded bill", "Weekly duplicate scan"),

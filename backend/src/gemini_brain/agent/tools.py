@@ -199,6 +199,9 @@ def specs(ctx: ToolContext) -> List[Dict[str, Any]]:
     from gemini_brain.files import actions_tool as file_actions
     if file_actions.offered(ctx):
         out += file_actions.specs(ctx)
+    from gemini_brain.files import save as file_save
+    if file_save.offered(ctx):
+        out.append(file_save.spec(ctx))
     if ctx.document_ids:
         out.append(READ_DOCUMENT_SPEC)
     if ctx.write_actions:
@@ -306,6 +309,13 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
             if not file_actions.offered(ctx):
                 return {"error": "No file store is connected in this chat. Tell the person to connect SharePoint or Google Drive first."}, False
             res = file_actions.run(name, params, ctx)
+            return res, "error" not in res
+        if name == "files_save_report":
+            from gemini_brain.files import save as file_save
+            if not file_save.offered(ctx):
+                return {"error": "Saving to a file store is not available here. The person must connect SharePoint or "
+                                 "Google Drive again and allow saving files."}, False
+            res = file_save.run(name, params, ctx)
             return res, "error" not in res
         if name in WRITE_RUNNERS:
             import importlib

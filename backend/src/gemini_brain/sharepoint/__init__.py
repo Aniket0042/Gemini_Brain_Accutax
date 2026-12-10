@@ -25,8 +25,12 @@ LABEL = "SharePoint"
 KEY = "sharepoint"
 
 
+SAVE_SCOPES = ("Files.ReadWrite.All", "Sites.Read.All")
+
+
 def requested_scopes() -> List[str]:
-    return [*BASE_SCOPES, *FILE_SCOPES]
+    """Read only, or (FILE_SAVE_ENABLED) read and write: the person's files can then receive a saved report."""
+    return [*BASE_SCOPES, *(SAVE_SCOPES if settings.file_save_enabled else FILE_SCOPES)]
 
 
 def normalize_scopes(raw: Iterable[str] | str | None) -> List[str]:
@@ -35,7 +39,13 @@ def normalize_scopes(raw: Iterable[str] | str | None) -> List[str]:
 
 
 def can_read(record) -> bool:
-    return "files.read.all" in normalize_scopes((record or {}).get("scope"))
+    have = normalize_scopes((record or {}).get("scope"))
+    return "files.read.all" in have or "files.readwrite.all" in have
+
+
+def can_write(record) -> bool:
+    """Whether a stored sign-in allows saving a file (it was connected with Files.ReadWrite.All)."""
+    return "files.readwrite.all" in normalize_scopes((record or {}).get("scope"))
 
 
 def client_id() -> str:

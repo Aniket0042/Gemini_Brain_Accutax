@@ -243,6 +243,18 @@ def get(artifact_id: str, *, now: Optional[float] = None) -> Optional[ArtifactRe
         return rec
 
 
+def list_for_session(user_id: int, session_id: Optional[str], *, now: Optional[float] = None) -> List[ArtifactRecord]:
+    """The live files this person's chat made, newest first. Empty with no session id."""
+    if not session_id:
+        return []
+    out: List[ArtifactRecord] = []
+    for path in _dir().glob(f"*{_META_SUFFIX}"):
+        rec = get(path.name[: -len(_META_SUFFIX)], now=now)
+        if rec is not None and rec.session_id == session_id and int(rec.user_id) == int(user_id):
+            out.append(rec)
+    return sorted(out, key=lambda r: r.created_at, reverse=True)
+
+
 def read_content(rec: ArtifactRecord) -> bytes:
     return Path(rec.path).read_bytes()
 

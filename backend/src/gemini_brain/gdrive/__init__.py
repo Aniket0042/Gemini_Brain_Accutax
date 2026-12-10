@@ -25,12 +25,20 @@ LABEL = "Google Drive"
 KEY = "gdrive"
 
 
+SAVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+
+
 def requested_scope() -> str:
-    return READ_SCOPE
+    """Read only, or (FILE_SAVE_ENABLED) also drive.file: only files this app creates, for a saved report."""
+    return f"{READ_SCOPE} {SAVE_SCOPE}" if settings.file_save_enabled else READ_SCOPE
 
 
 def can_read(record) -> bool:
     return READ_SCOPE in str((record or {}).get("scope") or "").split()
+
+
+def can_write(record) -> bool:
+    return SAVE_SCOPE in str((record or {}).get("scope") or "").split()
 
 
 def client_id() -> str:

@@ -52,6 +52,9 @@ def _card(action: pending.PendingAction) -> Dict[str, Any]:
     from gemini_brain.outlook import actions as outlook_actions
     if action.kind in outlook_actions.KINDS:
         return {"block": outlook_actions.card(action)}
+    from gemini_brain.files import save as file_save
+    if action.kind == file_save.KIND:
+        return {"block": file_save.card(action)}
     from gemini_brain.invoicing.blocks import card
     return {"block": card(action)}
 
@@ -89,6 +92,16 @@ async def confirm_action(action_id: str, payload: ConfirmRequest,
         except pending.ActionStateError as e:
             raise _state_error(e) from None
         return _card(done)
+    from gemini_brain.files import save as file_save
+    if action.kind == file_save.KIND:  # saves a file to the person's own SharePoint / Drive, not Accutax
+        if not file_save.enabled():
+            raise HTTPException(403, "Saving files is not switched on.")
+        try:
+            done = await asyncio.to_thread(file_save.confirm, action.id, user_id=current_user.user_id,
+                                           organization_id=action.organization_id, expected_version=payload.version)
+        except pending.ActionStateError as e:
+            raise _state_error(e) from None
+        return _card(done)
     if not actions.enabled_for(current_user.user_id, current_user.email):
         raise HTTPException(403, "Saving drafts from chat is not switched on for you.")
     credential = AccutaxCredential.of(current_user.accutax_token)
@@ -111,7 +124,7 @@ def discard_action(action_id: str, current_user: CurrentUser = Depends(get_curre
     try:
         from gemini_brain.gmail import actions as gmail_actions
         from gemini_brain.outlook import actions as outlook_actions
-        if action.kind in gmail_actions.KINDS or action.kind in outlook_actions.KINDS:
+        if action.kind in gmail_actions.KINDS or action.kind in outlook_actions.KINDS or action.kind == "file_save":
             return _card(pending.discard(action.id, user_id=current_user.user_id))
         return _card(confirm.discard(action.id, user_id=current_user.user_id))
     except pending.ActionStateError as e:

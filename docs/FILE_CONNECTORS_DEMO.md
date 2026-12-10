@@ -106,3 +106,8 @@ Details: `FILE_ACTIONS_PLAN.md`. Use the AP / Bills agent, one organization sele
 | 15 | Create a bill from the Falcon invoice (already booked). | Refused: already in the books |
 
 Test 13 and 14 need `files_draft_bill` named in `AI_WRITE_TOOLS` in the server `.env` (it is off by default), and the supplier must exist in Accutax.
+
+| 16 | Make a PDF of the VAT summary, then: Save it to my Google Drive. | A card: file name, folder "Accutax AI Reports", Save button. After the click: saved, with an Open link |
+| 17 | Save it to SharePoint in the folder Finance Reports. | Same card with that folder; the file appears there |
+
+Tests 16 and 17 need `FILE_SAVE_ENABLED=true`, the extra permissions in Entra and Google, and a fresh Connect (disconnect first).

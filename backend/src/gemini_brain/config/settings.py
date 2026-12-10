@@ -288,6 +288,15 @@ class GeminiBrainSettings(BaseSettings):
     sharepoint_token_dir: str = Field(
         default="", description="Directory for encrypted SharePoint tokens. Empty = a sharepoint folder next to the Outlook one."
     )
+    file_save_enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets the agent save a report made in chat to the person's SharePoint, OneDrive or Google Drive, after they "
+            "click a card. Asks for write permissions at sign-in: Google drive.file (only files the app creates, saved "
+            "in an 'Accutax AI Reports' folder) and Microsoft Files.ReadWrite.All (needs admin consent in the Entra "
+            "app). Connections made before it was switched on must be reconnected. Needs the connectors above."
+        ),
+    )
     gdrive_enabled: bool = Field(
         default=False,
         description=(
