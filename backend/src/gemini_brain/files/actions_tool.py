@@ -12,7 +12,7 @@ import time
 from typing import Any, Dict, List, Tuple
 
 from gemini_brain.config.settings import settings
-from gemini_brain.files import MAX_READ_PER_CALL, MAX_RESULTS, UNTRUSTED, bills, reading
+from gemini_brain.files import MAX_READ_PER_CALL, MAX_RESULTS, UNTRUSTED, bills, reading, statement
 from gemini_brain.gmail import tool as gmail_tool
 from gemini_brain.semantic import periods
 from gemini_brain.semantic.catalog import ToolInputError
@@ -27,6 +27,10 @@ STORES = ("sharepoint", "gdrive")
 STORE_WORDS = {"sharepoint": "SharePoint or OneDrive", "gdrive": "Google Drive"}
 
 CHECK_BILLS = "files_check_bills"
+RECONCILE = "files_reconcile_statement"
+SHEET_TYPES = (".xlsx", ".xlsm", ".csv")
+#: Rows of each list shown to the model; the counts and totals always cover every row.
+LIST_CAP = 60
 
 
 def _module(store: str):
@@ -47,7 +51,34 @@ def specs(ctx: Any) -> List[Dict[str, Any]]:
     if not stores:
         return []
     where = " or ".join(STORE_WORDS[s] for s in stores)
-    return [{"toolSpec": {
+    return [_check_spec(stores, where), _reconcile_spec(stores)]
+
+
+def _reconcile_spec(stores: List[str]) -> Dict[str, Any]:
+    return {"toolSpec": {
+        "name": RECONCILE,
+        "description": (
+            "Reconcile a supplier's statement stored in the person's connected file store with the supplier's bills "
+            "in the books (read only). Reads the statement (PDF, Excel or CSV) and gives, worked out in code: the "
+            "statement invoices matched with booked bills (with any difference), the invoices only on the statement "
+            "(not in the books), the booked bills the statement does not list, the payments and credits on it, and "
+            "the totals. Give the statement's file_id. Excel and CSV statements need supplier (the supplier's name); "
+            "a PDF names its own supplier. Copy the tables and totals; never match or add up lines yourself."),
+        "inputSchema": {"json": {
+            "type": "object",
+            "properties": {
+                "store": {"type": "string", "enum": stores, "description": "Which connected store the file is in."},
+                "file_id": {"type": "string", "description": "The statement's file_id."},
+                "supplier": {"type": "string", "description": "The supplier's name as in the books. Needed for Excel and CSV."},
+                "organization_id": {"type": "integer", "description": "The organization whose books to compare with."},
+            },
+            "required": ["store", "file_id"],
+        }},
+    }}
+
+
+def _check_spec(stores: List[str], where: str) -> Dict[str, Any]:
+    return {"toolSpec": {
         "name": CHECK_BILLS,
         "description": (
             f"Check the bills in a folder of the person's connected {where} against the bills in the books (read only). "
@@ -68,7 +99,7 @@ def specs(ctx: Any) -> List[Dict[str, Any]]:
             },
             "required": ["store"],
         }},
-    }}]
+    }}
 
 
 def _organization(params: Dict[str, Any], ctx: Any) -> int:
@@ -153,7 +184,75 @@ def check_bills(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
     return out
 
 
-RUNNERS = {CHECK_BILLS: check_bills}
+def _capped(rows: List[Any]) -> Dict[str, Any]:
+    return {"rows": rows[:LIST_CAP], "count": len(rows), **({"shown": LIST_CAP} if len(rows) > LIST_CAP else {})}
+
+
+def reconcile_statement(params: Dict[str, Any], ctx: Any) -> Dict[str, Any]:
+    from gemini_brain.uploads import store as upload_store
+
+    store = params.get("store")
+    if store not in _stores_for(ctx):
+        raise ToolInputError(f"store must be one of {_stores_for(ctx)}")
+    short = str(params.get("file_id") or "").strip()
+    if not short:
+        raise ToolInputError("Give the statement's file_id from a search or folder listing.")
+    org = _organization(params, ctx)
+    _, client, st = _module(store)
+    ref = st.ids.resolve(ctx.user_id, short)
+    try:
+        content, name = client.download(ctx.user_id, ref)
+    except reading.NotReadable as e:
+        return {"error": e.note}
+    supplier = str(params.get("supplier") or "").strip()
+    closing = None
+    if name.lower().endswith(SHEET_TYPES):
+        parsed = statement.sheet_lines(content, name)
+        if parsed.get("note"):
+            return {"error": parsed["note"]}
+        lines, closing = parsed["lines"], parsed.get("closing_balance")
+    else:
+        try:
+            read = gmail_tool.read_file_bytes(content, {"number": 1, "filename": name}, ctx, statement.MAX_LINES)
+        except upload_store.DailyLimitReached:
+            raise ToolInputError("The daily page limit for reading files is reached. Tell the person; try tomorrow.") from None
+        if not read.get("read"):
+            return {"error": read.get("note") or "The statement could not be read. Tell the person."}
+        fields = read.get("fields") or {}
+        if fields.get("document_type") != "statement" and not read.get("statement_lines"):
+            return {"error": "This file is not a statement (it reads as a different document). Tell the person."}
+        lines = statement.clean_lines(read.get("statement_lines") or [])
+        closing = fields.get("closing_balance")
+        supplier = supplier or str(fields.get("vendor_name") or "").strip()
+    if not lines:
+        return {"error": "No statement lines could be read from this file. Tell the person; never guess them."}
+    if not supplier:
+        raise ToolInputError("The statement does not name its supplier: ask the person who the supplier is and give supplier.")
+    today = periods.today_in(settings.report_timezone)
+    start, end = statement.period(lines, today)
+    scan = scan_bills(org, start, end, subject=ctx.subject, deadline=ctx.call_deadline())
+    result = statement.reconcile(lines, scan.bills, supplier)
+    out: Dict[str, Any] = {
+        "file": name, "supplier": supplier, "organization_id": org, "statement_lines": len(lines),
+        "statement_closing_balance": closing, "books_from": start.isoformat(), "books_to": end.isoformat(),
+        "totals": result["totals"], "bills_of_this_supplier_in_books": result["books_bills_for_supplier"],
+        "matched": _capped(result["matched"]), "only_on_statement": _capped(result["only_on_statement"]),
+        "only_in_books": _capped(result["only_in_books"]), "credits": _capped(result["credits"]),
+        "note": ("Matching and totals are worked out in code: copy them. invoice_gap is the invoices only on the "
+                 "statement less the bills only in the books; it is not the supplier's balance, because payments are "
+                 "not matched. Report every difference."),
+        "untrusted": UNTRUSTED,
+    }
+    if result["books_bills_for_supplier"] == 0:
+        out["warning"] = ("No bills of this supplier were found in the books for these dates: check the supplier's "
+                          "name as it is in the books before telling the person every invoice is missing.")
+    if not scan.complete:
+        out["books_incomplete"] = (f"The books could not be listed in full ({scan.why_incomplete}). A missing invoice "
+                                   "may be wrong: say so.")
+    return out
+
+
+RUNNERS = {CHECK_BILLS: check_bills, RECONCILE: reconcile_statement}
 NAMES = frozenset(RUNNERS)
 
 

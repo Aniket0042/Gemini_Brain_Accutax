@@ -22,6 +22,7 @@ from typing import Any, Callable, Dict, Optional
 from gemini_brain.accutax_api.client import AccutaxApiError, AccutaxClient, AccutaxCredential, client_for
 from gemini_brain.actions import audit as action_audit
 from gemini_brain.actions import pending
+from gemini_brain.billing import KIND as BILL_KIND
 from gemini_brain.invoicing import blocks, customer, draft, existing, finalise, lookups
 
 logger = logging.getLogger("gemini_brain.invoicing.confirm")
@@ -89,7 +90,19 @@ def _create_customer(client: AccutaxClient, action: pending.PendingAction) -> Di
     return {"customer_id": record.get("id"), "name": action.payload["base"]["name"]}
 
 
+def _create_bill(client: AccutaxClient, action: pending.PendingAction) -> Dict[str, Any]:
+    """POST expense/create with is_draft true: a draft supplier bill, never a posted one."""
+    if action.payload.get("is_draft") is not True or action.payload.get("expense_type") != "BILL":
+        raise existing.DocumentError("This bill draft is not in the expected form, so it was not saved.")
+    record = lookups.unwrap(client.post("expense/create", action.payload))
+    record = record if isinstance(record, dict) else {}
+    record_id = record.get("id")
+    return {"record_id": record_id, "number": action.payload.get("receipt_number") or "",
+            "url": blocks.bill_url(record_id)}
+
+
 _RUNNERS: Dict[str, Callable[[AccutaxClient, pending.PendingAction], Dict[str, Any]]] = {
+    BILL_KIND: _create_bill,
     draft.KIND: _create_document,
     draft.UPDATE_KIND: _update_document,
     customer.KIND: _create_customer,

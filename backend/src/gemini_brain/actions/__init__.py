@@ -15,9 +15,9 @@ from gemini_brain.config.settings import settings
 
 #: Every write tool the assistant has. A tool not listed here is never treated as a write tool.
 WRITE_TOOLS: FrozenSet[str] = frozenset({"draft_sales_document", "copy_sales_document", "create_customer",
-                                         "finalise_sales_invoice"})
-#: Tools that change the books. Never on by default: AI_WRITE_TOOLS must name them.
-OPT_IN_TOOLS: FrozenSet[str] = frozenset({"finalise_sales_invoice"})
+                                         "finalise_sales_invoice", "files_draft_bill"})
+#: Tools that change the books or draft from outside files. Never on by default: AI_WRITE_TOOLS must name them.
+OPT_IN_TOOLS: FrozenSet[str] = frozenset({"finalise_sales_invoice", "files_draft_bill"})
 
 
 def _listed(raw: str) -> set:

@@ -23,9 +23,21 @@ def record_url(record_id: Any) -> str:
         return ""
 
 
-#: The block type of each kind of pending action.
+BILL_PATH = "/expenses/edit-expense/{id}"
+
+
+def bill_url(record_id: Any) -> str:
+    base = (settings.accutax_app_url or "").rstrip("/")
+    try:
+        return f"{base}{BILL_PATH.format(id=int(record_id))}" if base and record_id not in (None, "") else ""
+    except (TypeError, ValueError):
+        return ""
+
+
+#: The block type of each kind of pending action (a bill draft uses the sales-document card, with supplier wording).
 BLOCK_TYPES = {"sales_document": "sales_document_draft", "sales_document_update": "sales_document_draft",
-               "customer": "customer_draft", "sales_document_finalise": "finalise_draft"}
+               "customer": "customer_draft", "sales_document_finalise": "finalise_draft",
+               "purchase_bill": "sales_document_draft"}
 
 
 def card(action: PendingAction) -> Dict[str, Any]:
@@ -43,5 +55,5 @@ def _text(action: PendingAction) -> str:
         return f"Finalise invoice {v.get('number', '')}: total {v.get('currency', '')} {v.get('total', '')}".strip()
     if v.get("kind") == "customer":
         return f"New customer {v.get('name', '')}".strip()
-    who = (v.get("customer") or {}).get("name") or "the customer"
+    who = (v.get("customer") or {}).get("name") or ("the supplier" if v.get("document_type") == "BILL" else "the customer")
     return f"{v.get('document_label', 'Draft')} for {who}: total {v.get('currency', '')} {v.get('total', '')}".strip()

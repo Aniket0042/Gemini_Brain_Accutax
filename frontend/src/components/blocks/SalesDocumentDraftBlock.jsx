@@ -62,7 +62,7 @@ export function SalesDocumentDraftBlock({ block, token }) {
     <section className={`sd-card sd-status-${status}`} aria-label={`${v.document_label} draft`}>
       <header className="sd-head">
         <h3 className="sd-title"><FileText size={15} aria-hidden="true" />{isUpdate ? `Change to ${v.document_label.toLowerCase()} ${v.number}` : `${v.document_label} draft`}</h3>
-        {v.number && !isUpdate && <span className="sd-sub">{status === 'done' ? '' : 'Suggested no. '}{card.result?.number || v.number}</span>}
+        {v.number && !isUpdate && <span className="sd-sub">{status === 'done' ? '' : (v.number_label || 'Suggested no. ')}{card.result?.number || v.number}</span>}
         {statusText && <span className={`sd-badge sd-badge-${status}`}>{status === 'done' && <Check size={12} aria-hidden="true" />}{statusText}</span>}
       </header>
 
@@ -78,9 +78,9 @@ export function SalesDocumentDraftBlock({ block, token }) {
 
       <dl className="sd-meta">
         {v.organization?.name && <div><dt>Organization</dt><dd>{v.organization.name}</dd></div>}
-        <div><dt>Customer</dt><dd>{v.customer?.name}{v.customer?.trn ? <span className="sd-faint"> · TRN {v.customer.trn}</span> : null}</dd></div>
+        <div><dt>{v.party_label || 'Customer'}</dt><dd>{v.customer?.name}{v.customer?.trn ? <span className="sd-faint"> · TRN {v.customer.trn}</span> : null}</dd></div>
         <div><dt>Date</dt><dd>{formatDay(v.date)}</dd></div>
-        <div><dt>{v.due_label || 'Due'}</dt><dd>{formatDay(v.due_date)}</dd></div>
+        {v.due_date && <div><dt>{v.due_label || 'Due'}</dt><dd>{formatDay(v.due_date)}</dd></div>}
         <div><dt>Currency</dt><dd>{v.currency}</dd></div>
       </dl>
 

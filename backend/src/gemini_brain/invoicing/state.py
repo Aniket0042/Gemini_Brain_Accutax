@@ -14,9 +14,10 @@ from gemini_brain.invoicing import draft
 
 MAX_LINES = 8
 _WHAT = {draft.KIND: "{type}", draft.UPDATE_KIND: "Change to a saved {type}", "customer": "New customer",
-         "sales_document_finalise": "Finalising of an invoice"}
+         "sales_document_finalise": "Finalising of an invoice", "purchase_bill": "Draft supplier bill from a file"}
 _DONE = {draft.KIND: "saved in Accutax as a draft", draft.UPDATE_KIND: "saved in Accutax",
-         "customer": "created in Accutax", "sales_document_finalise": "done: the invoice is posted to the books"}
+         "customer": "created in Accutax", "sales_document_finalise": "done: the invoice is posted to the books",
+         "purchase_bill": "saved in Accutax as a draft bill"}
 
 
 def describe(ctx: Any) -> str:
