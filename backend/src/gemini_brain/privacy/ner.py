@@ -188,10 +188,19 @@ def _trim(text: str, start: int, end: int) -> Optional[tuple]:
     return (s, e) if e > s else None
 
 
+#: Places and products people name when they ask for a file to be read or saved ("save it to my Google Drive"). They
+#: follow a cue word ("to") so they looked like a party, and the model then saw a placeholder and asked which store.
+FILE_STORES = {"google drive", "gdrive", "g drive", "sharepoint", "share point", "onedrive", "one drive",
+               "microsoft sharepoint", "microsoft onedrive", "google docs", "google sheets", "google workspace",
+               "microsoft teams", "microsoft excel", "microsoft word", "google drive folder", "sharepoint site"}
+
+
 def _plausible(name: str) -> bool:
     """True when `name` can be a person's or company's name, not a term, place, month or report word."""
     words = name.split()
     if not words or len(name) < 3:
+        return False
+    if " ".join(w.strip(".,;:'\"") for w in words).casefold() in FILE_STORES:
         return False
     if any(ch.isdigit() for ch in name) or any(ch in name for ch in "@[]_/\\#%$:=<>{}|"):
         return False

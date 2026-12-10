@@ -216,3 +216,10 @@ def test_agent_leaves_an_ordinary_question_as_written(monkeypatch, agent):  # no
     loop.run_agent(q, ORGS, META)
     sent = json.loads(_all_sent_text())
     assert sent[0]["messages"][-1]["content"][0]["text"] == q
+
+
+def test_file_stores_named_in_a_request_are_not_taken_for_a_party():
+    for q in ("Save that PDF to my Google Drive.", "Save the same PDF to my SharePoint folder statement",
+              "Save it to my OneDrive", "Upload the report to Google Drive"):
+        assert [q[f.start:f.end] for f in ner.find(q)] == [], q
+    assert [q for q in ("Pay Google Ireland Ltd", ) if ner.find(q)], "a real company name is still found"
