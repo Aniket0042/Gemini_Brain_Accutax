@@ -626,6 +626,11 @@ _STATUS_WORDS = {"from_books": "From books", "approximate": "Approximate", "not_
 
 def export_rows(data: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The rows a file or chart is built from: the figure-tool result with the most rows, with plain column names."""
+    from gemini_brain.files import export as file_export
+    for item in reversed(list(data or [])):   # a file check or statement result is what the person means by "that"
+        mine = file_export.rows_of(item.get("tool"), item.get("result") or {})
+        if mine:
+            return mine
     best: List[Dict[str, Any]] = []
     for item in data or []:
         result = item.get("result") or {}
