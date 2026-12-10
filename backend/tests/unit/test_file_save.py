@@ -117,30 +117,46 @@ def test_confirm_saves_to_google_drive_once(both):
         assert up.call_count == 1
 
 
-def test_sharepoint_uses_the_named_folder_or_the_default_one(both):
+def test_sharepoint_always_uses_the_report_folder_in_onedrive(both):
     report()
-    ref = {"d": "D1", "i": "I1", "f": True, "name": "Reports 2026"}
-    c = ctx()
-    with patch("gemini_brain.sharepoint.store.ids.resolve", return_value=ref):
-        out, ok = tools.execute("files_save_report", {"store": "sharepoint", "folder_id": "sp_abc"}, c)
-    assert ok and out["folder"] == "Reports 2026"
-    with patch.object(sp_up, "upload", return_value={"name": "VAT_report.pdf", "web_url": "https://sp/x"}) as up:
-        done = save.confirm(out["action_id"], user_id=501, organization_id=24)
-    assert done.status == "done" and up.call_args.args[1] == ref and done.result["open_url"] == "https://sp/x"
-    out2, _ = tools.execute("files_save_report", {"store": "sharepoint"}, ctx())
+    out, ok = tools.execute("files_save_report", {"store": "sharepoint"}, ctx())
+    assert ok and out["folder"] == "Accutax AI Reports"
     with patch.object(sp_up, "default_folder", return_value={"d": "D", "i": "R", "name": "Accutax AI Reports", "web": "https://sp/r"}), \
-            patch.object(sp_up, "upload", return_value={"name": "VAT_report.pdf", "web_url": ""}) as up:
-        done = save.confirm(out2["action_id"], user_id=501, organization_id=24)
-    assert done.status == "done" and done.result["open_url"] == "https://sp/r" and up.call_args.args[1]["i"] == "R"
+            patch.object(sp_up, "upload", return_value={"name": "VAT_report.pdf", "web_url": "https://sp/x"}) as up:
+        done = save.confirm(out["action_id"], user_id=501, organization_id=24)
+    assert done.status == "done" and up.call_args.args[1]["i"] == "R" and done.result["open_url"] == "https://sp/x"
 
 
-def test_a_folder_that_is_a_file_is_refused_and_gdrive_ignores_folder_ids_with_a_warning(both):
+def test_a_named_folder_is_not_used_and_the_card_says_so(both):
     report()
-    with patch("gemini_brain.sharepoint.store.ids.resolve", return_value={"d": "D", "i": "I", "f": False}):
-        out, ok = tools.execute("files_save_report", {"store": "sharepoint", "folder_id": "sp_f"}, ctx())
-    assert not ok and "not a folder" in out["error"]
-    out, ok = tools.execute("files_save_report", {"store": "gdrive", "folder_id": "x"}, ctx())
-    assert ok and "only lets this app use a folder it made" in out["warnings"][0]
+    for store in ("sharepoint", "gdrive"):
+        out, ok = tools.execute("files_save_report", {"store": store, "folder_id": "sp_whatever"}, ctx())
+        assert ok and out["folder"] == "Accutax AI Reports" and "always saved" in out["warnings"][0]
+
+
+def test_store_spellings_are_accepted_and_a_lone_store_needs_no_answer(both):
+    report()
+    for word, label in (("Google Drive", "Google Drive"), ("gdrive", "Google Drive"), ("OneDrive", "SharePoint / OneDrive")):
+        out, ok = tools.execute("files_save_report", {"store": word}, ctx())
+        assert ok and out["where"] == label, word
+    out, ok = tools.execute("files_save_report", {}, ctx())          # two stores connected, none named
+    assert not ok and "Ask the person once" in out["error"]
+    with patch.object(actions_tool, "_stores_for", return_value=["gdrive"]):
+        out, ok = tools.execute("files_save_report", {}, ctx())
+        assert ok and out["where"] == "Google Drive"
+        spec = [s for s in tools.specs(ctx()) if s["toolSpec"]["name"] == "files_save_report"][0]
+        assert spec["toolSpec"]["inputSchema"]["json"]["required"] == []
+
+
+def test_a_vague_request_name_becomes_a_dated_file_name(both):
+    rec = report("pdf-of-that.pdf")
+    assert save.save_name(rec).startswith("Accutax_report_") and save.save_name(rec).endswith(".pdf")
+    assert save.save_name(report("VAT_summary_Nov.pdf")) == "VAT_summary_Nov.pdf"
+    out, _ = tools.execute("files_save_report", {"store": "gdrive"}, ctx())
+    with patch.object(gd_up, "ensure_folder", return_value={"id": "F1"}), \
+            patch.object(gd_up, "upload", return_value={"name": "x", "webViewLink": "l"}) as up:
+        save.confirm(out["action_id"], user_id=501, organization_id=24)
+    assert up.call_args.args[1].startswith("Accutax_report_") or up.call_args.args[1] == "VAT_summary_Nov.pdf"
 
 
 def test_a_failed_upload_can_be_tried_again_and_says_nothing_was_saved(both):
