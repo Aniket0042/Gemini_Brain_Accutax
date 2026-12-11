@@ -5,6 +5,11 @@
 # is an Expense account with sub-type "Cost of Sales". The account join also
 # matches on organization, so a line posted to another tenant's account drops out.
 #
+# transaction_date is cast to timestamptz here because Cube compares time dimensions
+# against timestamptz parameters. Against the raw date column Postgres estimates 1 row
+# for the range, picks a nested loop over journal_entry_lines and the query runs past
+# the 20 s timeout for several organizations. With the cast it takes about 0.2 s.
+#
 # No curly braces in SQL literals: Cube's YAML reads {...} as a member reference.
 cubes:
   - name: gl_lines
@@ -14,7 +19,7 @@ cubes:
       SELECT l.id               AS line_id,
              j.id               AS journal_id,
              j.organization_id  AS organization_id,
-             j.transaction_date AS transaction_date,
+             j.transaction_date::timestamptz AS transaction_date,
              j.source_type      AS source_type,
              j.journal_number   AS journal_number,
              j.reference_number AS reference_number,
