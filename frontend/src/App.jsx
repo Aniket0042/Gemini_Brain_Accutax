@@ -18,7 +18,7 @@ import { dismissedKeys } from './services/findings';
 import { UsageModal } from './components/UsageModal';
 import { worstOwner, CreditStrip } from './components/UsageMeter';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
-import { ConnectorsModal } from './components/ConnectorsModal';
+import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
 import { clearUploadBlobs } from './services/uploadBlobs';
 import { FilePreviewPanel, ImageLightbox } from './components/FilePreview';
@@ -506,8 +506,10 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const [usage, setUsage] = useState(null);
   const [showUsage, setShowUsage] = useState(false);
   // Gmail (read only): the popup, the status, and the result Google's sign-in came back with (?gmail=…).
-  // One connectors screen for mail and files: '' closed, 'list' the list, or a connector key to open its page.
-  const [connectors, setConnectors] = useState('');
+  // The Connectors page (page === 'connectors'), opened from the composer's + menu. connectorFirst is the connector
+  // to show first (after a sign-in returned), or '' for the list.
+  const [connectorFirst, setConnectorFirst] = useState('');
+  const openConnectors = (key = '') => { setConnectorFirst(key); setPage('connectors'); };
   const [gmailStatus, setGmailStatus] = useState({ available: false, connected: false });
   const [gmailNotice, setGmailNotice] = useState('');
   // Outlook: the same, for Microsoft's sign-in (?outlook=…).
@@ -526,7 +528,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     const label = which === 'gdrive' ? 'Google Drive' : 'SharePoint';
     const message = params.get(`${which}_message`) || '';
     setFilesNotice(params.get(which) === 'connected' ? `${label} is connected.` : message || `${label} was not connected.`);
-    setConnectors(which);
+    setConnectorFirst(which);
+    setPage('connectors');
     params.delete(which);
     params.delete(`${which}_message`);
     const rest = params.toString();
@@ -538,7 +541,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     if (!result) return;
     const message = params.get('outlook_message') || '';
     setOutlookNotice(result === 'connected' ? 'Outlook is connected.' : message || 'Outlook was not connected.');
-    setConnectors('outlook');
+    setConnectorFirst('outlook');
+    setPage('connectors');
     params.delete('outlook');
     params.delete('outlook_message');
     const rest = params.toString();
@@ -550,7 +554,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     if (!result) return;
     const message = params.get('gmail_message') || '';
     setGmailNotice(result === 'connected' ? 'Gmail is connected.' : message || 'Gmail was not connected.');
-    setConnectors('gmail');
+    setConnectorFirst('gmail');
+    setPage('connectors');
     params.delete('gmail');
     params.delete('gmail_message');
     const rest = params.toString();
@@ -1544,6 +1549,12 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     } catch { /* ignore */ }
   };
 
+  // The stores the composer's + menu lists, in the order the Connectors page shows them.
+  const connectorStatuses = { gmail: gmailStatus, outlook: outlookStatus, sharepoint: filesStatus.sharepoint, gdrive: filesStatus.gdrive };
+  const connectorList = Object.entries(CONNECTORS)
+    .filter(([key]) => connectorStatuses[key]?.available)
+    .map(([key, c]) => ({ key, name: c.name, Logo: c.Logo, connected: !!connectorStatuses[key]?.connected }));
+
   const handleSubmitQuery = async (typedText, overrides = {}) => {
     // A card number is removed here, so it is never shown in the chat, kept in this browser or sent.
     const { text: cleanText, cards: cardsRemoved } = dropCards(typedText);
@@ -2062,14 +2073,25 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenUsage={() => setShowUsage(true)}
           onOpenBots={handleOpenBots}
           botsUnreadCount={botInbox.unread_count || 0}
-          onOpenConnectors={gmailStatus.available || outlookStatus.available || filesStatus.sharepoint.available || filesStatus.gdrive.available
-            ? () => setConnectors('list') : undefined}
-          connectorsConnected={!!(gmailStatus.connected || outlookStatus.connected || filesStatus.sharepoint.connected || filesStatus.gdrive.connected)}
         />
         {page !== 'chat' ? (
           <div className="main-stage">
             <div style={styles.chatScrollArea}>
-              {page === 'new' ? (
+              {page === 'connectors' ? (
+                <ConnectorsModal
+                  asPage
+                  open={connectorFirst}
+                  token={currentUser?.authenticated || ''}
+                  statuses={{ gmail: gmailStatus, outlook: outlookStatus, sharepoint: filesStatus.sharepoint, gdrive: filesStatus.gdrive }}
+                  notice={{ gmail: gmailNotice, outlook: outlookNotice, sharepoint: filesNotice, gdrive: filesNotice }[connectorFirst] || ''}
+                  onClose={() => { setPage('chat'); setConnectorFirst(''); setGmailNotice(''); setOutlookNotice(''); setFilesNotice(''); }}
+                  onChange={(which, st) => {
+                    if (which === 'gmail') setGmailStatus(st);
+                    else if (which === 'outlook') setOutlookStatus(st);
+                    else setFilesStatus((prev) => ({ ...prev, [which]: st }));
+                  }}
+                />
+              ) : page === 'new' ? (
                 <BotCreate
                   token={currentUser?.authenticated || ''}
                   orgs={availableTenants.map((t) => ({ id: tenantIdOf(t), name: tenantNameOf(t) }))}
@@ -2221,6 +2243,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             orgIds={scopeOrgIds}
             token={currentUser?.authenticated || ''}
             onPreviewFile={handlePreviewFile}
+            connectors={connectorList}
+            onOpenConnectors={connectorList.length ? openConnectors : undefined}
           />
           <div style={styles.composerFooter}>
             <div style={styles.composerFooterMeter}>
@@ -2279,20 +2303,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           orgNames={Object.fromEntries(availableTenants.map((t) => [tenantIdOf(t), tenantNameOf(t)]))} onClose={() => { setShowUsage(false); fetchUsage(scopeOrgIds, currentUser?.authenticated || '').then(setUsage); }} />
       )}
 
-      {connectors && (
-        <ConnectorsModal
-          open={connectors === 'list' ? '' : connectors}
-          token={currentUser?.authenticated || ''}
-          statuses={{ gmail: gmailStatus, outlook: outlookStatus, sharepoint: filesStatus.sharepoint, gdrive: filesStatus.gdrive }}
-          notice={{ gmail: gmailNotice, outlook: outlookNotice, sharepoint: filesNotice, gdrive: filesNotice }[connectors] || ''}
-          onClose={() => { setConnectors(''); setGmailNotice(''); setOutlookNotice(''); setFilesNotice(''); }}
-          onChange={(which, st) => {
-            if (which === 'gmail') setGmailStatus(st);
-            else if (which === 'outlook') setOutlookStatus(st);
-            else setFilesStatus((prev) => ({ ...prev, [which]: st }));
-          }}
-        />
-      )}
       {showPrivacy && privacyAccess.admin && (
         <PrivacySnapshotsModal
           token={currentUser?.authenticated || ''}
