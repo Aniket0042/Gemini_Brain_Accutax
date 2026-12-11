@@ -1074,14 +1074,39 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     if ([...next].sort((a, b) => a - b).join(',') === scopeKey) return;
     persistCurrentConversation();
     if (!applyScope(next, primaryTenant)) return;
+    resetToNewChat();
+  };
+
+  // Leave the open chat and clear every id that ties the next question to it.
+  // The backend fixes each thread to the orgs it started with, so a question
+  // under a new org selection must go out on a new session id.
+  const resetToNewChat = () => {
     setConversation([]);
     setActiveHistoryId(null);
+    activeHistoryIdRef.current = null;
     setHistoryDirty(false);
+    stripSessionIdFromUrl();
+    widgetSessionIdRef.current = null;
     setWidgetSessionId(null);
     setResponseData(null);
     setStreamLogs([]);
     setIsLoading(false);
+    setRunningAgent(null);
   };
+
+  // The org selection also changes outside handleSelectOrgs (tenant modal,
+  // login, handoff). If the open chat belongs to another selection, leave it
+  // rather than send its session id with the new orgs (the server answers 409).
+  useEffect(() => {
+    if (!activeHistoryId || !scopeKey) return;
+    const openEntry = chatHistory.find((e) => e.id === activeHistoryId);
+    const openKey = entryScopeKey(openEntry);
+    if (openKey && openKey !== scopeKey) {
+      persistCurrentConversation();
+      resetToNewChat();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey]);
 
   // Point the org selection at `next` without touching the open conversation.
   // Returns false when the primary org is not one the user can access.
