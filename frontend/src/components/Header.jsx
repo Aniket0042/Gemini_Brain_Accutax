@@ -1,5 +1,5 @@
 import React from 'react';
-import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Mail, FolderOpen } from 'lucide-react';
+import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Plug } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
 import { UsageMeter } from './UsageMeter';
 
@@ -28,10 +28,8 @@ export const Header = ({
   onOpenPrivacy,
   onOpenBots,
   botsUnreadCount = 0,
-  onOpenMail,
-  mailConnected = false,
-  onOpenFiles,
-  filesConnected = false,
+  onOpenConnectors,
+  connectorsConnected = false,
   usage,
   onOpenUsage,
 }) => {
@@ -83,16 +81,16 @@ export const Header = ({
             <Activity size={16} color="var(--ink-soft)" />
           </button>
         )}
-        {onOpenFiles && (
+        {onOpenConnectors && (
           <button
             className="icon-btn"
             style={{ ...styles.iconBtn, position: 'relative' }}
-            onClick={onOpenFiles}
-            title={filesConnected ? 'Files connected (SharePoint / Google Drive)' : 'Connect SharePoint or Google Drive'}
-            aria-label="Connect files"
+            onClick={onOpenConnectors}
+            title={connectorsConnected ? 'Connectors (something is connected)' : 'Connectors: Gmail, Outlook, SharePoint, Google Drive'}
+            aria-label="Connectors"
           >
-            <FolderOpen size={16} color="var(--ink-soft)" />
-            {filesConnected && (
+            <Plug size={16} color="var(--ink-soft)" />
+            {connectorsConnected && (
               <span
                 style={{
                   position: 'absolute',
@@ -102,30 +100,6 @@ export const Header = ({
                   height: '7px',
                   borderRadius: '50%',
                   background: 'var(--success)',
-                }}
-              />
-            )}
-          </button>
-        )}
-        {onOpenMail && (
-          <button
-            className="icon-btn"
-            style={{ ...styles.iconBtn, position: 'relative' }}
-            onClick={onOpenMail}
-            title={mailConnected ? 'Email connected (Gmail / Outlook)' : 'Connect Gmail or Outlook'}
-            aria-label="Connect email"
-          >
-            <Mail size={16} color="var(--ink-soft)" />
-            {mailConnected && (
-              <span
-                style={{
-                  position: 'absolute',
-                  bottom: '4px',
-                  right: '3px',
-                  width: '7px',
-                  height: '7px',
-                  borderRadius: '50%',
-                  backgroundColor: 'var(--success)',
                 }}
               />
             )}
