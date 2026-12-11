@@ -13,7 +13,7 @@ import './connectors.css';
 // One connectors screen for all four stores (Gmail, Outlook, SharePoint / OneDrive, Google Drive): a searchable
 // list, and a detail page per connector with the connect flow. The calls are the same ones the old two popups made:
 // status / start / complete / disconnect per provider. Nothing on the server changed.
-const CONNECTORS = {
+export const CONNECTORS = {
   gmail: {
     name: 'Gmail', company: 'Google', category: 'Email', Logo: GmailIcon, group: 'mail',
     tagline: 'Find bills and statements in your inbox, and prepare drafts',
@@ -72,7 +72,7 @@ const FILTERS = [['all', 'All'], ['connected', 'Connected'], ['files', 'Files'],
 // `statuses`: { gmail, outlook, sharepoint, gdrive } each { available, connected, ... } held by the page.
 // `onChange(key, status)` reports a fresh status. `open` is the connector to show first (after a sign-in
 // returned), or '' for the list. `notice` is the sign-in result text for that connector.
-export const ConnectorsModal = ({ onClose, token = '', statuses = {}, onChange, open = '', notice = '' }) => {
+export const ConnectorsModal = ({ onClose, token = '', statuses = {}, onChange, open = '', notice = '', asPage = false }) => {
   const [view, setView] = useState(open && CONNECTORS[open] ? open : '');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -81,11 +81,11 @@ export const ConnectorsModal = ({ onClose, token = '', statuses = {}, onChange, 
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       if (view) setView('');
-      else onClose();
+      else if (!asPage) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, view]);
+  }, [onClose, view, asPage]);
 
   const visible = useMemo(() => Object.entries(CONNECTORS).filter(([key, c]) => {
     if (statuses[key]?.available === false) return false;
@@ -98,9 +98,12 @@ export const ConnectorsModal = ({ onClose, token = '', statuses = {}, onChange, 
   const connectedCount = Object.keys(CONNECTORS).filter((k) => statuses[k]?.connected).length;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="cx-panel" role="dialog" aria-modal="true" aria-label="Connectors" onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn cx-close" onClick={onClose} aria-label="Close"><X size={16} /></button>
+    <div className={asPage ? 'cx-page' : 'modal-overlay'} onClick={asPage ? undefined : onClose}>
+      <div className={asPage ? 'cx-panel page' : 'cx-panel'} role={asPage ? undefined : 'dialog'} aria-modal={asPage ? undefined : 'true'}
+        aria-label="Connectors" onClick={(e) => e.stopPropagation()}>
+        {asPage
+          ? <button type="button" className="cx-back cx-pageback" onClick={onClose}><ArrowLeft size={15} /> Back to chat</button>
+          : <button className="icon-btn cx-close" onClick={onClose} aria-label="Close"><X size={16} /></button>}
         {view ? (
           <Detail
             id={view} token={token} status={statuses[view]} notice={view === open ? notice : ''}

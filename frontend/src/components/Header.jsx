@@ -1,5 +1,5 @@
 import React from 'react';
-import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot, Plug } from 'lucide-react';
+import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
 import { UsageMeter } from './UsageMeter';
 
@@ -28,8 +28,6 @@ export const Header = ({
   onOpenPrivacy,
   onOpenBots,
   botsUnreadCount = 0,
-  onOpenConnectors,
-  connectorsConnected = false,
   usage,
   onOpenUsage,
 }) => {
@@ -79,30 +77,6 @@ export const Header = ({
             title="Check AI service health diagnostics"
           >
             <Activity size={16} color="var(--ink-soft)" />
-          </button>
-        )}
-        {onOpenConnectors && (
-          <button
-            className="icon-btn"
-            style={{ ...styles.iconBtn, position: 'relative' }}
-            onClick={onOpenConnectors}
-            title={connectorsConnected ? 'Connectors (something is connected)' : 'Connectors: Gmail, Outlook, SharePoint, Google Drive'}
-            aria-label="Connectors"
-          >
-            <Plug size={16} color="var(--ink-soft)" />
-            {connectorsConnected && (
-              <span
-                style={{
-                  position: 'absolute',
-                  bottom: '4px',
-                  right: '3px',
-                  width: '7px',
-                  height: '7px',
-                  borderRadius: '50%',
-                  background: 'var(--success)',
-                }}
-              />
-            )}
           </button>
         )}
         {onOpenBots && (

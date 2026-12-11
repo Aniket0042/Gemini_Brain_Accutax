@@ -1,5 +1,6 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
-import { ArrowUp, Square, Paperclip } from 'lucide-react';
+import { ArrowUp, Square } from 'lucide-react';
+import { PlusMenu } from './PlusMenu';
 import { ModelPicker } from './ModelPicker';
 import { AttachmentChips, StarterPrompts } from './AttachmentChips';
 import { useAttachments } from '../hooks/useAttachments';
@@ -38,6 +39,8 @@ export const QueryInput = ({
   orgIds = [],
   token = '',
   onPreviewFile = () => {},
+  connectors = [],
+  onOpenConnectors,
 }) => {
   const [prompt, setPrompt] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -154,29 +157,26 @@ export const QueryInput = ({
               <AttachmentChips items={attach.items} token={token} onRemove={attach.remove} onOpen={onPreviewFile} />
             </div>
           )}
+          <PlusMenu
+            style={{ gridArea: 'attach' }}
+            canAttach={attach.enabled}
+            hint={attach.enabled ? `Add a file (PDF, photo, Word, Excel or CSV; up to ${uploadConfig.max_files || 3} files) or connectors` : ''}
+            onAttach={() => fileInputRef.current?.click()}
+            connectors={connectors}
+            onOpenConnectors={onOpenConnectors}
+          />
           {attach.enabled && (
-            <>
-              <button
-                type="button"
-                style={{ ...styles.attachBtn, gridArea: 'attach' }}
-                title={`Attach a file (PDF, photo, Word, Excel or CSV; up to ${uploadConfig.max_files || 3} files)`}
-                aria-label="Attach a file"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Paperclip size={17} color="var(--ink-soft)" />
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                hidden
-                accept={(uploadConfig.accept && uploadConfig.accept.length ? uploadConfig.accept : DEFAULT_ACCEPT).join(',')}
-                onChange={(e) => {
-                  attach.addFiles(e.target.files);
-                  e.target.value = ''; // the same file can be chosen again after it was removed
-                }}
-              />
-            </>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              hidden
+              accept={(uploadConfig.accept && uploadConfig.accept.length ? uploadConfig.accept : DEFAULT_ACCEPT).join(',')}
+              onChange={(e) => {
+                attach.addFiles(e.target.files);
+                e.target.value = ''; // the same file can be chosen again after it was removed
+              }}
+            />
           )}
 
           <textarea
