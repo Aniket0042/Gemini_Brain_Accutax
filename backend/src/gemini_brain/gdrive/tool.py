@@ -25,7 +25,9 @@ SEARCH_SPEC = {"toolSpec": {
         "the file name or text, and optionally the kind of file, how recently it changed, or a folder_id to search "
         "inside (a folder's file_id from an earlier search; find folders with file_type folder). With no words it "
         "lists the newest files. Returns each file's file_id, name, kind, size, modified date and folder. Use "
-        "drive_read_file to open one. Use the drive_* tools for Google Drive, never for SharePoint or OneDrive."
+        "drive_read_file to open one. Use the drive_* tools for Google Drive, never for SharePoint or OneDrive. "
+        "You cannot download, zip, send, move or share files; if asked, say so in one sentence and offer to list, "
+        "read or check them instead."
     ),
     "inputSchema": {"json": {
         "type": "object",

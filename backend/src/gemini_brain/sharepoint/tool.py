@@ -24,7 +24,9 @@ SEARCH_SPEC = {"toolSpec": {
         "Search the person's own connected SharePoint sites and OneDrive for files (read only). Give the words to "
         "find in the file name or text, and optionally the kind of file and how recently it changed. Returns each "
         "file's file_id, name, kind, size, modified date and the folder it is in. Use sharepoint_read_file to open "
-        "one. Use the sharepoint_* tools for SharePoint and OneDrive, never for Google Drive."
+        "one. Use the sharepoint_* tools for SharePoint and OneDrive, never for Google Drive. "
+        "You cannot download, zip, send, move or share files; if asked, say so in one sentence and offer to list, "
+        "read or check them instead."
     ),
     "inputSchema": {"json": {
         "type": "object",

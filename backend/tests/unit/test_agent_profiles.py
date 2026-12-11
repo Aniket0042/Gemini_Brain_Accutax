@@ -230,3 +230,13 @@ def test_the_ap_agent_totals_bills_by_supplier():
     assert "view purchases" in ap.instructions and "net_purchases" in ap.instructions
     assert "bill_count" in ap.instructions and "never rank suppliers from single bills" in ap.instructions
     assert "view payables" in ap.instructions
+
+
+def test_file_store_tools_say_they_cannot_download_or_zip():
+    from gemini_brain.agent import profiles
+    from gemini_brain.gdrive import tool as gd
+    from gemini_brain.sharepoint import tool as sp
+    for spec in (gd.SEARCH_SPEC, sp.SEARCH_SPEC):
+        assert "cannot download, zip" in spec["toolSpec"]["description"]
+    ap = next(p for p in profiles.all_profiles() if "drive_search_files" in " ".join(p.instructions.split()))
+    assert "cannot download, zip" in ap.instructions
