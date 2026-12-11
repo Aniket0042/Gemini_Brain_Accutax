@@ -102,7 +102,7 @@ export const ConnectorsModal = ({ onClose, token = '', statuses = {}, onChange, 
       <div className={asPage ? 'cx-panel page' : 'cx-panel'} role={asPage ? undefined : 'dialog'} aria-modal={asPage ? undefined : 'true'}
         aria-label="Connectors" onClick={(e) => e.stopPropagation()}>
         {asPage
-          ? <button type="button" className="cx-back cx-pageback" onClick={onClose}><ArrowLeft size={15} /> Back to chat</button>
+          ? !view && <button type="button" className="cx-back cx-pageback" onClick={onClose}><ArrowLeft size={15} /> Back to chat</button>
           : <button className="icon-btn cx-close" onClick={onClose} aria-label="Close"><X size={16} /></button>}
         {view ? (
           <Detail
