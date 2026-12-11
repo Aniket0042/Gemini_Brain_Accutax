@@ -1098,7 +1098,19 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // login, handoff). If the open chat belongs to another selection, leave it
   // rather than send its session id with the new orgs (the server answers 409).
   useEffect(() => {
-    if (!activeHistoryId || !scopeKey) return;
+    if (!scopeKey) return;
+    if (!activeHistoryId) {
+      // A blank chat already has a session id, created for the orgs selected at
+      // that moment (on page load: the first org, before the saved multi-org
+      // selection is restored). The server fixes a session to those orgs, so
+      // swap in a fresh id. Nothing in a blank chat is worth keeping.
+      if (widgetSessionIdRef.current && conversation.length === 0) {
+        const fresh = newSessionId();
+        widgetSessionIdRef.current = fresh;
+        setWidgetSessionId(fresh);
+      }
+      return;
+    }
     const openEntry = chatHistory.find((e) => e.id === activeHistoryId);
     const openKey = entryScopeKey(openEntry);
     if (openKey && openKey !== scopeKey) {
