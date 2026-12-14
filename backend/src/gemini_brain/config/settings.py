@@ -553,6 +553,12 @@ class GeminiBrainSettings(BaseSettings):
     )
     gemini_timeout_seconds: float = Field(default=90.0, description="Read timeout of one Gemini API call.")
     gemini_max_attempts: int = Field(default=3, description="Tries per Gemini API call on 429/5xx (busy).")
+    agent_prompt_rules_first: bool = Field(
+        default=False,
+        description=("Put the fixed agent rules before the date and the organization list in the system prompt, so the "
+                     "start of the prompt is the same for every user and a provider's prompt cache can reuse it across "
+                     "chats. Off until the eval shows the answers do not change."),
+    )
     gemini_effort_planner: str = Field(
         default="",
         description=("reasoning_effort sent to Gemini models (not Gemma) on calls that pick tools: none | minimal | low | "

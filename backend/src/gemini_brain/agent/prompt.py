@@ -10,6 +10,8 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any, Dict, Optional, Sequence
 
+from gemini_brain.config.settings import settings
+
 RULES = """\
 Figures
 - Every figure in your answer comes from a tool result in this conversation. Never estimate, recall or invent one.
@@ -355,12 +357,15 @@ def system_prompt(org_meta: Dict[int, Dict[str, Any]], organization_ids: Sequenc
         f" ({(org_meta.get(o) or {}).get('currency') or 'currency unknown'})"
         for o in organization_ids
     )
+    who = (f"You are the {profile.name} of Accutax AI, a financial assistant for UAE businesses. You answer with tools.\n"
+           if specialist else "You are Accutax AI, a financial assistant for UAE businesses. You answer with tools.\n")
+    here = (f"Today is {today:%A %d %B %Y} ({timezone}).\n\n"
+            f"Organizations selected in this chat ({len(organization_ids)}):\n{orgs}\n\n")
+    # AGENT_PROMPT_RULES_FIRST: the long fixed RULES come before the date and organizations, so the start of the prompt
+    # is the same for every user and day and a provider's prompt cache can serve it across chats. Off by default.
+    head = (who + RULES + "\n" + here) if settings.agent_prompt_rules_first else (who + here + RULES)
     return (
-        (f"You are the {profile.name} of Accutax AI, a financial assistant for UAE businesses. You answer with tools.\n"
-         if specialist else "You are Accutax AI, a financial assistant for UAE businesses. You answer with tools.\n")
-        + f"Today is {today:%A %d %B %Y} ({timezone}).\n\n"
-        f"Organizations selected in this chat ({len(organization_ids)}):\n{orgs}\n\n"
-        + RULES
+        head
         + (BRIEF if brief else "")
         + (DOCUMENTS if documents else "")
         + (ATTACHED.format(what=attachment) if attachment else (NOT_ATTACHED_WITH_CHART_TOOL + CHART_TOOL if chart_tool else NOT_ATTACHED))

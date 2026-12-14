@@ -530,3 +530,22 @@ def test_the_chart_request_joins_the_wording_delivery():
     assert both.mode == "both" and both.format == "xlsx"
     pie = detect_delivery("show a pie chart")
     assert with_chart_request(pie, {"chart_type": "bar", "title": None}).chart_hint == "pie"
+
+
+def test_rules_first_keeps_the_same_text_and_moves_only_the_header(monkeypatch):
+    import datetime as dt
+    from gemini_brain.agent import prompt
+    from gemini_brain.config.settings import settings
+    meta = {7: {"name": "Falcon LLC", "currency": "AED"}}
+    day = dt.date(2026, 12, 14)
+    monkeypatch.setattr(settings, "agent_prompt_rules_first", False)
+    before = prompt.system_prompt(meta, [7], day, "Asia/Dubai")
+    monkeypatch.setattr(settings, "agent_prompt_rules_first", True)
+    after = prompt.system_prompt(meta, [7], day, "Asia/Dubai")
+    assert before != after
+    assert after.index(prompt.RULES) < after.index("Falcon LLC")
+    assert before.index("Falcon LLC") < before.index(prompt.RULES)
+    assert sorted(before.split()) == sorted(after.split())
+    other = prompt.system_prompt({8: {"name": "Other", "currency": "USD"}}, [8], day, "Asia/Dubai")
+    common = len(__import__("os").path.commonprefix([after, other]))
+    assert common > len(prompt.RULES)
