@@ -553,6 +553,16 @@ class GeminiBrainSettings(BaseSettings):
     )
     gemini_timeout_seconds: float = Field(default=90.0, description="Read timeout of one Gemini API call.")
     gemini_max_attempts: int = Field(default=3, description="Tries per Gemini API call on 429/5xx (busy).")
+    gemini_effort_planner: str = Field(
+        default="",
+        description=("reasoning_effort sent to Gemini models (not Gemma) on calls that pick tools: none | minimal | low | "
+                     "medium | high. Empty = send none (the model's own default, which thinks a lot). Hidden thinking "
+                     "tokens are billed as output."),
+    )
+    gemini_effort_writer: str = Field(
+        default="",
+        description="reasoning_effort for Gemini models on the call that writes the answer. Empty = send none.",
+    )
     agent_model_users: str = Field(
         default="",
         description=(
