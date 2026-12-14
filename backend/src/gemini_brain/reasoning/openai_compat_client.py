@@ -188,10 +188,50 @@ def to_converse_response(data: Dict[str, Any]) -> Dict[str, Any]:
                                     "input": _parse_arguments(fn.get("arguments"))}})
     finish = choice.get("finish_reason") or "stop"
     stop = "tool_use" if any("toolUse" in b for b in content) else _STOP_REASONS.get(finish, "end_turn")
-    usage = data.get("usage") or {}
-    inp, outp = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
     return {"output": {"message": {"role": "assistant", "content": content}}, "stopReason": stop,
-            "usage": {"inputTokens": inp, "outputTokens": outp, "totalTokens": inp + outp}}
+            "usage": converse_usage(data.get("usage") or {})}
+
+
+def converse_usage(usage: Dict[str, Any]) -> Dict[str, Any]:
+    """Converse-shaped usage from an OpenAI-style usage object.
+
+    Two things the plain prompt/completion counts hide on Google models:
+    - Cached input: `prompt_tokens` includes the tokens served from Google's implicit cache
+      (`prompt_tokens_details.cached_tokens`). They are split out as cacheReadInputTokens, so they are priced
+      as cache reads and the logs show whether caching works.
+    - Thinking: hidden reasoning tokens are billed as output but are not in `completion_tokens`. They are the
+      gap `total_tokens - prompt_tokens - completion_tokens` (or `completion_tokens_details.reasoning_tokens`),
+      and are added to outputTokens.
+    """
+    prompt = int(usage.get("prompt_tokens") or 0)
+    completion = int(usage.get("completion_tokens") or 0)
+    total = int(usage.get("total_tokens") or 0)
+    cached = min(prompt, int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0))
+    reasoning = int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
+    if not reasoning and total > prompt + completion:
+        reasoning = total - prompt - completion
+    out = completion + reasoning
+    inp = prompt - cached
+    result: Dict[str, Any] = {"inputTokens": inp, "outputTokens": out, "totalTokens": inp + cached + out}
+    if cached:
+        result["cacheReadInputTokens"] = cached
+    if reasoning:
+        result["thinkingTokens"] = reasoning
+    return result
+
+
+def _effort_for(api_model: str, label: str) -> str:
+    """The `reasoning_effort` to send, or "" to send none (the model's own default).
+
+    Only Gemini models take it. The planner (the call that picks tools) and the writer (the call that writes the
+    answer from tool results) can differ: the planner needs little thinking, the writer's answer is checked later.
+    """
+    if not str(api_model or "").lower().startswith("gemini"):
+        return ""
+    writer = str(label or "").endswith(("-writer", "-answer"))
+    value = settings.gemini_effort_writer if writer else settings.gemini_effort_planner
+    value = (value or "").strip().lower()
+    return value if value in ("none", "minimal", "low", "medium", "high") else ""
 
 
 # ── Adapter ──────────────────────────────────────────────────────────────────
@@ -262,6 +302,9 @@ class OpenAICompatAdapter(BedrockAdapter):
             "max_tokens": int(max_tokens),
             "temperature": float(temperature),
         }
+        effort = _effort_for(self.api_model, self.label)
+        if effort:
+            body["reasoning_effort"] = effort
         oa_tools = to_openai_tools(tools or [])
         if oa_tools:
             body["tools"] = oa_tools

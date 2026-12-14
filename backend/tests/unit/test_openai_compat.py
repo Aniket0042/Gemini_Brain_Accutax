@@ -235,3 +235,43 @@ def test_reasoning_written_into_the_reply_is_dropped():
     assert oc.strip_thoughts("<thought>never closed") == ""
     only_thought = oc.to_converse_response(completion("<thought>x</thought>"))
     assert only_thought["output"]["message"]["content"] == []   # the agent then asks again for a written answer
+
+
+# ── token accounting and reasoning effort (token optimisation) ───────────────
+
+def test_cached_prompt_tokens_are_split_out_as_cache_reads():
+    usage = oc.converse_usage({"prompt_tokens": 14353, "completion_tokens": 10, "total_tokens": 14363,
+                               "prompt_tokens_details": {"cached_tokens": 12284}})
+    assert usage["inputTokens"] == 2069
+    assert usage["cacheReadInputTokens"] == 12284
+    assert usage["outputTokens"] == 10
+
+
+def test_hidden_thinking_tokens_count_as_output():
+    usage = oc.converse_usage({"prompt_tokens": 14390, "completion_tokens": 21, "total_tokens": 14551})
+    assert usage["outputTokens"] == 21 + 140
+    assert usage["thinkingTokens"] == 140
+    assert "cacheReadInputTokens" not in usage
+    # An explicit reasoning count wins over the gap.
+    explicit = oc.converse_usage({"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 150,
+                                  "completion_tokens_details": {"reasoning_tokens": 30}})
+    assert explicit["outputTokens"] == 50
+
+
+def test_usage_with_no_details_is_unchanged():
+    usage = oc.converse_usage({"prompt_tokens": 500, "completion_tokens": 40, "total_tokens": 540})
+    assert usage == {"inputTokens": 500, "outputTokens": 40, "totalTokens": 540}
+    assert oc.converse_usage({}) == {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
+
+
+def test_reasoning_effort_is_sent_only_to_gemini_by_role(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_effort_planner", "low")
+    monkeypatch.setattr(settings, "gemini_effort_writer", "medium")
+    assert oc._effort_for("gemini-4-neon", "agent") == "low"
+    assert oc._effort_for("gemini-4-neon", "agent-answer") == "medium"
+    assert oc._effort_for("gemini-4-neon", "agent-writer") == "medium"
+    assert oc._effort_for("gemma-4-26b-a4b-it", "agent") == ""
+    monkeypatch.setattr(settings, "gemini_effort_planner", "")
+    assert oc._effort_for("gemini-4-neon", "agent") == ""
+    monkeypatch.setattr(settings, "gemini_effort_planner", "bogus")
+    assert oc._effort_for("gemini-4-neon", "agent") == ""
