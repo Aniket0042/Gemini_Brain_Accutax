@@ -455,6 +455,8 @@ def run_case(case: Dict[str, Any], meta: Dict[int, Dict[str, Any]], sessions: Di
         "chain": case.get("chain"), "category": case.get("category"),
         "context": case.get("context") or [], "note": expect.get("note"),
         "seconds": elapsed, "llm_calls": usage.get("llm_calls"), "cost_usd": usage.get("cost_usd"),
+        "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
+        "cache_read_tokens": usage.get("cache_read_tokens"), "context_tokens": usage.get("context_tokens"),
         "path": routing.get("path"), "layout": routing.get("layout"),
         "checks": checks, "answer": answer, "tables": tables, "old_answer": case.get("old_answer"),
         "tool_calls": result.get("tool_calls"), "verification": result.get("verification"),
