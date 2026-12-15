@@ -34,6 +34,9 @@ GEMMA4_31B_ID: str = "gemini-api/gemma-4-31b-it"
 GEMINI4_NEON_ID: str = "gemini-api/gemini-4-neon"
 GEMINI4_CARBON_ID: str = "gemini-api/gemini-4-carbon"
 GEMINI4_HYDROGEN_ID: str = "gemini-api/gemini-4-hydrogen"
+#: NVIDIA Nemotron 3 Ultra (550B total, 55B active) through OpenRouter ("openrouter/" routes the call to
+#: reasoning/openai_compat_client.py). Paid variant: the ":free" one may log prompts.
+NEMOTRON3_ULTRA_ID: str = "openrouter/nvidia/nemotron-3-ultra-550b-a55b"
 #: Legacy; no longer selected anywhere. Kept so old traces still price and label correctly.
 SONNET35_ID: str = "apac.anthropic.claude-3-5-sonnet-20241022-v2:0"
 
@@ -52,6 +55,7 @@ MODEL_LABELS: tuple[tuple[str, str], ...] = (
     ("gemini-4-carbon", "Gemini 4 Carbon"),
     ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
     ("gemma-3-27b", "Gemma 3 27B"),
+    ("nemotron-3-ultra", "Nemotron 3 Ultra"),
     ("gemma", "Gemma"),
 )
 

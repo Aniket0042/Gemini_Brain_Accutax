@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from gemini_brain.config.constants import (
     GEMINI4_CARBON_ID, GEMINI4_HYDROGEN_ID, GEMINI4_NEON_ID, GEMMA3_27B_ID, GEMMA4_26B_ID, GEMMA4_31B_ID, HAIKU3_ID,
-    HAIKU45_ID, LUNA_ID, SONNET5_ID,
+    HAIKU45_ID, LUNA_ID, NEMOTRON3_ULTRA_ID, SONNET5_ID,
 )
 from gemini_brain.config.pricing import bedrock_price_for_model
 from gemini_brain.config.settings import settings
@@ -55,7 +55,8 @@ class AgentModel:
             "key": self.key,
             "label": self.label,
             "description": f"{self.tier}. {self.description}",
-            "provider": "google" if self.bedrock_id().startswith(_GOOGLE_PREFIX) else "bedrock",
+            "provider": ("google" if self.bedrock_id().startswith(_GOOGLE_PREFIX)
+                         else "openrouter" if self.bedrock_id().startswith(_OPENROUTER_PREFIX) else "bedrock"),
             "supports": ["tools"],
             "efforts": [],
             "cost_per_mtok": {"input": rates["input"], "output": rates["output"]},
@@ -96,9 +97,14 @@ MODELS: Sequence[AgentModel] = (
                "Google's top model; about twice Sonnet 5's price.", GEMINI4_CARBON_ID, cache=False),
     AgentModel("gemini-4-hydrogen", "Gemini 4 Hydrogen", "Fast",
                "Google's fast, low-cost model; for lookups and lists.", GEMINI4_HYDROGEN_ID, cache=False),
+    # OpenRouter, not Bedrock (ids "openrouter/...": reasoning/openai_compat_client.py). Open-weight reasoning model.
+    AgentModel("nemotron-3-ultra", "Nemotron 3 Ultra", "Open model",
+               "NVIDIA's largest open model; low cost, for trying out against the Claude models.", NEMOTRON3_ULTRA_ID,
+               cache=False),
 )
 DEFAULT_KEY = "sonnet-5"
 _GOOGLE_PREFIX = "gemini-api/"
+_OPENROUTER_PREFIX = "openrouter/"
 #: Picker keys whose Bedrock id a setting can replace (a newer version or another region's profile).
 _OVERRIDES = {"gemma-3": "agent_gemma_model_id", "luna": "agent_luna_model_id"}
 _BY_KEY = {m.key: m for m in MODELS}
@@ -145,4 +151,4 @@ def caches(model_id: str) -> bool:
         if model_id in (m.model_id, m.bedrock_id()):
             return m.cache
     lowered = (model_id or "").lower()
-    return not any(name in lowered for name in ("claude-3-haiku", "gemma", "openai", "gemini"))
+    return not any(name in lowered for name in ("claude-3-haiku", "gemma", "openai", "gemini", "openrouter/"))
