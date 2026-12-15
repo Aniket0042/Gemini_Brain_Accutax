@@ -559,6 +559,12 @@ class GeminiBrainSettings(BaseSettings):
                      "start of the prompt is the same for every user and a provider's prompt cache can reuse it across "
                      "chats. Off until the eval shows the answers do not change."),
     )
+    gemini_output_cap: int = Field(
+        default=8000, ge=0,
+        description=("Smallest max_tokens sent to Gemini models (not Gemma). Their hidden thinking counts against it, so the "
+                     "agent's own 3,000 cut answers off mid-table. 0 = send the caller's value. It only raises the cap; "
+                     "an answer still ends when the model finishes."),
+    )
     gemini_effort_planner: str = Field(
         default="",
         description=("reasoning_effort sent to Gemini models (not Gemma) on calls that pick tools: none | minimal | low | "
