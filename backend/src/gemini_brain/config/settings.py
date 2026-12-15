@@ -553,6 +553,29 @@ class GeminiBrainSettings(BaseSettings):
     )
     gemini_timeout_seconds: float = Field(default=90.0, description="Read timeout of one Gemini API call.")
     gemini_max_attempts: int = Field(default=3, description="Tries per Gemini API call on 429/5xx (busy).")
+    # ── OpenRouter (NVIDIA Nemotron picker models, reasoning/openai_compat_client.py) ──
+    openrouter_api_key: str = Field(
+        default="",
+        description="OpenRouter API key for picker models with ids 'openrouter/...'. Empty = those models fail.",
+    )
+    openrouter_base_url: str = Field(
+        default="https://openrouter.ai/api/v1", description="OpenAI-compatible base URL of OpenRouter.")
+    openrouter_timeout_seconds: float = Field(default=90.0, description="Read timeout of one OpenRouter call.")
+    openrouter_max_attempts: int = Field(default=3, description="Tries per OpenRouter call on 429/5xx (busy).")
+    openrouter_output_cap: int = Field(
+        default=8000, ge=0,
+        description=("Smallest max_tokens sent to OpenRouter models. Nemotron's hidden reasoning counts against it, so "
+                     "the agent's own 3,000 could cut answers off. 0 = send the caller's value."),
+    )
+    openrouter_reasoning_effort: str = Field(
+        default="",
+        description="reasoning.effort sent to OpenRouter models: minimal | low | medium | high. Empty = model default.",
+    )
+    openrouter_deny_data_collection: bool = Field(
+        default=True,
+        description=("Ask OpenRouter to route only to providers that do not store or train on prompts "
+                     "(provider.data_collection=deny). Free ':free' model variants usually fail with this on."),
+    )
     agent_prompt_rules_first: bool = Field(
         default=False,
         description=("Put the fixed agent rules before the date and the organization list in the system prompt, so the "

@@ -72,7 +72,7 @@ def main() -> int:
     parser.add_argument("model_id")
     parser.add_argument("--region", default="", help="Bedrock region; default BEDROCK_REGION from .env")
     args = parser.parse_args()
-    client = _GoogleClient() if args.model_id.startswith("gemini-api/") else _client(args.region)
+    client = _GoogleClient() if args.model_id.startswith(("gemini-api/", "openrouter/")) else _client(args.region)
     messages = [{"role": "user", "content": [{"text": QUESTION}]}]
 
     # 1. Converse with a tool: the model should ask for get_revenue(year=2025).

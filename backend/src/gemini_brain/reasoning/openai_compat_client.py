@@ -36,6 +36,9 @@ logger = logging.getLogger(__name__)
 
 #: Model ids with this prefix are sent to Google's Gemini API (OpenAI-compatible endpoint).
 GEMINI_API_PREFIX = "gemini-api/"
+#: Model ids with this prefix are sent to OpenRouter (NVIDIA Nemotron); the rest of the id is OpenRouter's model id.
+OPENROUTER_PREFIX = "openrouter/"
+_PREFIXES = (GEMINI_API_PREFIX, OPENROUTER_PREFIX)
 _RETRY_STATUS = {429, 500, 502, 503, 504}
 _STOP_REASONS = {"tool_calls": "tool_use", "function_call": "tool_use", "length": "max_tokens",
                  "stop": "end_turn", "content_filter": "content_filtered"}
@@ -56,7 +59,11 @@ def strip_thoughts(text: str) -> str:
 
 def is_openai_compat(model_id: Optional[str]) -> bool:
     """Whether this model id goes through this adapter rather than Bedrock."""
-    return str(model_id or "").startswith(GEMINI_API_PREFIX)
+    return str(model_id or "").startswith(_PREFIXES)
+
+
+def is_openrouter(model_id: Optional[str]) -> bool:
+    return str(model_id or "").startswith(OPENROUTER_PREFIX)
 
 
 class ProviderError(RuntimeError):
@@ -169,7 +176,7 @@ def _parse_arguments(raw: Any) -> Dict[str, Any]:
         return {"_unparsed_arguments": str(raw)}
 
 
-def to_converse_response(data: Dict[str, Any]) -> Dict[str, Any]:
+def to_converse_response(data: Dict[str, Any], reasoning_in_completion: bool = False) -> Dict[str, Any]:
     choice = (data.get("choices") or [{}])[0]
     msg = choice.get("message") or {}
     content: List[Dict[str, Any]] = []
@@ -189,10 +196,10 @@ def to_converse_response(data: Dict[str, Any]) -> Dict[str, Any]:
     finish = choice.get("finish_reason") or "stop"
     stop = "tool_use" if any("toolUse" in b for b in content) else _STOP_REASONS.get(finish, "end_turn")
     return {"output": {"message": {"role": "assistant", "content": content}}, "stopReason": stop,
-            "usage": converse_usage(data.get("usage") or {})}
+            "usage": converse_usage(data.get("usage") or {}, reasoning_in_completion)}
 
 
-def converse_usage(usage: Dict[str, Any]) -> Dict[str, Any]:
+def converse_usage(usage: Dict[str, Any], reasoning_in_completion: bool = False) -> Dict[str, Any]:
     """Converse-shaped usage from an OpenAI-style usage object.
 
     Two things the plain prompt/completion counts hide on Google models:
@@ -202,6 +209,8 @@ def converse_usage(usage: Dict[str, Any]) -> Dict[str, Any]:
     - Thinking: hidden reasoning tokens are billed as output but are not in `completion_tokens`. They are the
       gap `total_tokens - prompt_tokens - completion_tokens` (or `completion_tokens_details.reasoning_tokens`),
       and are added to outputTokens.
+    OpenRouter already counts reasoning inside `completion_tokens` (`reasoning_in_completion`), so it is not added
+    a second time there.
     """
     prompt = int(usage.get("prompt_tokens") or 0)
     completion = int(usage.get("completion_tokens") or 0)
@@ -210,7 +219,7 @@ def converse_usage(usage: Dict[str, Any]) -> Dict[str, Any]:
     reasoning = int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
     if not reasoning and total > prompt + completion:
         reasoning = total - prompt - completion
-    out = completion + reasoning
+    out = completion if reasoning_in_completion else completion + reasoning
     inp = prompt - cached
     result: Dict[str, Any] = {"inputTokens": inp, "outputTokens": out, "totalTokens": inp + cached + out}
     if cached:
@@ -241,7 +250,9 @@ class OpenAICompatAdapter(BedrockAdapter):
 
     def __init__(self, model_id: str, label: str = "", client: Optional[httpx.Client] = None):
         super().__init__(model_id, label=label)
-        self.api_model = model_id[len(GEMINI_API_PREFIX):] if is_openai_compat(model_id) else model_id
+        self.openrouter = is_openrouter(model_id)
+        prefix = next((p for p in _PREFIXES if model_id.startswith(p)), "")
+        self.api_model = model_id[len(prefix):]
         self._client = client
         #: Per-adapter overrides, used by the final writer (agent/final_writer.py); None/True keep the defaults.
         self.extra_rules = True
@@ -261,15 +272,24 @@ class OpenAICompatAdapter(BedrockAdapter):
         return addendum_for(self.api_model)
 
     def _post(self, body: Dict[str, Any]) -> Dict[str, Any]:
-        key = settings.gemini_api_key
+        if self.openrouter:
+            key, key_name = settings.openrouter_api_key, "OPENROUTER_API_KEY"
+            base, tries, timeout = (settings.openrouter_base_url, settings.openrouter_max_attempts,
+                                    settings.openrouter_timeout_seconds)
+        else:
+            key, key_name = settings.gemini_api_key, "GEMINI_API_KEY"
+            base, tries, timeout = (settings.gemini_openai_base_url, settings.gemini_max_attempts,
+                                    settings.gemini_timeout_seconds)
         if not key:
-            raise ProviderError(401, "GEMINI_API_KEY is not set")
-        url = settings.gemini_openai_base_url.rstrip("/") + "/chat/completions"
+            raise ProviderError(401, f"{key_name} is not set")
+        url = base.rstrip("/") + "/chat/completions"
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        attempts = max(1, self.max_attempts or settings.gemini_max_attempts)
+        if self.openrouter:
+            headers["X-Title"] = "Accutax Assistant"
+        attempts = max(1, self.max_attempts or tries)
         delay = 1.0
         last: Optional[ProviderError] = None
-        client = self._client or httpx.Client(timeout=self.timeout_seconds or settings.gemini_timeout_seconds)
+        client = self._client or httpx.Client(timeout=self.timeout_seconds or timeout)
         try:
             for attempt in range(attempts):
                 try:
@@ -277,10 +297,19 @@ class OpenAICompatAdapter(BedrockAdapter):
                 except httpx.HTTPError as e:
                     last = ProviderError(0, f"{type(e).__name__}: {e}")
                 else:
-                    if resp.status_code == 200:
-                        return resp.json()
-                    last = ProviderError(resp.status_code, _error_message(resp))
-                    if resp.status_code not in _RETRY_STATUS:
+                    status = resp.status_code
+                    if status == 200:
+                        data = resp.json()
+                        # OpenRouter can answer 200 with an error body when the upstream provider fails.
+                        err = data.get("error") if isinstance(data, dict) else None
+                        if not err or data.get("choices"):
+                            return data
+                        raw = str(err.get("code") or "") if isinstance(err, dict) else ""
+                        status = int(raw) if raw.isdigit() else 502
+                        last = ProviderError(status, str(err.get("message") if isinstance(err, dict) else err)[:300])
+                    else:
+                        last = ProviderError(status, _error_message(resp))
+                    if status not in _RETRY_STATUS:
                         raise last
                 if attempt + 1 < attempts:
                     logger.warning("%s: %s, retry %d/%d in %.0fs", self.model_id, last, attempt + 1, attempts - 1, delay)
@@ -299,6 +328,8 @@ class OpenAICompatAdapter(BedrockAdapter):
         if self.api_model.lower().startswith("gemini") and settings.gemini_output_cap:
             # Gemini counts its hidden thinking against max_tokens, so the agent's 3,000 cuts answers off mid-table.
             max_tokens = max(int(max_tokens), int(settings.gemini_output_cap))
+        if self.openrouter and settings.openrouter_output_cap:
+            max_tokens = max(int(max_tokens), int(settings.openrouter_output_cap))
         body: Dict[str, Any] = {
             "model": self.api_model,
             "messages": to_openai_messages(system, messages, self._addendum()),
@@ -308,6 +339,14 @@ class OpenAICompatAdapter(BedrockAdapter):
         effort = _effort_for(self.api_model, self.label)
         if effort:
             body["reasoning_effort"] = effort
+        if self.openrouter:
+            reasoning: Dict[str, Any] = {"exclude": True}  # the model's reasoning text never reaches the answer
+            or_effort = (settings.openrouter_reasoning_effort or "").strip().lower()
+            if or_effort in ("minimal", "low", "medium", "high"):
+                reasoning["effort"] = or_effort
+            body["reasoning"] = reasoning
+            if settings.openrouter_deny_data_collection:
+                body["provider"] = {"data_collection": "deny"}
         oa_tools = to_openai_tools(tools or [])
         if oa_tools:
             body["tools"] = oa_tools
@@ -316,7 +355,7 @@ class OpenAICompatAdapter(BedrockAdapter):
         call_usage: Dict[str, Any] = {}
         t0 = time.perf_counter()
         try:
-            resp = to_converse_response(self._post(body))
+            resp = to_converse_response(self._post(body), reasoning_in_completion=self.openrouter)
             call_usage.update(resp["usage"])
             self._track_usage(resp["usage"])
             return resp
@@ -363,5 +402,6 @@ def make_adapter(model_id: str, label: str = "", bedrock_cls: Any = BedrockAdapt
     return bedrock_cls(model_id, label=label)
 
 
-__all__: Tuple[str, ...] = ("GEMINI_API_PREFIX", "OpenAICompatAdapter", "ProviderError", "is_openai_compat",
+__all__: Tuple[str, ...] = ("GEMINI_API_PREFIX", "OPENROUTER_PREFIX", "OpenAICompatAdapter", "ProviderError",
+                            "is_openai_compat", "is_openrouter",
                             "make_adapter", "to_converse_response", "to_openai_messages", "to_openai_tools")

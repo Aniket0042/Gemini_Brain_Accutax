@@ -43,6 +43,8 @@ BEDROCK_MODEL_PRICING: dict[str, dict[str, float]] = {
     "gemini-4-carbon":   {"input": 4.00, "output": 20.00},
     "gemini-4-hydrogen": {"input": 1.50, "output":  7.50},
     "gemma-4":           {"input": 1.50, "output":  7.50},
+    # OpenRouter list price (openrouter.ai/api/v1/models), checked 2026-12-15.
+    "nemotron-3-ultra":  {"input": 0.30, "output":  1.20},
     "_default":          {"input": 3.00, "output": 15.00},
 }
 
