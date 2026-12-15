@@ -39,6 +39,23 @@ from gemini_brain.semantic import periods
 logger = logging.getLogger("gemini_brain.agent.loop")
 
 MAX_ANSWER_TOKENS = 3000
+#: A reply cut off by the token limit can end in half a privacy placeholder ("[ORG_7"): the unmasking step needs the
+#: closing bracket, so the user would see the raw stand-in.
+_PARTIAL_TAIL = re.compile(r"\[[A-Z][A-Z_]*\d*$")
+
+
+def trim_cut_off(answer: str) -> str:
+    """A reply that hit the token limit, without its broken last line.
+
+    The last line is dropped when it is a table row or ends in half a placeholder, since either shows the user
+    junk: a row with missing cells or a raw "[ORG_7". Whole lines before it are kept."""
+    text = (answer or "").rstrip()
+    head, _, last = text.rpartition("\n")
+    if head and (last.lstrip().startswith("|") or _PARTIAL_TAIL.search(last)):
+        return head.rstrip()
+    return _PARTIAL_TAIL.sub("", text).rstrip()
+
+
 #: Most tool calls one question over several organizations may make (agent_max_tool_calls is the floor).
 MAX_TOOL_CALLS_MULTI_ORG = 12
 
@@ -440,6 +457,8 @@ def run_agent(
                         message["content"] = [{"text": "(empty)"}]
                     messages.append({"role": "user", "content": [{"text": SHORTER}]})
                     continue
+                if cut_off and answer:
+                    answer = trim_cut_off(answer)
                 if not answer and not asked_empty_again:
                     asked_empty_again = True
                     if not message.get("content"):

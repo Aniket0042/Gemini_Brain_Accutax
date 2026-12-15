@@ -549,3 +549,14 @@ def test_rules_first_keeps_the_same_text_and_moves_only_the_header(monkeypatch):
     other = prompt.system_prompt({8: {"name": "Other", "currency": "USD"}}, [8], day, "Asia/Dubai")
     common = len(__import__("os").path.commonprefix([after, other]))
     assert common > len(prompt.RULES)
+
+
+def test_trim_cut_off_drops_half_placeholder_and_broken_row():
+    from gemini_brain.agent.loop import trim_cut_off
+    cut = "Intro line.\n\n| Org | Rev |\n|---|---|\n| Alpha | 1,000.00 |\n| [ORG_7"
+    assert trim_cut_off(cut).endswith("| Alpha | 1,000.00 |")
+    assert "[ORG" not in trim_cut_off(cut)
+    assert trim_cut_off("Total is AED 5. See [ORG_") == "Total is AED 5. See"
+    assert trim_cut_off("A full sentence.\nSecond sentence.") == "A full sentence.\nSecond sentence."
+    assert trim_cut_off("") == ""
+    assert trim_cut_off("rows:\n| a | 1 |\n| b | 2") == "rows:\n| a | 1 |"

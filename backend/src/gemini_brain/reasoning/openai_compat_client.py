@@ -296,6 +296,9 @@ class OpenAICompatAdapter(BedrockAdapter):
                   tool_choice: Optional[str] = None) -> Dict[str, Any]:
         system = self._build_system_array(system)
         system, messages = _inspect_outbound(self.model_id, self.label, purpose, system, messages)
+        if self.api_model.lower().startswith("gemini") and settings.gemini_output_cap:
+            # Gemini counts its hidden thinking against max_tokens, so the agent's 3,000 cuts answers off mid-table.
+            max_tokens = max(int(max_tokens), int(settings.gemini_output_cap))
         body: Dict[str, Any] = {
             "model": self.api_model,
             "messages": to_openai_messages(system, messages, self._addendum()),

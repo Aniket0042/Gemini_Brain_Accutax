@@ -275,3 +275,13 @@ def test_reasoning_effort_is_sent_only_to_gemini_by_role(monkeypatch):
     assert oc._effort_for("gemini-4-neon", "agent") == ""
     monkeypatch.setattr(settings, "gemini_effort_planner", "bogus")
     assert oc._effort_for("gemini-4-neon", "agent") == ""
+
+
+def test_gemini_output_cap_raises_max_tokens_but_not_for_gemma(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_output_cap", 8000)
+    sent = []
+    monkeypatch.setattr(oc.OpenAICompatAdapter, "_post", lambda self, body: sent.append(body["max_tokens"]) or completion("ok"))
+    oc.OpenAICompatAdapter("gemini-api/gemini-4-neon").converse("sys", [{"role": "user", "content": [{"text": "q"}]}], max_tokens=3000)
+    oc.OpenAICompatAdapter("gemini-api/gemma-4-26b-a4b-it").converse("sys", [{"role": "user", "content": [{"text": "q"}]}], max_tokens=3000)
+    oc.OpenAICompatAdapter("gemini-api/gemini-4-neon").converse("sys", [{"role": "user", "content": [{"text": "q"}]}], max_tokens=12000)
+    assert sent == [8000, 3000, 12000]
