@@ -104,6 +104,9 @@ class NameSpan:
     text: str
     score: float
     partial: bool = False
+    #: A longer name that only starts with a word of a known name ("Zenith Polymers LLC" next to the known "Zenith
+    #: Contracting FZ-LLC"): hidden on its own, never as the known name. `key` is then the longer name, not an entry.
+    distinct: bool = False
 
 
 #: Words as normalize_name splits them; '&' is the word "and".
@@ -213,6 +216,26 @@ class Dictionary:
                 return j
         return j
 
+    def _other_name_end(self, text: str, tokens: List[Tuple[int, int, str]], i: int, entry: Entry) -> Optional[int]:
+        """The word index after the longer name that word i starts, when the words after it are more capitalized name
+        words the known name does not have ("Zenith" + "Polymers LLC"); None when the word stands alone or is only
+        followed by a legal form or ordinary words. A single typed word is taken for the known name only then."""
+        own = set(entry.key.split())
+        j, extra = i + 1, False
+        while j < len(tokens) and _joined(text, tokens, j - 1, 2):
+            word = tokens[j][2]
+            raw = text[tokens[j][0]:tokens[j][1]]
+            if word in own:
+                break
+            if word in LEGAL_SUFFIXES:
+                j += 1
+            elif raw[:1].isupper() and word not in COMMON_WORDS and not word.isdigit() and word != "and":
+                extra = True
+                j += 1
+            else:
+                break
+        return j if extra else None
+
     def find(self, text: str, partial: bool = False) -> List[NameSpan]:
         """Known names in `text`, in order and not overlapping. Whole names score 0.95, single words 0.6.
         A legal form after the name belongs to the match ("L.L.C." with its dots); a sentence's full stop does not."""
@@ -239,6 +262,15 @@ class Dictionary:
                 continue
             if partial and word in self._partial_words:
                 entry = self.entries[self._partial_words[word]]
+                other = self._other_name_end(text, tokens, i, entry)
+                if other is not None:
+                    # "Zenith Polymers LLC" is not "Zenith Contracting FZ-LLC": hide it as a name of its own.
+                    start, end = tokens[i][0], tokens[other - 1][1]
+                    key = " ".join(t[2] for t in tokens[i:other])
+                    spans.append(NameSpan(start, end, entry.kind, key, text[start:end], 0.6, partial=True,
+                                          distinct=True))
+                    i = other
+                    continue
                 start, end = tokens[i][0], tokens[i][1]
                 spans.append(NameSpan(start, end, entry.kind, entry.key, text[start:end], 0.6, partial=True))
             i += 1
@@ -250,7 +282,8 @@ def _merged(text: str, spans: List[NameSpan]) -> List[NameSpan]:
     placeholder, not two."""
     out: List[NameSpan] = []
     for s in spans:
-        if out and out[-1].key == s.key and not text[out[-1].end:s.start].strip():
+        if out and out[-1].key == s.key and not s.distinct and not out[-1].distinct \
+                and not text[out[-1].end:s.start].strip():
             p = out[-1]
             out[-1] = NameSpan(p.start, s.end, p.kind, p.key, text[p.start:s.end], max(p.score, s.score),
                                partial=p.partial and s.partial)

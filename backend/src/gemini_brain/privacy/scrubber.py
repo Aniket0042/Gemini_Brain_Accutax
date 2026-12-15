@@ -96,10 +96,11 @@ class Scrubber:
                 out.append((m.start(), m.end(), kind, real))
         for s in self.names.find(text, partial=partial):
             if not any(a < s.end and s.start < b for a, b, _, _ in out):
-                out.append((s.start, s.end, s.kind, self.names.entries[s.key].name))
+                # A longer name that merely starts like a known one is hidden as typed, never as the known name.
+                out.append((s.start, s.end, s.kind, s.text if s.distinct else self.names.entries[s.key].name))
         for s in self.learned.find(text, partial=partial):
             if not any(a < s.end and s.start < b for a, b, _, _ in out):
-                out.append((s.start, s.end, s.kind, self.learned.entries[s.key].name))
+                out.append((s.start, s.end, s.kind, s.text if s.distinct else self.learned.entries[s.key].name))
         for s in recognizers.find(text):
             if policy.public_contact(s.kind, s.text):
                 continue  # a government address (the FTA's): published, and the answer may need to quote it
