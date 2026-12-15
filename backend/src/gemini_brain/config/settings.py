@@ -554,6 +554,11 @@ class GeminiBrainSettings(BaseSettings):
     gemini_timeout_seconds: float = Field(default=90.0, description="Read timeout of one Gemini API call.")
     gemini_max_attempts: int = Field(default=3, description="Tries per Gemini API call on 429/5xx (busy).")
     # ── OpenRouter (NVIDIA Nemotron picker models, reasoning/openai_compat_client.py) ──
+    agent_nemotron_model_id: str = Field(
+        default="",
+        description=("Model id for the nemotron-3-ultra picker entry. Empty = NEMOTRON3_ULTRA_ID (paid). The ':free' "
+                     "variant logs prompts: test orgs only, with OPENROUTER_DENY_DATA_COLLECTION=false."),
+    )
     openrouter_api_key: str = Field(
         default="",
         description="OpenRouter API key for picker models with ids 'openrouter/...'. Empty = those models fail.",
