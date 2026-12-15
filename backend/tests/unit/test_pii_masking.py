@@ -216,3 +216,34 @@ def test_without_the_contact_names_masking_still_runs_on_fields_and_patterns(mon
     [out] = m.outbound([{"role": "user", "content": [{"text": f"Zenith Foods Org and TRN {TRN}"}]}])
     assert out["content"][0]["text"] == "[ORG_1] and TRN [TRN_1]"                  # org names still known
     assert m.scrubber.json({"vendor_name": SUPPLIER}) == {"vendor_name": "[SUPPLIER_1]"}
+
+
+# ── A longer, unknown name that starts like a known one (QA report 14 Dec: "Zenith Polymers LLC") ──────────────
+
+def _zenith():
+    known = "Zenith Contracting FZ-LLC"
+    names = dictionary.Dictionary([dictionary.Entry(known, "CUSTOMER", policy.normalize_name(known))])
+    vault = Vault()
+    return Scrubber(vault, names), vault, known
+
+
+def test_unknown_customer_is_not_rewritten_into_the_known_one():
+    scrub, vault, known = _zenith()
+    asked = "How much does Zenith Polymers LLC owe us, and when did they last pay?"
+    sent = scrub.text(asked, partial=True)
+    assert known not in sent and "Polymers" not in sent          # hidden, as a name of its own
+    assert vault.rehydrate(sent) == asked                          # and given back exactly as the user typed it
+    assert scrub.vault.token("CUSTOMER", known) not in sent       # never the placeholder of the real customer
+
+
+def test_shortened_known_name_is_still_the_known_customer():
+    scrub, vault, known = _zenith()
+    for asked in ("What does Zenith owe us?", "show Zenith invoices", "Zenith LLC balance", "Zenith Contracting balance"):
+        sent = scrub.text(asked, partial=True)
+        assert sent.count(vault.token("CUSTOMER", known)) == 1, asked
+
+
+def test_other_unknown_name_gets_its_own_placeholder():
+    scrub, vault, known = _zenith()
+    sent = scrub.text("Compare Zenith Polymers LLC with Zenith.", partial=True)
+    assert vault.token("CUSTOMER", known) in sent and sent.count("[CUSTOMER_") == 2
