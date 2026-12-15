@@ -51,6 +51,8 @@ class AgentModel:
     def to_public(self) -> Dict[str, Any]:
         """The model in the shape of api.models.ModelInfo."""
         rates = bedrock_price_for_model(self.bedrock_id())
+        # Free OpenRouter variants run on a shared queue: 30-90 s an answer, sometimes up to the 2-minute limit.
+        slow = self.bedrock_id().endswith(":free")
         return {
             "key": self.key,
             "label": self.label,
@@ -60,7 +62,8 @@ class AgentModel:
             "supports": ["tools"],
             "efforts": [],
             "cost_per_mtok": {"input": rates["input"], "output": rates["output"]},
-            "latency_class": "standard" if self.key == DEFAULT_KEY else "fast",
+            "latency_class": "slow" if slow else "standard" if self.key == DEFAULT_KEY else "fast",
+            "latency_note": "Slow: answers can take 1-2 minutes." if slow else "",
             "primary": True,
             "available": True,
         }

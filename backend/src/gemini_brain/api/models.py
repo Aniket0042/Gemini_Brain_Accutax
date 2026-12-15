@@ -300,6 +300,8 @@ class ModelInfo(BaseModel):
     efforts: List[str] = Field(default_factory=list)
     cost_per_mtok: Dict[str, float] = Field(default_factory=dict)
     latency_class: str = "fast"
+    #: Shown beside the picker when this model is picked ("Slow: answers can take 1-2 minutes."). Empty = nothing.
+    latency_note: str = ""
     deprecated: bool = False
     #: Shown in the picker's top-level list rather than under "More models".
     primary: bool = False

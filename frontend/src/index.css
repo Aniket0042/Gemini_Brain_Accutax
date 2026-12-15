@@ -1456,6 +1456,16 @@ h1, h2, h3, h4, h5 {
 }
 
 .pp-wrap { position: relative; }
+/* A slow model (free Nemotron) says so beside the picker, so a long wait is expected. */
+.pp-wrap:has(.pp-slow-note) { display: inline-flex; align-items: center; gap: 8px; }
+.pp-slow-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
 /* The rightmost picker in the composer (effort) anchors its menu to its own
    right edge instead of its left — with left:0 the menu grew off the right
    side of the viewport whenever the trigger sat near the screen edge, since
