@@ -1,0 +1,86 @@
+"""KAN-38: the 'figures verified' badge approved a ranking built from single bills (KAN-37)."""
+import pytest
+
+from gemini_brain.policy.claim_check import claim_issues, is_party_ranking
+
+ASKED = "How much do we owe suppliers in total as of 14 December 2026, and who are the top 3 suppliers we owe?"
+
+BILLS = {"tool": "list_documents", "input": {"type": "open_payables", "limit": 20},
+         "result": {"rows": [{"document_number": "BIL-2024-ORG-6-1334", "vendor_name": "Guangzhou Lumina",
+                              "outstanding": "61476.73"}]}}
+TOTAL = {"tool": "query_metrics", "input": {"view": "payables", "measures": ["payables.outstanding"]},
+         "result": {"totals": {"outstanding": "3473839.10"}}}
+BY_SUPPLIER = {"tool": "query_metrics",
+               "input": {"view": "payables", "measures": ["payables.outstanding"], "group_by": ["payables.vendor_name"]},
+               "result": {"rows": [{"vendor_name": "Falcon IT Wholesale", "outstanding": "397909.97"}]}}
+
+
+@pytest.mark.parametrize("question", [
+    ASKED, "top 5 customers by balance", "Who are our biggest suppliers?", "who owes us the most?",
+    "which customers owe us most"])
+def test_party_rankings_are_recognised(question):
+    assert is_party_ranking(question)
+
+
+@pytest.mark.parametrize("question", [
+    "How much do we owe suppliers in total?", "list overdue bills", "what is the top line of the P&L",
+    "largest single bill this month", ""])
+def test_other_questions_are_not_rankings(question):
+    assert not is_party_ranking(question)
+
+
+def test_ranking_built_from_single_bills_is_flagged():
+    issues = claim_issues(ASKED, [TOTAL, BILLS])
+    assert len(issues) == 1 and "individual bills" in issues[0]
+
+
+def test_ranking_grouped_by_supplier_is_not_flagged():
+    assert claim_issues(ASKED, [TOTAL, BY_SUPPLIER]) == []
+
+
+def test_ranking_with_both_calls_is_not_flagged():
+    assert claim_issues(ASKED, [BILLS, BY_SUPPLIER]) == []
+
+
+def test_plain_listing_is_never_flagged():
+    assert claim_issues("list overdue bills", [BILLS]) == []
+
+
+def test_ranking_with_no_documents_is_not_flagged():
+    assert claim_issues(ASKED, [TOTAL]) == []
+
+
+# KAN-41: "current" questions were answered in 2 s from chat memory, and the cash figure flipped between sources.
+@pytest.mark.parametrize("question", [
+    "What is my current cash and bank balance across accounts?", "how much cash do we have right now",
+    "what are our receivables today", "bank balance now", "what do we currently owe suppliers"])
+def test_position_now_questions_are_recognised(question):
+    from gemini_brain.policy.claim_check import is_position_now
+    assert is_position_now(question)
+
+
+@pytest.mark.parametrize("question", [
+    "cash balance on 31 March 2025", "profit and loss for Q4", "list overdue bills", "now explain VAT", ""])
+def test_historic_or_unrelated_questions_are_not_position_now(question):
+    from gemini_brain.policy.claim_check import is_position_now
+    assert not is_position_now(question)
+
+
+def test_current_cash_answered_without_any_lookup_is_flagged():
+    issues = claim_issues("What is my current cash balance?", [])
+    assert len(issues) == 1 and "not looked up again" in issues[0]
+
+
+def test_current_cash_with_a_fresh_lookup_is_not_flagged():
+    assert claim_issues("What is my current cash balance?", [TOTAL]) == []
+
+
+def test_historic_cash_without_lookup_is_not_flagged():
+    assert claim_issues("cash balance on 31 March 2025", []) == []
+
+
+def test_prompt_tells_the_model_to_requery_and_to_use_the_books_for_cash():
+    from gemini_brain.agent import prompt
+    assert "is queried again in this turn" in prompt.RULES
+    assert "view balance_sheet measure cash_and_bank" in prompt.RULES
+    assert "never state the feed's total (or 0)" in prompt.RULES

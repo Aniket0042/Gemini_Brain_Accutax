@@ -25,5 +25,12 @@ def test_monthly_pnl_is_one_call():
     assert "ONE query_metrics call" in prompt.RULES
 
 
+def test_top_suppliers_owed_ranks_by_supplier_total_not_single_bills():
+    """KAN-37: Fast mode ranked the three largest single bills as 'top suppliers we owe'."""
+    assert "the ranking unit is the supplier or customer, never the single bill" in prompt.RULES
+    assert "view payables" in prompt.RULES and "group_by vendor_name" in prompt.RULES
+    assert "Never rank rows from list_documents" in prompt.RULES
+
+
 def test_portal_deadline_allows_slow_answers():
     assert settings.agent_deadline_seconds >= 60

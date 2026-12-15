@@ -137,23 +137,33 @@ cubes:
         filters:
           - sql: "{CUBE}.account_type = 'Expense' AND LOWER(COALESCE({CUBE}.account_sub_type, '')) = 'cost of sales'"
       - name: operating_expenses
-        description: All Expense accounts other than cost of sales.
+        description: >-
+          Expense accounts other than cost of sales and non-operating expenses (same split as the Accutax
+          Profit & Loss report, which shows non-operating expense on its own line).
         type: sum
         sql: "{CUBE}.debit_amount - {CUBE}.credit_amount"
         filters:
-          - sql: "{CUBE}.account_type = 'Expense' AND LOWER(COALESCE({CUBE}.account_sub_type, '')) <> 'cost of sales'"
+          - sql: "{CUBE}.account_type = 'Expense' AND LOWER(COALESCE({CUBE}.account_sub_type, '')) <> 'cost of sales' AND LOWER(COALESCE({CUBE}.account_sub_type, '')) NOT LIKE '%non-operating%' AND LOWER(COALESCE({CUBE}.account_sub_type, '')) NOT LIKE '%other expense%'"
+      - name: non_operating_expenses
+        description: >-
+          Expense accounts with a non-operating or other-expense sub-type (for example FX loss, interest paid).
+          Shown below operating profit, never inside operating expenses. A negative figure is a net gain.
+        type: sum
+        sql: "{CUBE}.debit_amount - {CUBE}.credit_amount"
+        filters:
+          - sql: "{CUBE}.account_type = 'Expense' AND (LOWER(COALESCE({CUBE}.account_sub_type, '')) LIKE '%non-operating%' OR LOWER(COALESCE({CUBE}.account_sub_type, '')) LIKE '%other expense%')"
       - name: total_expenses
-        description: Cost of sales plus operating expenses.
+        description: Cost of sales plus operating expenses plus non-operating expenses.
         type: number
-        sql: "COALESCE({cost_of_sales}, 0) + COALESCE({operating_expenses}, 0)"
+        sql: "COALESCE({cost_of_sales}, 0) + COALESCE({operating_expenses}, 0) + COALESCE({non_operating_expenses}, 0)"
       - name: gross_profit
         description: Revenue minus cost of sales.
         type: number
         sql: "COALESCE({revenue}, 0) - COALESCE({cost_of_sales}, 0)"
       - name: net_profit
-        description: Revenue minus cost of sales and operating expenses.
+        description: Revenue minus cost of sales, operating expenses and non-operating expenses.
         type: number
-        sql: "COALESCE({revenue}, 0) - COALESCE({cost_of_sales}, 0) - COALESCE({operating_expenses}, 0)"
+        sql: "COALESCE({revenue}, 0) - COALESCE({cost_of_sales}, 0) - COALESCE({operating_expenses}, 0) - COALESCE({non_operating_expenses}, 0)"
       - name: gross_margin_pct
         description: Gross profit as a percentage of revenue. Empty when revenue is zero or negative.
         type: number

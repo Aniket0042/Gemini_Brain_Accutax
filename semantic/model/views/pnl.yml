@@ -26,6 +26,7 @@ views:
           - other_income
           - cost_of_sales
           - operating_expenses
+          - non_operating_expenses
           - total_expenses
           - gross_profit
           - net_profit

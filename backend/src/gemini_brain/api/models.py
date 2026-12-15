@@ -285,6 +285,8 @@ class VerificationSchema(BaseModel):
     grounding_rate: float = Field(default=1.0)
     grounded: bool = Field(default=True)
     enforced: bool = Field(default=False)
+    #: Claims the figures do not support even though each figure exists in the data (policy/claim_check.py).
+    claim_issues: List[str] = Field(default_factory=list)
 
 
 class ModelInfo(BaseModel):

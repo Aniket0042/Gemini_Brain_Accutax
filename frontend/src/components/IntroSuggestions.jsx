@@ -86,6 +86,7 @@ export function IntroSuggestions({ onSelectPrompt, children }) {
             key={item.id}
             type="button"
             className={`minimal-card theme-${item.theme}`}
+            aria-label={`${item.title}: ${item.desc}`}
             onClick={() => onSelectPrompt(item.prompt)}
           >
             <div className="minimal-card-icon">
@@ -108,6 +109,7 @@ export function IntroSuggestions({ onSelectPrompt, children }) {
             key={idx}
             type="button"
             className="suggestive-pill"
+            aria-label={pill.label}
             onClick={() => onSelectPrompt(pill.prompt)}
           >
             <Sparkles size={11} className="suggestive-pill-icon" />
