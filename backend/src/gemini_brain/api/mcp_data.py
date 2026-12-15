@@ -19,8 +19,8 @@ from gemini_brain.semantic.catalog import ToolInputError
 
 #: report -> (view, measures, group_by, extra query_metrics params). Members are the view's own names.
 REPORTS: Dict[str, Tuple[str, List[str], List[str], Dict[str, Any]]] = {
-    "profit_and_loss": ("pnl", ["revenue", "other_income", "cost_of_sales", "operating_expenses", "gross_profit",
-                                "net_profit"], [], {}),
+    "profit_and_loss": ("pnl", ["revenue", "other_income", "cost_of_sales", "operating_expenses",
+                                "non_operating_expenses", "gross_profit", "net_profit"], [], {}),
     "profit_and_loss_by_account": ("pnl", ["revenue", "other_income", "cost_of_sales", "operating_expenses"],
                                    ["account_type", "account_name"], {"limit": 100}),
     "monthly_profit_and_loss": ("pnl", ["revenue", "total_expenses", "net_profit", "net_margin_pct"], [],

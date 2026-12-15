@@ -21,6 +21,9 @@ export function AnswerProvenance({ policy, verification }) {
   const grounded = verification?.grounded !== false;
   const unmatched = verification?.unmatched || [];
   const sumFixes = verification?.sum_fixes || [];
+  const claimIssues = verification?.claim_issues || [];
+  // Every figure exists in the data, but the answer uses them for a claim they do not support.
+  const claimDoubt = grounded && claimIssues.length > 0;
 
   return (
     <div className="provenance">
@@ -46,15 +49,19 @@ export function AnswerProvenance({ policy, verification }) {
 
         {checked > 0 && (
           <span
-            className={`prov-chip ${grounded ? 'prov-ok' : 'prov-warn'}`}
+            className={`prov-chip ${grounded && !claimDoubt ? 'prov-ok' : 'prov-warn'}`}
             title={
-              grounded
+              claimDoubt
+                ? 'The figures exist in the retrieved data, but they may not show what the answer says they do'
+                : grounded
                 ? 'Every figure in this answer was found in the retrieved data'
                 : 'Some figures could not be traced to the retrieved data'
             }
           >
-            {grounded ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
-            {grounded
+            {grounded && !claimDoubt ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
+            {claimDoubt
+              ? `${checked} figure${checked === 1 ? '' : 's'} found · see note`
+              : grounded
               ? `${checked} figure${checked === 1 ? '' : 's'} verified`
               : `${unmatched.length} unverified`}
           </span>
@@ -72,6 +79,10 @@ export function AnswerProvenance({ policy, verification }) {
           Corrected {sumFixes.length === 1 ? 'a sum' : `${sumFixes.length} sums`} the AI added up wrongly:{' '}
           {sumFixes.slice(0, 3).map((f) => f.replace(' -> ', ' → ')).join('; ')}.
         </div>
+      )}
+
+      {claimIssues.length > 0 && (
+        <div className="prov-note prov-note-warn">{claimIssues.join(' ')}</div>
       )}
 
       {!grounded && unmatched.length > 0 && (

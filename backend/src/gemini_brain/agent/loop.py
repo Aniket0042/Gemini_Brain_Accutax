@@ -29,6 +29,7 @@ from gemini_brain.agent.prompt import BOTH_DRIVES, BOTH_MAILBOXES, system_prompt
 from gemini_brain.config.constants import SONNET5_ID
 from gemini_brain.config.settings import settings
 from gemini_brain.pii.redactor import redact_pii
+from gemini_brain.policy import claim_check
 from gemini_brain.policy.verifier import fix_sums, verify_answer
 from gemini_brain.privacy import sentinel, snapshots
 from gemini_brain.privacy.masking import PLACEHOLDER_RULES, Masking
@@ -560,6 +561,13 @@ def run_agent(
     verification = report.to_public() if report else {}
     if sum_fixes:
         verification["sum_fixes"] = sum_fixes
+    if answer and status == "ok":
+        # A figure can exist in the data and still be the wrong kind of figure for the question (KAN-37/38).
+        claim_problems = claim_check.claim_issues(question, data)
+        if claim_problems:
+            verification["claim_issues"] = claim_problems
+            audit.event("agent_claim_flagged", user_id=user_id, session_id=session_id, organization_ids=orgs,
+                        issues=claim_problems)
     if answer and status == "ok" and ctx.fta_numbers:
         # The FTA sources this turn numbered: a citation that names none of them is taken out; none at all is logged.
         from gemini_brain.vat_kb.citations import enforce
