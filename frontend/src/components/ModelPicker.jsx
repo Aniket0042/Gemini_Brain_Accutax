@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Clock } from 'lucide-react';
 
 /**
  * ModelPicker — which Claude model answers (GET /api/v1/models).
@@ -29,8 +29,9 @@ function usePopover(open, setOpen) {
   return ref;
 }
 
-// "Balanced. Most accurate; ..." -> "Balanced"
-const tierOf = (spec) => (spec.description || '').split('.')[0];
+// "Balanced. Most accurate; ..." -> "Balanced"; a slow model shows "Slow" instead.
+const isSlow = (spec) => spec.latency_class === 'slow';
+const tierOf = (spec) => (isSlow(spec) ? 'Slow' : (spec.description || '').split('.')[0]);
 
 export function ModelPicker({ catalog, model, onModelChange, disabled = false }) {
   const [open, setOpen] = useState(false);
@@ -58,6 +59,12 @@ export function ModelPicker({ catalog, model, onModelChange, disabled = false })
         <span>{active.label}</span>
         <ChevronDown size={12} className="pp-caret" />
       </button>
+      {isSlow(active) && (
+        <span className="pp-slow-note" role="note">
+          <Clock size={12} aria-hidden="true" />
+          {active.latency_note || 'Slow: answers can take 1-2 minutes.'}
+        </span>
+      )}
 
       {open && (
         <div className="pp-menu" role="listbox">
@@ -74,7 +81,7 @@ export function ModelPicker({ catalog, model, onModelChange, disabled = false })
                 aria-selected={selected}
                 className={`pp-row ${selected ? 'is-selected' : ''}`}
                 onClick={() => pick(m.key)}
-                title={[m.description, price].filter(Boolean).join(' · ')}
+                title={[m.description, m.latency_note, price].filter(Boolean).join(' · ')}
               >
                 <span className="pp-row-label">{m.label}</span>
                 <span className="pp-tag">{tierOf(m)}</span>

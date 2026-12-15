@@ -139,6 +139,10 @@ def test_picker_entry(monkeypatch):
     assert model_label(NEMOTRON3_ULTRA_ID) == "Nemotron 3 Ultra"
     monkeypatch.setattr(settings, "agent_nemotron_model_id", NEMOTRON3_ULTRA_ID + ":free")
     assert m.bedrock_id().endswith(":free") and m.to_public()["cost_per_mtok"] == {"input": 0.0, "output": 0.0}
+    assert m.to_public()["latency_class"] == "slow" and "1-2 minutes" in m.to_public()["latency_note"]
+    from gemini_brain.api.models import ModelInfo
+    assert ModelInfo(**m.to_public()).latency_note == m.to_public()["latency_note"]
+    assert pub["latency_class"] != "slow" and pub["latency_note"] == ""
     monkeypatch.setattr(settings, "agent_nemotron_model_id", "")
     monkeypatch.setattr(settings, "agent_models", "sonnet-5,haiku-4.5")
     assert "nemotron-3-ultra" not in [x.key for x in models.enabled()]
