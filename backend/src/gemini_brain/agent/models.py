@@ -106,7 +106,8 @@ DEFAULT_KEY = "sonnet-5"
 _GOOGLE_PREFIX = "gemini-api/"
 _OPENROUTER_PREFIX = "openrouter/"
 #: Picker keys whose Bedrock id a setting can replace (a newer version or another region's profile).
-_OVERRIDES = {"gemma-3": "agent_gemma_model_id", "luna": "agent_luna_model_id"}
+_OVERRIDES = {"gemma-3": "agent_gemma_model_id", "luna": "agent_luna_model_id",
+              "nemotron-3-ultra": "agent_nemotron_model_id"}
 _BY_KEY = {m.key: m for m in MODELS}
 
 

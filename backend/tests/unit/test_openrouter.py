@@ -137,6 +137,9 @@ def test_picker_entry(monkeypatch):
     assert pub["cost_per_mtok"] == {"input": 0.30, "output": 1.20}
     assert bedrock_price_for_model(NEMOTRON3_ULTRA_ID)["input"] == 0.30
     assert model_label(NEMOTRON3_ULTRA_ID) == "Nemotron 3 Ultra"
+    monkeypatch.setattr(settings, "agent_nemotron_model_id", NEMOTRON3_ULTRA_ID + ":free")
+    assert m.bedrock_id().endswith(":free") and m.to_public()["cost_per_mtok"] == {"input": 0.0, "output": 0.0}
+    monkeypatch.setattr(settings, "agent_nemotron_model_id", "")
     monkeypatch.setattr(settings, "agent_models", "sonnet-5,haiku-4.5")
     assert "nemotron-3-ultra" not in [x.key for x in models.enabled()]
     monkeypatch.setattr(settings, "agent_models", "sonnet-5,nemotron-3-ultra")
