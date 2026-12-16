@@ -156,7 +156,8 @@ def answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[]
            on_step: Optional[Callable[[Dict[str, Any]], None]] = None,
            dismissed: Sequence[str] = (),
            authorize: Optional[Callable[[], None]] = None,
-           accutax_token: str = "", user_email: str = "", channel: str = "app") -> Dict[str, Any]:
+           accutax_token: str = "", user_email: str = "", channel: str = "app",
+           incognito: bool = False) -> Dict[str, Any]:
     """Answer with the agent and save the turn. Returns a QueryResponse-shaped dict. Never raises.
     `dismissed`: keys of review findings the person marked as not a problem in this browser; the review leaves them out.
     `on_step`: gets a step event as each tool call starts and finishes ({"phase", "tool", ...}), for the live run card.
@@ -197,7 +198,8 @@ def answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[]
                                allowed_models=allowed_models, documents=documents,
                                lite=decision.action == limits.LITE, agent_key=agent_key, on_step=on_step,
                                dismissed=dismissed, authorize=authorize,
-                               accutax_token=accutax_token, user_email=user_email, channel=channel)
+                               accutax_token=accutax_token, user_email=user_email, channel=channel,
+                               incognito=incognito)
             spend.status = str(response.get("status") or "ok")
         response["usage"] = limits.public(decision)
         return response
@@ -214,7 +216,8 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
             agent_key: Optional[str] = None, on_step: Optional[Callable[[Dict[str, Any]], None]] = None,
             dismissed: Sequence[str] = (),
             authorize: Optional[Callable[[], None]] = None,
-            accutax_token: str = "", user_email: str = "", channel: str = "app") -> Dict[str, Any]:
+            accutax_token: str = "", user_email: str = "", channel: str = "app",
+            incognito: bool = False) -> Dict[str, Any]:
     """answer()'s work. `lite` (the owner's AI for the month is used up): UAE VAT law answers use the picked (lite)
     model too, and the thread keeps the model it had, so it is not stuck on the lite model once the bucket renews."""
     from gemini_brain.agent import models as agent_models
@@ -325,7 +328,7 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
         blocks.append(privacy)
     if session_id:
         if _save_turn(session_id, user_id, orgs, question, answer_text, db_name, blocks,
-                      user_blocks=[_chips(docs)] if docs else None):
+                      user_blocks=[_chips(docs)] if docs else None, incognito=incognito):
             record_turn(session_id, question, result.tool_calls, delivery, data, db_name,
                         model_key=None if lite else model.key, documents=docs, agent_key=profile.key)
             _mark_attached(docs)
@@ -875,7 +878,7 @@ def _log_documents(docs: Sequence[Any]) -> Optional[List[Dict[str, Any]]]:
 
 def _save_turn(session_id: str, user_id: int, orgs: List[int], question: str, text: str, db_name: str,
                blocks: Optional[List[Dict[str, Any]]] = None,
-               user_blocks: Optional[List[Dict[str, Any]]] = None) -> bool:
+               user_blocks: Optional[List[Dict[str, Any]]] = None, incognito: bool = False) -> bool:
     """Save the question and answer to the thread. False when the turn was not saved."""
     try:
         from gemini_brain.memory.session_memory import ensure_session, save_message_by_session
@@ -883,6 +886,9 @@ def _save_turn(session_id: str, user_id: int, orgs: List[int], question: str, te
         if not ensure_session(session_id, user_id, db_name=db_name, **scope):
             logger.warning("agent preview: session %s refused this scope; turn not saved", session_id)
             return False
+        if incognito:
+            from gemini_brain.memory.session_memory import mark_incognito
+            mark_incognito(session_id, user_id, db_name=db_name)
         if user_blocks:  # the file chips, so the thread shows them when it is reopened
             save_message_by_session(session_id, "user", question, db_name=db_name, blocks=user_blocks)
         else:

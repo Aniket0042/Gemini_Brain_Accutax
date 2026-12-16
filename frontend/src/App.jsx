@@ -21,6 +21,7 @@ import { dismissedKeys } from './services/findings';
 import { UsageModal } from './components/UsageModal';
 import { worstOwner, CreditStrip, creditsLeftToday } from './components/UsageMeter';
 import { BotsMenu } from './components/BotsMenu';
+import { IncognitoToggle } from './components/IncognitoToggle';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
 import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
@@ -587,6 +588,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   });
   const [responseData, setResponseData] = useState(null);
   const [streamLogs, setStreamLogs] = useState([]);
+  // Incognito chat: not listed or saved in history, and deleted from the server when the person leaves it.
+  const [incognito, setIncognito] = useState(false);
+  const incognitoRef = useRef(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 760);
 
   // External UI context from the dashboard widget (postMessage), never the URL.
@@ -1307,9 +1311,49 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   };
 
   // Handle Clear Conversation (saves current session to history first)
+  // Leaving an incognito chat deletes it on the server and drops it from this browser's list.
+  const endIncognito = () => {
+    if (!incognitoRef.current) return;
+    const sid = widgetSessionIdRef.current || widgetSessionId;
+    incognitoRef.current = false;
+    setIncognito(false);
+    if (!sid) return;
+    runsRef.current.get(sid)?.controller?.abort();
+    runsRef.current.delete(sid);
+    markRunning(sid, false);
+    rememberDeletedSession(sid);
+    setChatHistory((prev) => prev.filter((e) => e.sessionId !== sid));
+    deleteChatSession(sid, currentUser?.authenticated || '').catch(() => { /* the server also sweeps old ones */ });
+  };
+
+  const toggleIncognito = () => {
+    const turnOn = !incognitoRef.current;
+    handleClearConversation(); // leaves the current chat (and ends an incognito one)
+    if (turnOn) {
+      incognitoRef.current = true;
+      setIncognito(true);
+    }
+  };
+
+  useEffect(() => {
+    const onHide = () => {
+      const sid = widgetSessionIdRef.current;
+      if (!incognitoRef.current || !sid) return;
+      try {
+        fetch(`/api/v1/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE', keepalive: true, headers: { Accept: 'application/json' } });
+      } catch { /* the server sweeps old incognito chats */ }
+    };
+    window.addEventListener('pagehide', onHide);
+    return () => window.removeEventListener('pagehide', onHide);
+  }, []);
+
   const handleClearConversation = () => {
     setPage('chat');
-    persistCurrentConversation();
+    if (incognitoRef.current) {
+      endIncognito();
+    } else {
+      persistCurrentConversation();
+    }
     setThreadLoading(false);
     setConversation([]);
     setActiveHistoryId(null);
@@ -1334,7 +1378,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const handleSelectHistory = (id) => {
     setPage('chat');
     if (id === activeHistoryId) return;
-    persistCurrentConversation();
+    if (incognitoRef.current) endIncognito();
+    else persistCurrentConversation();
     const entry = chatHistory.find(e => e.id === id);
     if (!entry) return;
     // A chat from another org selection reopens with the orgs it started
@@ -1632,6 +1677,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         conversation: nextConversation,
         organizationId: activeTenant?.organization_id ?? activeTenant?.id ?? null,
         organizationIds: scopeOrgIds,
+        ...(incognitoRef.current ? { incognito: true } : {}),
       };
 
       setChatHistory((prev) => {
@@ -1685,7 +1731,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       ...(agents.length ? { agent: agentKey } : {}),
       // Review findings marked "not a problem" in this browser: the next review leaves them out.
       dismissed_findings: dismissedKeys(),
-      ...(newChatTitle ? { want_title: true } : {}),
+      ...(newChatTitle && !incognitoRef.current ? { want_title: true } : {}),
+      ...(incognitoRef.current ? { incognito: true } : {}),
     };
 
     const token = currentUser?.authenticated || '';
@@ -1962,6 +2009,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     if (!scopeKey) return { inScope, otherScope };
     const names = new Map(availableTenants.map((t) => [tenantIdOf(t), tenantNameOf(t)]));
     for (const entry of chatHistory) {
+      if (entry.incognito) continue;
       const key = entryScopeKey(entry);
       if (!key || key === scopeKey) {
         inScope.push(entry);
@@ -2027,6 +2075,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
   const renderComposer = (scopeSlot, intro = false) => (
     <div style={styles.inputInnerWrapper}>
+      {incognito && (
+        <div className="incognito-note" role="status">
+          <b>Incognito.</b> Not saved to your history, and deleted when you leave. Usage and admin audit records still apply.
+        </div>
+      )}
       <UsageBanner usage={usage} />
       <div style={styles.composerTopMeter}>
         <CreditStrip usage={usage} />
@@ -2250,6 +2303,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                           onNewBot={() => handleStartNewBot({ mode: 'blank' })}
                           onManage={handleOpenBots}
                         />
+                        <IncognitoToggle on={incognito} onToggle={toggleIncognito} />
                         </>,
                         true,
                       )}
