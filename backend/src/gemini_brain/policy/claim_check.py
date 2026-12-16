@@ -13,6 +13,7 @@ This module adds deterministic checks at the level of the claim. No model is ask
 """
 from __future__ import annotations
 
+import json
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, Iterable, List, Optional
@@ -166,6 +167,24 @@ def _sign_flip_issue(entries: List[Dict[str, Any]], answer: str) -> Optional[str
     return None
 
 
+#: Causes a model tends to invent for a figure. Flagged when the word is in the answer but nowhere in the data.
+_REASONS = re.compile(r"\b(?:foreign\s+(?:exchange|currency)|fx|exchange\s+(?:rate|gains?|loss(?:es)?)|"
+                      r"currency\s+(?:gains?|loss(?:es)?|fluctuations?)|one[- ]off|one[- ]time)\b", re.I)
+
+
+def _unsupported_reason_issue(entries: List[Dict[str, Any]], answer: str) -> Optional[str]:
+    """The answer gives a cause (such as an FX gain) that no tool result mentions."""
+    found = {m.group(0).lower() for m in _REASONS.finditer(answer or "")}
+    if not found:
+        return None
+    evidence = " ".join(json.dumps(e.get("result"), default=str) for e in entries).lower()
+    missing = sorted(w for w in found if re.sub(r"\s+", " ", w) not in re.sub(r"\s+", " ", evidence))
+    if not missing:
+        return None
+    return ("The answer gives a reason (%s) that the books data does not show. Treat that part as a guess."
+            % ", ".join(repr(w) for w in missing[:2]))
+
+
 _COMPANY = re.compile(
     r"\b((?:[A-Z][\w&'.-]*\s+){1,5}(?:LLC|L\.L\.C\.?|FZ-?LLC|FZE|FZCO|Ltd\.?|Limited|Inc\.?|Co\.?|Corp\.?|Corporation|"
     r"Company|Trading|Group|Enterprises|Industries|Holdings))\b")
@@ -217,6 +236,9 @@ def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = ""
     flipped = _sign_flip_issue(entries, answer)
     if flipped:
         issues.append(flipped)
+    reason = _unsupported_reason_issue(entries, answer)
+    if reason:
+        issues.append(reason)
     if not is_party_ranking(question):
         return issues
     if any(e.get("tool") == "query_metrics" and _groups_by_party(e) for e in entries):

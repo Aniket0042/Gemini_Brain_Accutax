@@ -160,3 +160,13 @@ def test_a_negative_expense_shown_as_a_cost_is_flagged():
 ])
 def test_a_negative_expense_with_its_sign_or_gain_wording_is_not_flagged(answer):
     assert claim_issues("p&l", [PNL], answer) == []
+
+
+def test_a_reason_not_in_the_data_is_flagged():
+    issues = claim_issues("p&l", [PNL], "Non-operating: -2,651.93, a net gain, mainly from foreign exchange gains.")
+    assert any("foreign exchange" in i for i in issues)
+
+
+def test_a_reason_that_the_data_shows_is_not_flagged():
+    fx = {"tool": "query_metrics", "input": {}, "result": {"rows": [{"ledger.account_name": "Foreign Exchange Gain"}]}}
+    assert claim_issues("why", [PNL, fx], "Net gain of 2,651.93 from foreign exchange gain.") == []
