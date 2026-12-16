@@ -31,6 +31,7 @@ export function TenantSwitcher({
   multiOrgEnabled = false,
   maxOrgs = 1,
   placement = 'down',
+  alwaysShow = false,
 }) {
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState(null);
@@ -77,7 +78,15 @@ export function TenantSwitcher({
     setOpen((v) => !v);
   };
 
-  if (!tenant && availableTenants.length === 0) return null;
+  if (!tenant && availableTenants.length === 0) {
+    if (!alwaysShow) return null;
+    return (
+      <button type="button" className="pp-trigger" disabled style={styles.trigger} title="No organization is available for this account">
+        <Building2 size={15} style={{ flexShrink: 0 }} />
+        <span style={styles.label}>No organization</span>
+      </button>
+    );
+  }
 
   // Two orgs can share a name (e.g. two "…_Org4"). Those get an ID chip in
   // the menu and the ID in the button label, so they are never confused.
@@ -94,7 +103,9 @@ export function TenantSwitcher({
   const selectedTenants = availableTenants.filter((t) => committed.includes(String(idOf(t))));
   let label = tenant ? labelOf(tenant) : 'Select organization';
   if (multi && selectedTenants.length > 1) {
-    label = `${labelOf(selectedTenants[0])} +${selectedTenants.length - 1}`;
+    label = selectedTenants.length === availableTenants.length
+      ? 'All organizations'
+      : `${labelOf(selectedTenants[0])} +${selectedTenants.length - 1}`;
   }
 
   const pick = (t) => {

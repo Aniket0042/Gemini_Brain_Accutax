@@ -291,3 +291,4 @@
   font-size: 12.5px; color: var(--ink-soft); line-height: 1.4;
 }
 .incognito-note b { color: var(--ink); }
+.composer-left .pp-trigger:disabled { opacity: 0.6; cursor: default; }
