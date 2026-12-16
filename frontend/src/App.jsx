@@ -19,7 +19,8 @@ import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
 import { dismissedKeys } from './services/findings';
 import { UsageModal } from './components/UsageModal';
-import { worstOwner, CreditStrip } from './components/UsageMeter';
+import { worstOwner, CreditStrip, creditsLeftToday } from './components/UsageMeter';
+import { BotsMenu } from './components/BotsMenu';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
 import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
@@ -1987,7 +1988,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
 
-  const renderComposer = (scopeSlot) => (
+  const renderComposer = (scopeSlot, intro = false) => (
     <div style={styles.inputInnerWrapper}>
       <UsageBanner usage={usage} />
       <div style={styles.composerTopMeter}>
@@ -2014,11 +2015,21 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         onOpenConnectors={connectorList.length ? openConnectors : undefined}
         scopeSlot={scopeSlot}
       />
+      {intro ? (
+        <div className="intro-composer-foot">
+          <p className="intro-composer-hint">
+            {creditsLeftToday(usage) != null && <>{Math.round(creditsLeftToday(usage)).toLocaleString()} credits left today · </>}
+            Enter to send · Shift + Enter for new line
+          </p>
+          <ContextWindowButton contextWindow={latestContextWindow} />
+        </div>
+      ) : (
       <div style={styles.composerFooter}>
         <div style={styles.composerFooterMeter}>
           <ContextWindowButton contextWindow={latestContextWindow} />
         </div>
       </div>
+      )}
     </div>
   );
 
@@ -2185,6 +2196,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                   composer={(
                     <div className="intro-composer">
                       {renderComposer(
+                        <>
                         <TenantSwitcher
                           placement="up"
                           tenant={activeTenant}
@@ -2194,7 +2206,15 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                           onSelectOrgs={handleSelectOrgs}
                           multiOrgEnabled={multiOrg.enabled}
                           maxOrgs={multiOrg.max}
-                        />,
+                        />
+                        <BotsMenu
+                          bots={bots}
+                          onOpenBot={handleOpenBot}
+                          onNewBot={() => handleStartNewBot({ mode: 'blank' })}
+                          onManage={handleOpenBots}
+                        />
+                        </>,
+                        true,
                       )}
                     </div>
                   )}

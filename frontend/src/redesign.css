@@ -209,7 +209,6 @@
 .intro-v2 { width: 100%; max-width: var(--content-width); margin: 0 auto; }
 .intro-v2 .bot-home-banner { align-self: flex-start; margin: 0 0 16px; }
 .intro-composer { margin-bottom: 12px; }
-.intro-composer > div > div:last-child { justify-content: flex-end; max-width: none; margin-top: 4px; }
 
 /* ── Tall composer on the chat home: text on top, attach + model + send in a bottom row ── */
 .intro-composer .composer {
@@ -248,3 +247,31 @@
 .composer-left .pp-trigger:hover, .composer-left .pp-trigger.is-open { background: var(--surface-2); color: var(--ink); }
 .pp-menu-up { top: auto; bottom: calc(100% + 8px); transform-origin: bottom left; }
 @media (max-width: 760px) { .composer-left .pp-trigger span { max-width: 110px; } }
+
+/* Bots chip + footer line of the chat home composer */
+.bots-menu { position: relative; }
+.bots-menu-trigger {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
+  background: transparent; border: 1px solid var(--border); border-radius: 8px;
+  font: inherit; font-size: 13px; color: var(--ink-soft); cursor: pointer;
+}
+.bots-menu-trigger:hover, .bots-menu-trigger.is-open { background: var(--surface-2); color: var(--ink); }
+.bots-menu-trigger:focus-visible, .bots-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bots-menu-pop {
+  position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 40; min-width: 220px; max-height: 280px; overflow-y: auto;
+  padding: 6px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-pop);
+}
+.bots-menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 10px;
+  background: transparent; border: 0; border-radius: 8px; text-align: left;
+  font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
+}
+.bots-menu-item:hover { background: var(--surface-2); }
+.bots-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bots-menu-empty { padding: 8px 10px; font-size: 13px; color: var(--ink-faint); }
+.bots-menu-sep { height: 1px; margin: 4px 0; background: var(--border); }
+
+.intro-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4px 0; }
+.intro-composer-hint { margin: 0; min-width: 0; font-size: 12px; color: var(--ink-faint); }
+.intro-composer-foot > :last-child { position: static !important; transform: none !important; flex-shrink: 0; }
+@media (max-width: 760px) { .intro-composer-hint { display: none; } .intro-composer-foot { justify-content: flex-end; } }
