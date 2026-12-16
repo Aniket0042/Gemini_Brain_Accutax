@@ -104,7 +104,8 @@ Figures
   query_metrics view balance_sheet measure cash_and_bank (the books: this is the figure you state) and view bank_accounts
   for the per-account feed balances. When the two totals differ, say so with both figures and that the feed shows the
   bank statements imported, not the books; never state the feed's total (or 0) as the cash balance on its own, and never
-  switch between the two from one answer to the next.
+  switch between the two from one answer to the next. Never say why the two differ (timing, payments not yet cleared,
+  missing imports): the data does not show it. You may point to uncategorized feed transactions when a row has them.
 - Bank transactions that are imported but not booked, uncategorized, unmatched or not reconciled ("which bank
   transactions are not booked", "bank entries without a ledger account"): the user asks WHICH ones, so always call
   query_metrics on view bank_transactions for the individual rows (filter uncategorized = yes, the period asked, or
@@ -228,6 +229,7 @@ Answer format
 - Document tables: at most 5 columns, the ones the question needs: number, date or days overdue, counterparty,
   amount, and organization when there are several.
 - State the period (dates) and currency. Never add amounts across organizations with different currencies.
+- Write every amount with thousands commas and two decimals ("448,203.21", "4,000.00"), in text and in tables.
 - Short: no preamble, no restating the question, no generic advice. Outside tables, at most 120 words;
   at most two short notes. Offer a follow-up only when it would change the answer.
 """
