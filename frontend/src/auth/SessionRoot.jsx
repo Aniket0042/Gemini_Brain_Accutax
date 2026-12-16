@@ -3,6 +3,7 @@ import App from '../App';
 import { AUTH_MODE,clearFinanceStorage,hubSignInUrl,sessionClient } from './session';
 import LegacySessionRoot from './LegacySessionRoot';
 import { watchBrowserSession } from './session-client.mjs';
+import { createFailureGate,loadWithRetry } from './transient.mjs';
 import { clearUploadBlobs } from '../services/uploadBlobs';
 import AuthScreen,{ AuthLoading,describeProblem } from './AuthScreen';
 
@@ -11,14 +12,18 @@ function BffSessionRoot(){
   const [scope,setScope]=useState(null);
   const reason=new URLSearchParams(window.location.search).get('auth_error');
   useEffect(()=>{
-    let previous=null;
+    let previous=null,live=true;
+    // A restart or a 502 lasting a few seconds must not replace the app: only a failure that repeats is shown.
+    const gate=createFailureGate();
+    const show=reason=>{if(live&&gate.fail(reason))setError(reason);};
     const unsubscribe=sessionClient.subscribe(current=>{
+      gate.ok();
       if(previous&&previous!==current?.user?.id){clearFinanceStorage();clearUploadBlobs();}
       previous=current?.user?.id;setProfile(current);setLoading(false);setError(null);
     });
-    sessionClient.load().catch(setError).finally(()=>setLoading(false));
-    const stop=watchBrowserSession(sessionClient,{window,document,onError:setError});
-    return()=>{unsubscribe();stop();};
+    loadWithRetry(()=>sessionClient.load()).catch(reason=>{if(live)setError(reason);}).finally(()=>{if(live)setLoading(false);});
+    const stop=watchBrowserSession(sessionClient,{window,document,onError:show});
+    return()=>{live=false;unsubscribe();stop();};
   },[]);
   const userId=profile?.user?.id;
   // Not signed in: go to the shared Accutax sign-in. A single guarded attempt stops a loop if the session never sticks.
@@ -38,6 +43,7 @@ function BffSessionRoot(){
   useEffect(()=>{
     if(!userId){setScope(null);return;}
     let active=true,busy=false;
+    const gate=createFailureGate();
     const verify=async()=>{
       if(!active||busy||document.visibilityState==='hidden')return;
       busy=true;
@@ -51,9 +57,11 @@ function BffSessionRoot(){
           if(previous?.userId===userId&&previous.key!==key){clearFinanceStorage();clearUploadBlobs();}
           return{userId,key};
         });
-        setError(null);
+        gate.ok();setError(null);
       }catch(reason){
         if(!active)return;
+        // An outage keeps the screen and what is typed on it; it is shown after three failures in a row.
+        if(!gate.fail(reason))return;
         clearFinanceStorage();clearUploadBlobs();setScope(null);setError(reason);
       }finally{busy=false;}
     };
