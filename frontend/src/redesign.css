@@ -230,3 +230,10 @@
   .app-shell > .app-layout { position: relative; }
   .sidebar { position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; width: min(292px, 85vw); box-shadow: var(--shadow-pop); }
 }
+
+/* Keep the whole chat home inside a 800px-high window without scrolling. */
+.intro-v2 { padding-top: 0; padding-bottom: 8px; }
+.intro-v2 .intro-hero-subtitle { margin-bottom: 14px; }
+.intro-v2 .bot-home-banner { margin-bottom: 12px; }
+.intro-v2-row { padding: 11px 16px; }
+.intro-composer .composer .query-textarea { min-height: 46px !important; }
