@@ -2073,7 +2073,32 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
 
-  const renderComposer = (scopeSlot, intro = false) => (
+  // The chips in the composer's bottom row. Incognito can only be switched on before a chat starts; inside one it
+  // shows only while on, so the person can see it and leave.
+  const composerChips = (chatStarted) => (
+    <>
+      <TenantSwitcher
+        placement="up"
+        alwaysShow
+        tenant={activeTenant}
+        availableTenants={availableTenants}
+        onSelectTenant={handleSelectTenant}
+        selectedOrgIds={selectedOrgIds}
+        onSelectOrgs={handleSelectOrgs}
+        multiOrgEnabled={multiOrg.enabled}
+        maxOrgs={multiOrg.max}
+      />
+      <BotsMenu
+        bots={bots}
+        onOpenBot={handleOpenBot}
+        onNewBot={() => handleStartNewBot({ mode: 'blank' })}
+        onManage={handleOpenBots}
+      />
+      {(!chatStarted || incognito) && <IncognitoToggle on={incognito} onToggle={toggleIncognito} />}
+    </>
+  );
+
+  const renderComposer = (scopeSlot, intro = false, placeholder) => (
     <div style={styles.inputInnerWrapper}>
       {incognito && (
         <div className="incognito-note" role="status">
@@ -2104,6 +2129,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         connectors={connectorList}
         onOpenConnectors={connectorList.length ? openConnectors : undefined}
         scopeSlot={scopeSlot}
+        placeholder={placeholder}
       />
       {intro ? (
         <div className="intro-composer-foot">
@@ -2285,29 +2311,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                 <IntroSuggestions
                   composer={(
                     <div className="intro-composer">
-                      {renderComposer(
-                        <>
-                        <TenantSwitcher
-                          placement="up"
-                          alwaysShow
-                          tenant={activeTenant}
-                          availableTenants={availableTenants}
-                          onSelectTenant={handleSelectTenant}
-                          selectedOrgIds={selectedOrgIds}
-                          onSelectOrgs={handleSelectOrgs}
-                          multiOrgEnabled={multiOrg.enabled}
-                          maxOrgs={multiOrg.max}
-                        />
-                        <BotsMenu
-                          bots={bots}
-                          onOpenBot={handleOpenBot}
-                          onNewBot={() => handleStartNewBot({ mode: 'blank' })}
-                          onManage={handleOpenBots}
-                        />
-                        <IncognitoToggle on={incognito} onToggle={toggleIncognito} />
-                        </>,
-                        true,
-                      )}
+                      {renderComposer(composerChips(false), true)}
                     </div>
                   )}
                   onSelectPrompt={handleSubmitQuery}
@@ -2367,7 +2371,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
       {hasStartedChat && (
       <div style={styles.stickyBottomBar}>
-        {renderComposer()}
+        <div className="intro-composer is-chat">
+          {renderComposer(composerChips(true), true, 'Ask a follow-up…')}
+        </div>
       </div>
       )}
         </>
