@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Sparkles, Zap, Check, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, MessageSquare, Bot } from 'lucide-react';
+import { Sparkles, Zap, Check, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, MessageSquare, Bot, Search } from 'lucide-react';
 import { initials } from './bots/botText';
 import './bots/bots-pages.css';
 
@@ -113,6 +113,7 @@ export const Sidebar = ({
   // 'all' lists chats from other org selections too; 'scope' hides them.
   const [historyFilter, setHistoryFilter] = useState(readHistoryFilter);
   const [otherCollapsed, setOtherCollapsed] = useState(false);
+  const [chatSearch, setChatSearch] = useState('');
   const dropdownRef = useRef(null);
   const menuRef = useRef(null);
 
@@ -170,7 +171,22 @@ export const Sidebar = ({
     } catch { /* ignore */ }
   };
 
-  const groupedHistory = useMemo(() => groupByTime(chatHistory), [chatHistory]);
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        onNewSession?.();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onNewSession]);
+
+  const searchTerm = chatSearch.trim().toLowerCase();
+  const groupedHistory = useMemo(
+    () => groupByTime(searchTerm ? chatHistory.filter((e) => String(e.title || '').toLowerCase().includes(searchTerm)) : chatHistory),
+    [chatHistory, searchTerm],
+  );
   const showOther = historyFilter === 'all' && otherScopeHistory.length > 0;
   const scopeDescription = describeScope(scopeNames);
 
@@ -294,22 +310,23 @@ export const Sidebar = ({
   return (
     <div style={styles.sidebar}>
       <div style={styles.topSection}>
-        {/* Branding */}
-        <div style={styles.brandRow}>
-          <div style={styles.brandIcon}>
-            <Sparkles size={20} color="var(--surface)" />
-          </div>
-          <div style={styles.brandTextGroup}>
-            <span style={styles.brandTitle}>AccuTax AI</span>
-            <span style={styles.brandSubtitle}>Financial Intelligence</span>
-          </div>
-        </div>
-
-        {/* New Session Button */}
-        <button className="control-btn" style={styles.newSessionBtn} onClick={onNewSession}>
-          <Plus size={18} />
-          New Session
+        {/* New chat + search (the AI brand now lives in the top bar) */}
+        <button className="control-btn sb-new-chat" onClick={onNewSession}>
+          <Plus size={16} />
+          <span>New chat</span>
+          <kbd className="sb-kbd">Ctrl K</kbd>
         </button>
+
+        <label className="sb-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            value={chatSearch}
+            onChange={(e) => setChatSearch(e.target.value)}
+            placeholder="Search chats"
+            aria-label="Search chats"
+          />
+        </label>
 
         {/* Model Selector Dropdown (matches screenshot design) */}
         <div style={styles.dropdownContainer} ref={dropdownRef}>
