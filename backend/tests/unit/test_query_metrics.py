@@ -119,6 +119,40 @@ def test_run_adds_notes_and_strings_for_decimals(monkeypatch):
     assert query_metrics.MARGIN_NOTE in out["notes"] and query_metrics.CURRENCY_NOTE in out["notes"]
 
 
+def test_period_ending_after_today_carries_a_warning_the_model_sees():
+    # KAN-42: Fast mode gave no "period not complete" line for a quarter still running.
+    _, _, note = query_metrics.build_query(
+        {"view": "pnl", "measures": ["pnl.revenue"], "period": {"start": "2026-10-01", "end": "2026-12-31"}}, CATALOG)
+    assert note.startswith("Period: 2026-10-01 to 2026-12-31.")
+    assert "not complete" in note and "2026-10-06" in note
+
+
+def test_complete_or_all_time_period_has_no_warning():
+    _, _, done = query_metrics.build_query(
+        {"view": "pnl", "measures": ["pnl.revenue"], "period": {"start": "2026-01-01", "end": "2026-09-30"}}, CATALOG)
+    _, _, ytd = query_metrics.build_query({"view": "pnl", "measures": ["pnl.revenue"]}, CATALOG)
+    _, _, all_time = query_metrics.build_query(
+        {"view": "pnl", "measures": ["pnl.revenue"], "period": {"start": "1900-01-01", "end": "2100-12-31"}}, CATALOG)
+    assert "not complete" not in done and "not complete" not in ytd and "not complete" not in all_time
+
+
+def test_capped_ranking_says_its_sum_is_not_the_total(monkeypatch):
+    # KAN-37: a top-3 call returned 3 rows and the model reported their sum as "how much we owe in total".
+    monkeypatch.setattr(query_metrics, "get_catalog", lambda *a, **k: CATALOG)
+
+    def fake_load(query, *, organization_ids, subject, deadline):
+        rows = [{"receivables.aging_bucket": f"b{i}", "receivables.overdue_amount": Decimal(100 + i)} for i in range(3)]
+        return cube_client.CubeResult(rows=rows, query=query, elapsed_ms=5, last_refresh_time="t")
+
+    monkeypatch.setattr(query_metrics.cube_client, "load", fake_load)
+    out = query_metrics.run(
+        {"view": "receivables", "measures": ["receivables.overdue_amount"],
+         "group_by": ["receivables.aging_bucket"], "limit": 3},
+        organization_ids=[24], subject="u", deadline=time.monotonic() + 5)
+    assert "totals" not in out
+    assert any("not the total" in n and "no group_by" in n for n in out["notes"])
+
+
 def test_tool_spec_lists_only_catalog_views():
     spec = query_metrics.tool_spec(CATALOG)["toolSpec"]
     assert spec["inputSchema"]["json"]["properties"]["view"]["enum"] == ["balance_sheet", "pnl", "receivables"]
