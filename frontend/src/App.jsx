@@ -6,6 +6,7 @@ import { ResponseView } from './components/ResponseView';
 import { TenantLoginModal } from './components/TenantLoginModal';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
+import { AiTopBar } from './components/AiTopBar';
 import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
@@ -2021,7 +2022,57 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
 
+  const composerBlock = (
+    <div style={styles.inputInnerWrapper}>
+      <UsageBanner usage={usage} />
+      <div style={styles.composerTopMeter}>
+        <CreditStrip usage={usage} />
+      </div>
+      <QueryInput
+        onSubmitQuery={handleSubmitQuery}
+        onStop={handleStopQuery}
+        isLoading={isLoading}
+        isStreaming={isStreaming}
+        setIsStreaming={setIsStreaming}
+        variant="compact"
+        brief={brief}
+        onBriefChange={handleBriefChange}
+        catalog={modelCatalog}
+        model={model}
+        onModelChange={handleModelChange}
+        uploadConfig={uploadConfig}
+        sessionId={widgetSessionId}
+        orgIds={scopeOrgIds}
+        token={currentUser?.authenticated || ''}
+        onPreviewFile={handlePreviewFile}
+        connectors={connectorList}
+        onOpenConnectors={connectorList.length ? openConnectors : undefined}
+      />
+      <div style={styles.composerFooter}>
+        <div style={styles.composerFooterMeter}>
+          <ContextWindowButton contextWindow={latestContextWindow} />
+        </div>
+      </div>
+    </div>
+  );
+
   return (
+    <div className="app-shell">
+    <AiTopBar
+      page={page}
+      onOpenChats={() => setPage('chat')}
+      onOpenBots={handleOpenBots}
+      onOpenConnectors={() => openConnectors()}
+      onOpenUsage={() => setShowUsage(true)}
+      showUsage={!!usage}
+      botsUnread={botInbox.unread_count || 0}
+      artifactCount={canvasArtifacts.length}
+      onOpenArtifacts={() => {
+        if (!canvasArtifact && !canvasSpec && canvasArtifacts.length) setCanvasArtifact(canvasArtifacts[canvasArtifacts.length - 1]);
+        setPage('chat');
+        setCanvasOpen(true);
+      }}
+    />
     <div className="app-layout">
       {/* Left Sidebar */}
       <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
@@ -2165,6 +2216,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             ) : !hasStartedChat ? (
               <>
                 <IntroSuggestions
+                  composer={(
+                    <div className="intro-composer">
+                      {composerBlock}
+                    </div>
+                  )}
                   onSelectPrompt={handleSubmitQuery}
                   activeTenant={activeTenant}
                   userName={userName}
@@ -2220,39 +2276,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         </div>
         </div>
 
+      {hasStartedChat && (
       <div style={styles.stickyBottomBar}>
-        <div style={styles.inputInnerWrapper}>
-          <UsageBanner usage={usage} />
-          <div style={styles.composerTopMeter}>
-            <CreditStrip usage={usage} />
-          </div>
-          <QueryInput
-            onSubmitQuery={handleSubmitQuery}
-            onStop={handleStopQuery}
-            isLoading={isLoading}
-            isStreaming={isStreaming}
-            setIsStreaming={setIsStreaming}
-            variant="compact"
-            brief={brief}
-            onBriefChange={handleBriefChange}
-            catalog={modelCatalog}
-            model={model}
-            onModelChange={handleModelChange}
-            uploadConfig={uploadConfig}
-            sessionId={widgetSessionId}
-            orgIds={scopeOrgIds}
-            token={currentUser?.authenticated || ''}
-            onPreviewFile={handlePreviewFile}
-            connectors={connectorList}
-            onOpenConnectors={connectorList.length ? openConnectors : undefined}
-          />
-          <div style={styles.composerFooter}>
-            <div style={styles.composerFooterMeter}>
-              <ContextWindowButton contextWindow={latestContextWindow} />
-            </div>
-          </div>
-        </div>
+        {composerBlock}
       </div>
+      )}
         </>
         )}
         </div>
@@ -2314,6 +2342,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       )}
 
       </div>
+    </div>
     </div>
   );
 }

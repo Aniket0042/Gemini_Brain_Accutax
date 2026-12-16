@@ -1,121 +1,121 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BarChart3,
-  ShieldAlert,
-  CircleDollarSign,
+  FilePlus2,
+  Clock3,
+  PiggyBank,
   TrendingUp,
+  PieChart,
+  ShieldCheck,
+  ShieldAlert,
   ArrowUpRight,
-  Sparkles,
 } from 'lucide-react';
 
-/** Each card and pill is a different question — no overlapping intents. */
-const SUGGESTIONS = [
-  {
-    id: 'pnl-report',
-    title: 'This year’s P&L',
-    desc: 'Full income statement by month',
-    prompt: 'Generate our profit and loss statement for this fiscal year, broken down by month, including revenue, cost of sales, operating expenses, and net profit.',
-    icon: <BarChart3 size={15} strokeWidth={2} />,
-    theme: 'teal',
+/** One prompt per card. Cards repeat across tabs on purpose: "Popular" is a mix of the others. */
+const PROMPTS = {
+  pnl: {
+    title: 'Generate P&L report',
+    desc: 'A detailed profit and loss report for this quarter, with trends and key insights.',
+    prompt: 'Generate a detailed profit & loss report for this quarter with trend analysis and key insights.',
+    icon: BarChart3,
   },
-  {
-    id: 'aged-receivables',
-    title: 'Who owes us money',
-    desc: 'Aged receivables by customer',
-    prompt: 'Show aged receivables by customer, grouped into current, 1–30, 31–60, 61–90, and over 90 days, with outstanding balances.',
-    icon: <CircleDollarSign size={15} strokeWidth={2} />,
-    theme: 'amber',
+  invoice: {
+    title: 'Create a new invoice',
+    desc: 'Describe the client and the lines. I draft the invoice.',
+    prompt: 'I want to create a new invoice for a client.',
+    icon: FilePlus2,
   },
-  {
-    id: 'audit-scan',
-    title: 'Audit & anomaly scan',
-    desc: 'Duplicates and unusual journals',
-    prompt: 'Scan recent journal entries and invoices for duplicate amounts, missing tax codes, round-number outliers, and other audit anomalies.',
-    icon: <ShieldAlert size={15} strokeWidth={2} />,
-    theme: 'rose',
+  aging: {
+    title: 'Invoice aging report',
+    desc: 'Overdue amounts, days outstanding and recommended follow-up.',
+    prompt: 'Show me a full invoice aging report with overdue amounts, days outstanding, and recommended follow-up actions.',
+    icon: Clock3,
   },
-  {
-    id: 'cash-forecast',
-    title: '90-day cash forecast',
-    desc: 'Runway from receipts and bills',
-    prompt: 'Forecast cash in and cash out for the next 90 days using unpaid invoices, supplier bills coming due, and typical collection timing.',
-    icon: <TrendingUp size={15} strokeWidth={2} />,
-    theme: 'violet',
+  savings: {
+    title: 'Find tax savings',
+    desc: 'Look for tax optimization opportunities and estimate the savings.',
+    prompt: 'Analyze my expenses and revenue to find tax optimization opportunities and estimate potential savings.',
+    icon: PiggyBank,
   },
+  forecast: {
+    title: 'Forecast revenue',
+    desc: 'Next 3 months, from current trends and seasonal patterns.',
+    prompt: 'Forecast my revenue for the next 3 months based on current trends and seasonal patterns.',
+    icon: TrendingUp,
+  },
+  expenses: {
+    title: 'Break down expenses',
+    desc: 'By category, against last month, with areas to cut cost.',
+    prompt: 'Break down my expenses by category, compare to last month, and suggest areas to reduce costs.',
+    icon: PieChart,
+  },
+  vat: {
+    title: 'VAT compliance check',
+    desc: 'VAT status, amounts owed and a filing summary.',
+    prompt: 'Check my VAT compliance status, calculate amounts owed, and prepare a filing summary.',
+    icon: ShieldCheck,
+  },
+  audit: {
+    title: 'Audit risk scan',
+    desc: 'Flag anomalies and compliance concerns in your books.',
+    prompt: 'Run a comprehensive audit risk scan on my financial data and flag any anomalies or compliance concerns.',
+    icon: ShieldAlert,
+  },
+};
+
+const TABS = [
+  { key: 'popular', label: 'Popular', items: ['pnl', 'invoice', 'aging', 'savings'] },
+  { key: 'reports', label: 'Reports', items: ['pnl', 'aging', 'forecast', 'expenses'] },
+  { key: 'tax', label: 'Tax & compliance', items: ['savings', 'vat', 'audit'] },
+  { key: 'cash', label: 'Cash & receivables', items: ['invoice', 'aging', 'forecast'] },
 ];
 
-const SUGGESTIVE_PILLS = [
-  {
-    label: 'Top customers by sales',
-    prompt: 'Who are our top 5 customers by sales this year, and how much has each one been invoiced?',
-  },
-  {
-    label: 'Supplier bills past due',
-    prompt: 'Which supplier bills are overdue, who are they owed to, and what is still outstanding?',
-  },
-  {
-    label: 'VAT collected vs reclaimable',
-    prompt: 'What is our output VAT collected versus input VAT reclaimable for the current quarter?',
-  },
-  {
-    label: 'Biggest expense accounts',
-    prompt: 'Which expense accounts have the highest spend this month, and how much is each?',
-  },
-  {
-    label: 'Cash and bank on hand',
-    prompt: 'What is our current cash and bank balance across all accounts?',
-  },
-];
+export function IntroSuggestions({ onSelectPrompt, composer, children }) {
+  const [tab, setTab] = useState('popular');
+  const current = TABS.find((t) => t.key === tab) || TABS[0];
 
-export function IntroSuggestions({ onSelectPrompt, children }) {
   return (
-    <div className="intro-hero">
-      <h1 className="intro-hero-title">
-        How can I help you today?
-      </h1>
+    <div className="intro-hero intro-v2">
+      <h1 className="intro-hero-title">Ask about your books</h1>
+      <p className="intro-hero-subtitle">Check revenue, cash, VAT or customers, or have an invoice drafted</p>
 
-      <p className="intro-hero-subtitle">
-        Profitability, collections, cash, VAT, expenses, and audit checks — pick a starting point.
-      </p>
+      {composer}
 
       {children}
 
-      <div className="minimal-suggestion-grid">
-        {SUGGESTIONS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`minimal-card theme-${item.theme}`}
-            aria-label={`${item.title}: ${item.desc}`}
-            onClick={() => onSelectPrompt(item.prompt)}
-          >
-            <div className="minimal-card-icon">
-              {item.icon}
-            </div>
-            <div className="minimal-card-content">
-              <span className="minimal-card-title">{item.title}</span>
-              <span className="minimal-card-desc">{item.desc}</span>
-            </div>
-            <div className="minimal-card-arrow">
-              <ArrowUpRight size={14} strokeWidth={2.2} />
-            </div>
-          </button>
-        ))}
-      </div>
-
-      <div className="suggestive-pills-container">
-        {SUGGESTIVE_PILLS.map((pill, idx) => (
-          <button
-            key={idx}
-            type="button"
-            className="suggestive-pill"
-            aria-label={pill.label}
-            onClick={() => onSelectPrompt(pill.prompt)}
-          >
-            <Sparkles size={11} className="suggestive-pill-icon" />
-            <span>{pill.label}</span>
-          </button>
-        ))}
+      <div className="intro-v2-panel">
+        <div className="intro-v2-tabs" role="tablist" aria-label="Suggested questions">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              className={`intro-v2-tab${tab === t.key ? ' is-active' : ''}`}
+              onClick={() => setTab(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <ul className="intro-v2-list" role="tabpanel">
+          {current.items.map((id) => {
+            const item = PROMPTS[id];
+            const Icon = item.icon;
+            return (
+              <li key={id}>
+                <button type="button" className="intro-v2-row" onClick={() => onSelectPrompt(item.prompt)}>
+                  <span className="intro-v2-icon" aria-hidden="true"><Icon size={17} strokeWidth={1.8} /></span>
+                  <span className="intro-v2-text">
+                    <span className="intro-v2-title">{item.title}</span>
+                    <span className="intro-v2-desc">{item.desc}</span>
+                  </span>
+                  <ArrowUpRight size={15} className="intro-v2-arrow" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );

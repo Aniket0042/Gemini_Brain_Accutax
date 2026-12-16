@@ -1,0 +1,182 @@
+/* ==========================================================================
+   AccuTax AI — redesign layer (feat/ui-redesign)
+   Loaded after index.css. Rollback: git checkout ui-classic-2026-12-16
+   ========================================================================== */
+
+:root {
+  --ai-brand: #9F1239;          /* crimson: New chat, active tab, Upgrade */
+  --ai-brand-deep: #881337;
+  --ai-brand-soft: #FDF2F4;
+  --ai-brand-ring: rgba(159, 18, 57, 0.28);
+  --ai-surface-tab: #F1F4F9;    /* segmented control track */
+  --content-width: 720px;
+}
+[data-theme="dark"] {
+  --ai-brand: #E11D48;
+  --ai-brand-deep: #BE123C;
+  --ai-brand-soft: rgba(225, 29, 72, 0.14);
+  --ai-brand-ring: rgba(225, 29, 72, 0.4);
+  --ai-surface-tab: #1A2027;
+}
+
+/* ── Shell: top bar over sidebar + stage ─────────────────────────────── */
+.app-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.app-shell > .app-layout { flex: 1 1 0; min-height: 0; height: auto; }
+
+.ai-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+}
+.ai-topbar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ai-topbar-mark {
+  width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: var(--ai-brand); color: #fff;
+}
+.ai-topbar-brand-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.ai-topbar-name { font-size: 14px; font-weight: 600; color: var(--ink); }
+.ai-topbar-tag { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-topbar-right { display: flex; justify-content: flex-end; }
+
+.ai-tabs {
+  display: inline-flex; gap: 2px; padding: 4px;
+  background: var(--ai-surface-tab);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.ai-tab {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 34px; padding: 0 14px;
+  border: 0; border-radius: 8px; background: transparent;
+  font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-soft);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.ai-tab:hover { color: var(--ink); }
+.ai-tab.is-active {
+  background: var(--surface); color: var(--ai-brand); font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+.ai-tab-badge {
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--ai-brand); color: #fff; font-size: 10px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.ai-artifacts-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 0 14px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.ai-artifacts-btn:hover:not(:disabled) { background: var(--surface-2); }
+.ai-artifacts-btn:disabled { opacity: 0.55; cursor: default; }
+.ai-artifacts-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: #B45309; color: #fff; font-size: 11px; font-weight: 700;
+  display: grid; place-items: center;
+}
+.ai-tab:focus-visible, .ai-artifacts-btn:focus-visible { outline: 2px solid var(--ai-brand); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  .ai-topbar { grid-template-columns: auto 1fr; padding: 8px 12px; }
+  .ai-topbar-brand-text { display: none; }
+  .ai-topbar-right { display: none; }
+  .ai-tabs { justify-self: end; }
+  .ai-tab span:not(.ai-tab-badge) { display: none; }
+  .ai-tab { padding: 0 11px; }
+}
+
+/* ── Sidebar: New chat, search, chat list ────────────────────────────── */
+.sidebar { width: 292px; background: var(--surface); }
+.sb-new-chat {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; height: 40px; padding: 0 14px; margin-bottom: 10px;
+  border: 0; border-radius: 10px;
+  background: var(--ai-brand); color: #fff;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.sb-new-chat:hover { background: var(--ai-brand-deep); }
+.sb-new-chat:focus-visible { outline: 2px solid var(--ai-brand); outline-offset: 2px; }
+.sb-kbd {
+  margin-left: auto; padding: 2px 7px; border-radius: 6px;
+  background: rgba(255, 255, 255, 0.18); color: #fff;
+  font: inherit; font-size: 11px; font-weight: 600;
+}
+.sb-search {
+  display: flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 12px; margin-bottom: 8px;
+  background: var(--ai-surface-tab); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--ink-faint);
+}
+.sb-search:focus-within { border-color: var(--ai-brand); box-shadow: 0 0 0 3px var(--ai-brand-ring); }
+.sb-search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 13px; color: var(--ink);
+}
+.history-item { border-radius: 10px; }
+.history-item.active, .history-item.active:hover { background: var(--ai-brand-soft); }
+.history-item.active .history-title { color: var(--ai-brand); }
+
+/* ── Chat home ───────────────────────────────────────────────────────── */
+.intro-v2 { align-items: stretch; text-align: left; padding: 8px 0 24px; }
+.intro-v2 .intro-hero-title { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 4px; }
+.intro-v2 .intro-hero-subtitle { max-width: none; font-size: 14px; margin-bottom: 20px; }
+.intro-composer { width: 100%; margin-bottom: 20px; }
+.intro-composer > div { max-width: none; width: 100%; padding: 0; }
+
+.intro-v2-panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; overflow: hidden;
+}
+.intro-v2-tabs {
+  display: flex; gap: 4px; padding: 0 8px;
+  border-bottom: 1px solid var(--border); overflow-x: auto;
+}
+.intro-v2-tab {
+  position: relative; min-height: 44px; padding: 0 12px;
+  background: transparent; border: 0;
+  font: inherit; font-size: 13px; font-weight: 500; color: var(--ink-soft);
+  white-space: nowrap; cursor: pointer;
+}
+.intro-v2-tab:hover { color: var(--ink); }
+.intro-v2-tab.is-active { color: var(--info-ink); font-weight: 600; }
+.intro-v2-tab.is-active::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px;
+  height: 2px; background: var(--info-ink); border-radius: 2px;
+}
+.intro-v2-tab:focus-visible { outline: 2px solid var(--ai-brand); outline-offset: -2px; border-radius: 8px; }
+.intro-v2-list { list-style: none; margin: 0; padding: 0; }
+.intro-v2-list li + li { border-top: 1px solid var(--border-soft); }
+.intro-v2-row {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  padding: 14px 16px; background: transparent; border: 0; text-align: left;
+  font: inherit; color: var(--ink); cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.intro-v2-row:hover { background: var(--ai-surface-tab); }
+.intro-v2-row:focus-visible { outline: 2px solid var(--ai-brand); outline-offset: -2px; }
+.intro-v2-icon {
+  width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: var(--ai-surface-tab); color: var(--info-ink);
+}
+.intro-v2-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.intro-v2-title { font-size: 14px; font-weight: 600; }
+.intro-v2-desc { font-size: 13px; color: var(--ink-soft); line-height: 1.4; }
+.intro-v2-arrow { color: var(--ink-faint); flex-shrink: 0; opacity: 0; transition: opacity var(--dur-fast) var(--ease); }
+.intro-v2-row:hover .intro-v2-arrow, .intro-v2-row:focus-visible .intro-v2-arrow { opacity: 1; }
+
+/* ── Composer: card with brand ring on focus ─────────────────────────── */
+.intro-composer .composer { border-radius: 14px; }
+.intro-composer .composer:focus-within { border-color: var(--ai-brand); box-shadow: 0 0 0 3px var(--ai-brand-ring); }
+.intro-composer > div { max-width: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-tab, .intro-v2-row, .intro-v2-arrow { transition: none; }
+}

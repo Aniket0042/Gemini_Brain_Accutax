@@ -4,6 +4,7 @@ import SessionRoot from './auth/SessionRoot';
 import { installSessionTransport } from './auth/session';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
+import './redesign.css';
 import { initPalette } from './theme/palette';
 initPalette();
 installSessionTransport();
