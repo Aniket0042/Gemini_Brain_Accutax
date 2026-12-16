@@ -409,7 +409,7 @@ def _agent_events(payload: QueryRequest, current_user: CurrentUser, orgs: list[i
                 payload.query, orgs, _agent_org_meta(orgs, current_user),
                 session_id=payload.session_id, user_id=current_user.user_id, db_name=payload.db_name,
                 progress=events.put, brief=bool(payload.brief), documents=documents, agent_key=agent_key,
-                on_step=events.put, dismissed=payload.dismissed_findings, **_model_choice(payload, current_user),
+                on_step=events.put, dismissed=payload.dismissed_findings, incognito=bool(payload.incognito), **_model_choice(payload, current_user),
                 **_current_authority(current_user,orgs), **_write_identity(current_user),
             )
         except Exception as e:  # noqa: BLE001 - answer() never raises; this is belt and braces
@@ -436,7 +436,7 @@ def _agent_events(payload: QueryRequest, current_user: CurrentUser, orgs: list[i
             rename_session(payload.session_id, current_user.user_id, title, only_if_default=True)
 
     title_thread = (threading.Thread(target=name_chat, name="chat-title", daemon=True)
-                    if payload.want_title else None)
+                    if payload.want_title and not payload.incognito else None)
     threading.Thread(target=work, name="agent-answer", daemon=True).start()
     if title_thread:
         title_thread.start()
@@ -1062,7 +1062,7 @@ async def run_query(
             agent_preview.answer, payload.query, orgs, _agent_org_meta(orgs, current_user),
             session_id=payload.session_id, user_id=current_user.user_id, db_name=payload.db_name,
             brief=bool(payload.brief), documents=documents, agent_key=agent_key,
-            dismissed=payload.dismissed_findings, **_model_choice(payload, current_user),
+            dismissed=payload.dismissed_findings, incognito=bool(payload.incognito), **_model_choice(payload, current_user),
             **_current_authority(current_user,orgs),
             **_write_identity(current_user, external=payload.channel == "mcp"), channel=payload.channel,
         )

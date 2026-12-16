@@ -107,6 +107,13 @@ class QueryRequest(BaseModel):
         ),
         examples=[None],
     )
+    incognito: bool = Field(
+        default=False,
+        description=(
+            "An incognito chat: the thread is kept only while the chat is open, never listed in the person's "
+            "history, and deleted when they leave. Usage and admin audit records still apply."
+        ),
+    )
     want_title: bool = Field(
         default=False,
         description=(

@@ -18,6 +18,13 @@ from gemini_brain.db.connection import get_connection
 logger = logging.getLogger("gemini_brain.memory.session_memory")
 
 
+# Name of an incognito thread. The leading zero-width space cannot be typed by accident, so a chat the user renames
+# is never taken for an incognito one. Incognito threads keep their messages only so the chat has context while it
+# is open: they are never listed, the app deletes them when the person leaves, and sweep_incognito removes any left.
+INCOGNITO_NAME = "\u200bIncognito"
+INCOGNITO_MAX_AGE_HOURS = 6
+
+
 def is_valid_uuid(val: Any) -> bool:
     """Check if a value is a valid UUID string."""
     if not val or not isinstance(val, str):
@@ -267,6 +274,69 @@ def delete_session(session_id: str, user_id: int, db_name: str = "") -> bool:
                 pass
 
 
+def mark_incognito(session_id: str, user_id: int, db_name: str = "") -> bool:
+    """Name a thread as incognito so it is never listed. False when it is missing or not this user's."""
+    if not is_valid_uuid(session_id):
+        return False
+    conn = None
+    cur = None
+    try:
+        conn = get_connection(db_name)
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE public.model_arena_chat_sessions SET name = %s WHERE id = %s AND user_id = %s;",
+            (INCOGNITO_NAME, session_id, int(user_id)),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    except Exception as e:
+        logger.error("Failed to mark session %s incognito: %s", session_id, e)
+        if conn:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        return False
+    finally:
+        for c in (cur, conn):
+            if c:
+                try:
+                    c.close()
+                except Exception:
+                    pass
+
+
+def sweep_incognito(user_id: int, db_name: str = "") -> int:
+    """Delete this user's incognito threads that nobody has touched for INCOGNITO_MAX_AGE_HOURS. Returns how many."""
+    conn = None
+    cur = None
+    try:
+        conn = get_connection(db_name)
+        cur = conn.cursor()
+        cur.execute(
+            "DELETE FROM public.model_arena_chat_sessions "
+            "WHERE user_id = %s AND name = %s AND updated_at < now() - make_interval(hours => %s);",
+            (int(user_id), INCOGNITO_NAME, INCOGNITO_MAX_AGE_HOURS),
+        )
+        conn.commit()
+        return cur.rowcount
+    except Exception as e:
+        logger.warning("Incognito sweep failed for user %s: %s", user_id, e)
+        if conn:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        return 0
+    finally:
+        for c in (cur, conn):
+            if c:
+                try:
+                    c.close()
+                except Exception:
+                    pass
+
+
 def list_sessions_for_user_org(
     user_id: int,
     organization_id: Optional[int],
@@ -292,8 +362,9 @@ def list_sessions_for_user_org(
         "COALESCE(s.organization_ids, "
         "CASE WHEN s.organization_id IS NULL THEN NULL ELSE ARRAY[s.organization_id] END)"
     )
-    where = ["s.user_id = %s"]
-    params: List[Any] = [int(user_id)]
+    sweep_incognito(user_id, db_name=db_name)
+    where = ["s.user_id = %s", "s.name <> %s"]
+    params: List[Any] = [int(user_id), INCOGNITO_NAME]
     if organization_ids:
         where.append(f"{scope_sql} = %s::int[]")
         params.append(sorted({int(o) for o in organization_ids}))
