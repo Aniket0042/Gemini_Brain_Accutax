@@ -297,3 +297,6 @@
 .intro-composer.is-chat { margin-bottom: 0; }
 .intro-composer.is-chat .composer .query-textarea { min-height: 28px !important; }
 .intro-composer.is-chat .composer { padding: 10px 12px 8px 14px !important; }
+
+/* Header row: toggle + chat title on the left; icons, organizations and New chat on the right. */
+.main-content > .chat-column > header .pp-trigger { height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; }

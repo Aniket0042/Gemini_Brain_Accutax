@@ -1,7 +1,6 @@
 import React from 'react';
 import { PanelLeft, Plus, Sun, Moon, MonitorSmartphone, Activity, ShieldCheck, Bot } from 'lucide-react';
 import { TenantSwitcher } from './TenantSwitcher';
-import { UsageMeter } from './UsageMeter';
 
 // Icon and label per theme state — cycling System → Light → Dark → System,
 // same order and single-icon-button pattern as the reference products.
@@ -39,25 +38,14 @@ export const Header = ({
         <button className="icon-btn" style={styles.iconBtn} onClick={onToggleSidebar} title="Toggle Sidebar">
           <PanelLeft size={18} color="var(--ink-soft)" />
         </button>
-        <TenantSwitcher
-          tenant={activeTenant}
-          availableTenants={availableTenants}
-          onSelectTenant={onSelectTenant}
-          selectedOrgIds={selectedOrgIds}
-          onSelectOrgs={onSelectOrgs}
-          multiOrgEnabled={multiOrgEnabled}
-          maxOrgs={maxOrgs}
-        />
         {sessionTitle && (
           <div style={styles.titleContainer}>
-            <div style={styles.greenDot} />
             <span style={styles.sessionTitle}>{sessionTitle}</span>
           </div>
         )}
       </div>
 
       <div style={styles.headerRight}>
-        <UsageMeter usage={usage} onOpen={onOpenUsage} />
         {onOpenPrivacy && (
           <button
             className="icon-btn"
@@ -113,9 +101,19 @@ export const Header = ({
             <ThemeIcon size={16} color="var(--ink-soft)" />
           </button>
         )}
-        <button className="control-btn" style={styles.newBtn} onClick={onNewSession} title="Start new session">
+        <TenantSwitcher
+          alwaysShow
+          tenant={activeTenant}
+          availableTenants={availableTenants}
+          onSelectTenant={onSelectTenant}
+          selectedOrgIds={selectedOrgIds}
+          onSelectOrgs={onSelectOrgs}
+          multiOrgEnabled={multiOrgEnabled}
+          maxOrgs={maxOrgs}
+        />
+        <button className="control-btn" style={styles.newBtn} onClick={onNewSession} title="Start a new chat">
           <Plus size={14} color="var(--ink-soft)" />
-          <span>New</span>
+          <span>New chat</span>
         </button>
       </div>
     </header>
@@ -171,9 +169,9 @@ const styles = {
     flexShrink: 0,
   },
   sessionTitle: {
-    fontSize: 'var(--text-sm)',
-    color: 'var(--ink-soft)',
-    fontWeight: 500,
+    fontSize: 'var(--text-ui)',
+    color: 'var(--ink)',
+    fontWeight: 600,
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
