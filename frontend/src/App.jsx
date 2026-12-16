@@ -7,6 +7,7 @@ import { TenantLoginModal } from './components/TenantLoginModal';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { AiTopBar } from './components/AiTopBar';
+import { UsageStrip } from './components/UsageStrip';
 import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
@@ -2073,6 +2074,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         setCanvasOpen(true);
       }}
     />
+    <UsageStrip usage={usage} onOpen={() => setShowUsage(true)} />
     <div className="app-layout">
       {/* Left Sidebar */}
       <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>

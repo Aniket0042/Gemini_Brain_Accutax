@@ -174,3 +174,28 @@
 @media (prefers-reduced-motion: reduce) {
   .ai-tab, .intro-v2-row, .intro-v2-arrow { transition: none; }
 }
+
+/* ── Usage strip (row under the top bar) ─────────────────────────────── */
+.ai-usage-strip {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 44px; padding: 6px 20px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  font-size: 13px; color: var(--ink-soft);
+}
+.ai-usage-label {
+  padding: 3px 10px; border-radius: 6px;
+  background: var(--surface-2); color: var(--ink-soft); font-size: 12px; font-weight: 600;
+}
+.ai-usage-text { font-variant-numeric: tabular-nums; }
+.ai-usage-track { width: 120px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.ai-usage-fill { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.ai-usage-fill.is-warn { background: var(--warning); }
+.ai-usage-fill.is-blocked { background: var(--danger); }
+.ai-usage-btn {
+  margin-left: auto; min-height: 32px; padding: 0 14px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong); border-radius: 8px;
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.ai-usage-btn:hover { background: var(--surface-2); }
+.ai-usage-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 860px) { .ai-usage-strip { padding: 6px 12px; flex-wrap: wrap; gap: 8px; } .ai-usage-track { width: 80px; } }
