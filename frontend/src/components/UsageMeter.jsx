@@ -73,6 +73,15 @@ export const UsageMeter = ({ usage, onOpen }) => {
   );
 };
 
+/** Credits the person has left today, or null when there is no daily limit or no figure. */
+export const creditsLeftToday = (usage) => {
+  if (!usage || usage.enforce === 'off' || usage.enforce === 'log' || usage.internal) return null;
+  const owners = (usage.owners || []).filter((o) => o.user && o.user.daily_cap != null);
+  if (!owners.length) return null;
+  const o = owners.reduce((a, b) => ((b.user.percent ?? -1) > (a.user.percent ?? -1) ? b : a));
+  return Math.max(0, Number(o.user.daily_cap) - Number(o.user.used_today || 0));
+};
+
 const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
 
 // The person's own AI for today, at the right of the row above the chat box: used / left / daily limit, in credits.
