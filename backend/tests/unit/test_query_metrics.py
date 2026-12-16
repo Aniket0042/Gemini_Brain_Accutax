@@ -225,3 +225,15 @@ def test_negative_expense_gets_a_net_gain_note():
     assert "net gain" in note and "non operating expenses -2651.93" in note and "operating expenses 434565.77" not in note
     assert query_metrics.negative_expense_note([{"pnl.operating_expenses": "434565.77"}]) is None
     assert query_metrics.negative_expense_note([{"pnl.net_profit": "-5"}]) is None
+
+
+@pytest.mark.parametrize("raw, shown", [
+    ("448203.20999999985", "448203.21"),
+    (448203.20999999985, "448203.21"),
+    ("-0.30000000000000004", "-0.3"),
+    ("1234.56", "1234.56"),
+    ("0.1234", "0.1234"),
+    ("INV-0001", "INV-0001"),
+])
+def test_cell_text_drops_binary_float_noise(raw, shown):
+    assert query_metrics.cell_text(raw) == shown

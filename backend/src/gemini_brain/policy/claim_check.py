@@ -169,7 +169,9 @@ def _sign_flip_issue(entries: List[Dict[str, Any]], answer: str) -> Optional[str
 
 #: Causes a model tends to invent for a figure. Flagged when the word is in the answer but nowhere in the data.
 _REASONS = re.compile(r"\b(?:foreign\s+(?:exchange|currency)|fx|exchange\s+(?:rate|gains?|loss(?:es)?)|"
-                      r"currency\s+(?:gains?|loss(?:es)?|fluctuations?)|one[- ]off|one[- ]time)\b", re.I)
+                      r"currency\s+(?:gains?|loss(?:es)?|fluctuations?)|one[- ]off|one[- ]time|"
+                      r"timing\s+differences?|not\s+yet\s+(?:cleared|processed|presented)|uncleared|"
+                      r"in\s+transit|outstanding\s+(?:cheques?|checks?|deposits?))\b", re.I)
 
 
 def _unsupported_reason_issue(entries: List[Dict[str, Any]], answer: str) -> Optional[str]:

@@ -170,3 +170,10 @@ def test_a_reason_not_in_the_data_is_flagged():
 def test_a_reason_that_the_data_shows_is_not_flagged():
     fx = {"tool": "query_metrics", "input": {}, "result": {"rows": [{"ledger.account_name": "Foreign Exchange Gain"}]}}
     assert claim_issues("why", [PNL, fx], "Net gain of 2,651.93 from foreign exchange gain.") == []
+
+
+def test_an_invented_cause_for_a_bank_gap_is_flagged():
+    answer = ("The difference indicates that the books include transactions not yet cleared by the banks "
+              "or timing differences.")
+    issues = claim_issues("cash and bank balance", [PNL], answer)
+    assert any("not yet cleared" in i or "timing difference" in i for i in issues)
