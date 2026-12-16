@@ -41,6 +41,27 @@ COST_OF_SALES_NOTE = ("Rows tagged posting=normal are sales invoices posting to 
 _COST_OF_SALES = re.compile(r"cost of (sales|goods)|\bcogs\b", re.IGNORECASE)
 
 
+NEGATIVE_EXPENSE_NOTE = ("A negative expense figure ({lines}) is a net gain, not a cost: the books credited more than "
+                         "they charged on that line. Show it with its minus sign or call it a net gain, never as a "
+                         "plain expense. Give no reason for it (such as FX gain or a refund) unless a row says so.")
+
+
+def negative_expense_note(rows: List[Dict[str, Any]]) -> Optional[str]:
+    """A note when an expense measure is negative, so the answer keeps the sign (a net gain), as the P&L line must."""
+    lines = []
+    for r in rows:
+        for key, value in r.items():
+            if "expense" not in str(key).lower():
+                continue
+            try:
+                amount = Decimal(str(value).replace(",", ""))
+            except Exception:
+                continue
+            if amount < 0:
+                lines.append(f"{str(key).rsplit('.', 1)[-1].replace('_', ' ')} {value}")
+    return NEGATIVE_EXPENSE_NOTE.format(lines=", ".join(dict.fromkeys(lines))) if lines else None
+
+
 _NAME_MEMBERS = ("customer_name", "vendor_name", "counterparty_name")
 
 
@@ -100,6 +121,9 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
     rows = [{k: cell_text(v) for k, v in r.items()} for r in result.rows]
     if view.name == "ledger" and _tag_normal_cost_of_sales(rows):
         notes.append(COST_OF_SALES_NOTE)
+    negative = negative_expense_note(rows)
+    if negative:
+        notes.append(negative)
     missing = empty_name_note(query, len(rows))
     if missing:
         notes.append(missing)

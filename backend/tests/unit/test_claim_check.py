@@ -136,3 +136,27 @@ def test_a_search_for_the_customer_asked_is_not_flagged(searched):
 
 def test_no_company_in_the_question_means_no_name_check():
     assert claim_issues("show unpaid invoices", [_named("Zenith Contracting FZ-LLC")], "ok") == []
+
+
+# Sign flip: a negative expense (net gain) written as a plain cost.
+PNL = {"tool": "query_metrics", "input": {"view": "pnl"},
+       "result": {"rows": [{"pnl.operating_expenses": "434565.77", "pnl.non_operating_expenses": "-2651.93",
+                            "pnl.net_profit": "819119.40"}]}}
+
+
+def test_a_negative_expense_shown_as_a_cost_is_flagged():
+    answer = "Operating expenses were AED 434,565.77 and non-operating expenses AED 2,651.93 from FX gain."
+    issues = claim_issues("p&l", [PNL], answer.replace(" from FX gain", " this year"))
+    assert any("net gain of 2,651.93" in i for i in issues)
+
+
+@pytest.mark.parametrize("answer", [
+    "Non-operating expenses: -2,651.93.",
+    "Non-operating expenses: AED -2,651.93.",
+    "Non-operating expenses were (2,651.93).",
+    "Non-operating expenses were a net gain of AED 2,651.93.",
+    "Non-operating expenses AED 2,651.93 (a credit).",
+    "Operating expenses were AED 434,565.77.",
+])
+def test_a_negative_expense_with_its_sign_or_gain_wording_is_not_flagged(answer):
+    assert claim_issues("p&l", [PNL], answer) == []

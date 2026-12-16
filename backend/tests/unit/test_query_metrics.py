@@ -217,3 +217,11 @@ def test_other_dimensions_keep_their_values_untouched():
         "filters": [{"member": "inventory.item_name", "operator": "equals", "values": ["true"]}],
     }, FLAG_CATALOG)
     assert query["filters"][0]["values"] == ["true"]
+
+
+def test_negative_expense_gets_a_net_gain_note():
+    note = query_metrics.negative_expense_note([{"pnl.non_operating_expenses": "-2651.93",
+                                                 "pnl.operating_expenses": "434565.77"}])
+    assert "net gain" in note and "non operating expenses -2651.93" in note and "operating expenses 434565.77" not in note
+    assert query_metrics.negative_expense_note([{"pnl.operating_expenses": "434565.77"}]) is None
+    assert query_metrics.negative_expense_note([{"pnl.net_profit": "-5"}]) is None

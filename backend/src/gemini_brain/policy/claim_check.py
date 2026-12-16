@@ -128,6 +128,44 @@ def _capped_total_issue(entries: List[Dict[str, Any]], answer: str) -> Optional[
     return None
 
 
+_GAIN_WORDS = re.compile(r"\b(?:gain|gains|credit|credited|negative|income|reversal|refund|surplus)\b", re.I)
+
+
+def _negative_expense_amounts(entries: List[Dict[str, Any]]) -> List[Decimal]:
+    out: List[Decimal] = []
+    for e in entries:
+        result = e.get("result") if isinstance(e.get("result"), dict) else {}
+        cells = [r for r in result.get("rows") or [] if isinstance(r, dict)]
+        if isinstance(result.get("totals"), dict):
+            cells.append(result["totals"])
+        for row in cells:
+            for key, value in row.items():
+                d = _decimal(value)
+                if "expense" in str(key).lower() and d is not None and d < 0:
+                    out.append(-d)
+    return out
+
+
+def _sign_flip_issue(entries: List[Dict[str, Any]], answer: str) -> Optional[str]:
+    """A negative expense (a net gain) written with its minus dropped, as a plain cost, with no word saying gain."""
+    amounts = _negative_expense_amounts(entries)
+    if not amounts or not answer:
+        return None
+    for amount in amounts:
+        for m in _NUMBER.finditer(answer):
+            shown = _decimal(m.group(0))
+            if shown is None or shown.copy_abs().quantize(Decimal("0.01")) != amount.quantize(Decimal("0.01")):
+                continue
+            before = answer[max(0, m.start() - 3):m.start()]
+            end = answer.find("\n", m.end())
+            line = answer[answer.rfind("\n", 0, m.start()) + 1:len(answer) if end < 0 else end]
+            if shown < 0 or re.search(r"[-−–(]\s*(?:AED\s*)?$", before) or _GAIN_WORDS.search(line):
+                continue
+            return ("An expense line is negative in the books (a net gain of %s), but the answer shows it as a plain "
+                    "cost. Read it as a gain." % f"{amount:,.2f}")
+    return None
+
+
 _COMPANY = re.compile(
     r"\b((?:[A-Z][\w&'.-]*\s+){1,5}(?:LLC|L\.L\.C\.?|FZ-?LLC|FZE|FZCO|Ltd\.?|Limited|Inc\.?|Co\.?|Corp\.?|Corporation|"
     r"Company|Trading|Group|Enterprises|Industries|Holdings))\b")
@@ -176,6 +214,9 @@ def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = ""
     wrong = _wrong_name_issue(question, entries)
     if wrong:
         issues.append(wrong)
+    flipped = _sign_flip_issue(entries, answer)
+    if flipped:
+        issues.append(flipped)
     if not is_party_ranking(question):
         return issues
     if any(e.get("tool") == "query_metrics" and _groups_by_party(e) for e in entries):
