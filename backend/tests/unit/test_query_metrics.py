@@ -167,14 +167,19 @@ def test_sales_invoice_posting_to_cost_of_sales_is_tagged_normal():
                                                      "ledger.source_type": "INCOME"}]) is False
 
 
-def test_empty_result_for_a_named_customer_says_not_found_never_paid():
-    # Live retest: "outstanding invoices for Zenith Polymers LLC" (no such customer) got "all invoices have been paid".
+def test_empty_result_for_a_named_customer_says_search_the_other_side_then_not_found():
+    # Live retest: "outstanding invoices for Zenith Polymers LLC" (no such customer) got "all invoices have been paid";
+    # then "Zenith Contracting FZ-LLC" (a real customer) was searched among suppliers only and reported not found.
     query = {"filters": [{"member": "receivables.customer_name", "operator": "equals",
                           "values": ["Zenith Polymers LLC"]}]}
     note = query_metrics.empty_name_note(query, 0)
-    assert "Zenith Polymers LLC" in note
-    assert "no customer or supplier with that name was found" in note
-    assert "never that invoices are paid" in note
+    assert "Zenith Polymers LLC" in note and "among customers" in note
+    assert "search suppliers" in note and "too before you answer" in note
+    assert "Only when both searches find nothing" in note
+    assert "Never say that invoices are paid" in note
+    vendor = {"filters": [{"member": "payables.vendor_name", "operator": "contains", "values": ["Zenith"]}]}
+    assert "among suppliers" in query_metrics.empty_name_note(vendor, 0)
+    assert "search customers" in query_metrics.empty_name_note(vendor, 0)
     assert query_metrics.empty_name_note(query, 3) is None
     assert query_metrics.empty_name_note({"filters": [{"member": "receivables.status", "operator": "equals",
                                                        "values": ["OPEN"]}]}, 0) is None
