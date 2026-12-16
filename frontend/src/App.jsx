@@ -585,7 +585,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   });
   const [responseData, setResponseData] = useState(null);
   const [streamLogs, setStreamLogs] = useState([]);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 760);
 
   // External UI context from the dashboard widget (postMessage), never the URL.
   const [uiContext, setUiContext] = useState(null);
