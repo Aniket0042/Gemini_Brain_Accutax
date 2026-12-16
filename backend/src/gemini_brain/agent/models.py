@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from gemini_brain.config.constants import (
     GEMINI4_CARBON_ID, GEMINI4_HYDROGEN_ID, GEMINI4_NEON_ID, GEMMA3_27B_ID, GEMMA4_26B_ID, GEMMA4_31B_ID, HAIKU3_ID,
-    HAIKU45_ID, LUNA_ID, NEMOTRON3_ULTRA_ID, SONNET5_ID,
+    HAIKU45_ID, LUNA_ID, NEMOTRON3_SUPER_ID, NEMOTRON3_ULTRA_ID, SONNET5_ID,
 )
 from gemini_brain.config.pricing import bedrock_price_for_model
 from gemini_brain.config.settings import settings
@@ -104,6 +104,10 @@ MODELS: Sequence[AgentModel] = (
     AgentModel("nemotron-3-ultra", "Nemotron 3 Ultra", "Open model",
                "NVIDIA's largest open model; low cost, for trying out against the Claude models.", NEMOTRON3_ULTRA_ID,
                cache=False),
+    # Bedrock, but in BEDROCK_NEMOTRON_REGION (Frankfurt): Mumbai lists it and hangs. A smaller model than Ultra.
+    AgentModel("nemotron-3-super", "Nemotron 3 Super", "Open model",
+               "NVIDIA's mid-size open model on AWS; fast and low cost, a smaller model than Ultra.",
+               NEMOTRON3_SUPER_ID, cache=False),
 )
 DEFAULT_KEY = "sonnet-5"
 _GOOGLE_PREFIX = "gemini-api/"
@@ -155,4 +159,4 @@ def caches(model_id: str) -> bool:
         if model_id in (m.model_id, m.bedrock_id()):
             return m.cache
     lowered = (model_id or "").lower()
-    return not any(name in lowered for name in ("claude-3-haiku", "gemma", "openai", "gemini", "openrouter/"))
+    return not any(name in lowered for name in ("claude-3-haiku", "gemma", "openai", "gemini", "openrouter/", "nvidia."))

@@ -42,6 +42,21 @@ def _inference_config(model_id: str, max_tokens: int, temperature: float) -> Dic
 # ── Singleton boto3 Bedrock client ───────────────────────────────────────────
 _client_lock = threading.Lock()
 _bedrock_client: Optional[Any] = None
+#: Clients for models that live in another region than BEDROCK_REGION, by region.
+_regional_clients: Dict[str, Any] = {}
+
+
+def region_for(model_id: Optional[str]) -> str:
+    """The region a model is called in when it is not BEDROCK_REGION ("" = the default region).
+    NVIDIA models on Bedrock ("nvidia.*") use BEDROCK_NEMOTRON_REGION."""
+    if str(model_id or "").startswith("nvidia.") and settings.bedrock_nemotron_region != settings.bedrock_region:
+        return settings.bedrock_nemotron_region
+    return ""
+
+
+def _client_for(model_id: Optional[str]) -> Any:
+    region = region_for(model_id)
+    return get_bedrock_client(region) if region else get_bedrock_client()
 
 
 _long_client: Optional[Any] = None
@@ -70,6 +85,19 @@ def get_bedrock_client(region: str = "") -> Any:
     """Return lazy singleton boto3 bedrock-runtime client."""
     global _bedrock_client
     r = region or settings.bedrock_region
+    if region and region != settings.bedrock_region:
+        with _client_lock:
+            if region not in _regional_clients:
+                _regional_clients[region] = boto3.client(
+                    "bedrock-runtime",
+                    region_name=region,
+                    config=Config(
+                        connect_timeout=settings.bedrock_connect_timeout_seconds,
+                        read_timeout=settings.bedrock_read_timeout_seconds,
+                        retries={"max_attempts": settings.bedrock_max_attempts, "mode": "standard"},
+                    ),
+                )
+            return _regional_clients[region]
     if _bedrock_client is None:
         with _client_lock:
             if _bedrock_client is None:
@@ -267,7 +295,7 @@ class BedrockAdapter:
         system, messages = _inspect_outbound(self.model_id, self.label, purpose, system, messages)
 
         def _call():
-            client = get_bedrock_client()
+            client = _client_for(self.model_id)
             kwargs: Dict[str, Any] = dict(
                 modelId=self.model_id,
                 system=system,
@@ -324,7 +352,7 @@ class BedrockAdapter:
         """Stream text tokens using Bedrock converse_stream API."""
         system = self._build_system_array(system_prompt)
         system, messages = _inspect_outbound(self.model_id, self.label, purpose, system, messages)
-        client = get_bedrock_client()
+        client = _client_for(self.model_id)
         kwargs: Dict[str, Any] = dict(
             modelId=self.model_id,
             system=system,
@@ -383,7 +411,7 @@ class BedrockAdapter:
         system, messages = _inspect_outbound(self.model_id, self.label, purpose, system, messages)
 
         def _call():
-            client = (self._client_factory or get_bedrock_client)()
+            client = self._client_factory() if self._client_factory else _client_for(self.model_id)
             kwargs: Dict[str, Any] = dict(
                 modelId=self.model_id,
                 system=system,
@@ -545,7 +573,7 @@ def converse(
     system_prompt, messages = _inspect_outbound(_model, _model, purpose, system_prompt, messages)
 
     def _call():
-        client = get_bedrock_client()
+        client = _client_for(_model)
         kwargs: Dict[str, Any] = dict(
             modelId=_model,
             system=[{"text": system_prompt}],
@@ -584,7 +612,7 @@ def converse_tools(
     system_prompt, messages = _inspect_outbound(_model, _model, purpose, system_prompt, messages)
 
     def _call():
-        client = get_bedrock_client()
+        client = _client_for(_model)
         kwargs: Dict[str, Any] = dict(
             modelId=_model,
             system=[{"text": system_prompt}],

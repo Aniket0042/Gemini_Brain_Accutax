@@ -37,6 +37,12 @@ class GeminiBrainSettings(BaseSettings):
 
     # ── AWS Bedrock ────────────────────────────────────────────
     bedrock_region: str = Field(default="ap-south-1")
+    bedrock_nemotron_region: str = Field(
+        default="eu-central-1",
+        description=("Region for NVIDIA models on Bedrock (ids 'nvidia.*'). Mumbai lists Nemotron 3 Super but its calls "
+                     "hang (checked 2026-12-16), so Frankfurt is used: customer data leaves India for the EU, inside AWS. "
+                     "Set to ap-south-1 once Mumbai answers."),
+    )
     bedrock_model_id: str = Field(
         default="in.anthropic.claude-sonnet-5",
         description="Primary Bedrock model (Sonnet-class). India-region profile.",

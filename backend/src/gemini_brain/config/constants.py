@@ -34,6 +34,9 @@ GEMMA4_31B_ID: str = "gemini-api/gemma-4-31b-it"
 GEMINI4_NEON_ID: str = "gemini-api/gemini-4-neon"
 GEMINI4_CARBON_ID: str = "gemini-api/gemini-4-carbon"
 GEMINI4_HYDROGEN_ID: str = "gemini-api/gemini-4-hydrogen"
+#: NVIDIA Nemotron 3 Super (120B total, 12B active) on Bedrock, called in BEDROCK_NEMOTRON_REGION (Frankfurt):
+#: a smaller model than Ultra, not the same one.
+NEMOTRON3_SUPER_ID: str = "nvidia.nemotron-super-3-120b"
 #: NVIDIA Nemotron 3 Ultra (550B total, 55B active) through OpenRouter ("openrouter/" routes the call to
 #: reasoning/openai_compat_client.py). Paid variant: the ":free" one may log prompts.
 NEMOTRON3_ULTRA_ID: str = "openrouter/nvidia/nemotron-3-ultra-550b-a55b"
@@ -56,6 +59,7 @@ MODEL_LABELS: tuple[tuple[str, str], ...] = (
     ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
     ("gemma-3-27b", "Gemma 3 27B"),
     ("nemotron-3-ultra", "Nemotron 3 Ultra"),
+    ("nemotron-super-3", "Nemotron 3 Super"),
     ("gemma", "Gemma"),
 )
 

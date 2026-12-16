@@ -44,6 +44,8 @@ BEDROCK_MODEL_PRICING: dict[str, dict[str, float]] = {
     "gemini-4-hydrogen": {"input": 1.50, "output":  7.50},
     "gemma-4":           {"input": 1.50, "output":  7.50},
     # OpenRouter list price (openrouter.ai/api/v1/models), checked 2026-12-15.
+    # Bedrock's own price for Super is not confirmed; this is OpenRouter's list price for the same model.
+    "nemotron-super-3":  {"input": 0.075, "output": 0.40},
     "nemotron-3-ultra-550b-a55b:free": {"input": 0.0, "output": 0.0},   # before the paid entry: first match wins
     "nemotron-3-ultra":  {"input": 0.30, "output":  1.20},
     "_default":          {"input": 3.00, "output": 15.00},
