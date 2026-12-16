@@ -4,19 +4,13 @@
    ========================================================================== */
 
 :root {
-  --ai-brand: #9F1239;          /* crimson: New chat, active tab, Upgrade */
-  --ai-brand-deep: #881337;
-  --ai-brand-soft: #FDF2F4;
-  --ai-brand-ring: rgba(159, 18, 57, 0.28);
-  --ai-surface-tab: #F1F4F9;    /* segmented control track */
+  /* Dashboard palette: all brand colour comes from index.css / palette.js tokens, so the Colours dialog still works. */
+  --ai-brand: var(--accent);
+  --ai-brand-deep: var(--accent-ink);
+  --ai-brand-soft: var(--accent-soft);
+  --ai-brand-ring: var(--accent-glow);
+  --ai-surface-tab: var(--surface-2);
   --content-width: 720px;
-}
-[data-theme="dark"] {
-  --ai-brand: #E11D48;
-  --ai-brand-deep: #BE123C;
-  --ai-brand-soft: rgba(225, 29, 72, 0.14);
-  --ai-brand-ring: rgba(225, 29, 72, 0.4);
-  --ai-surface-tab: #1A2027;
 }
 
 /* ── Shell: top bar over sidebar + stage ─────────────────────────────── */
@@ -145,10 +139,10 @@
   white-space: nowrap; cursor: pointer;
 }
 .intro-v2-tab:hover { color: var(--ink); }
-.intro-v2-tab.is-active { color: var(--info-ink); font-weight: 600; }
+.intro-v2-tab.is-active { color: var(--accent-ink); font-weight: 600; }
 .intro-v2-tab.is-active::after {
   content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px;
-  height: 2px; background: var(--info-ink); border-radius: 2px;
+  height: 2px; background: var(--accent); border-radius: 2px;
 }
 .intro-v2-tab:focus-visible { outline: 2px solid var(--ai-brand); outline-offset: -2px; border-radius: 8px; }
 .intro-v2-list { list-style: none; margin: 0; padding: 0; }
@@ -164,7 +158,7 @@
 .intro-v2-icon {
   width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
   display: grid; place-items: center;
-  background: var(--ai-surface-tab); color: var(--info-ink);
+  background: var(--accent-soft); color: var(--accent-ink);
 }
 .intro-v2-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .intro-v2-title { font-size: 14px; font-weight: 600; }
