@@ -13,6 +13,7 @@ user as "figures are temporarily unavailable" and never as an empty answer.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -33,6 +34,25 @@ MARGIN_NOTE = ("Organizations with no revenue in the period have no margin, "
                "so a margin filter does not list them.")
 
 
+COST_OF_SALES_NOTE = ("Rows tagged posting=normal are sales invoices posting to a Cost of Sales account: that is the "
+                      "normal perpetual-inventory entry (cost of the goods sold, taken out of inventory when the sale "
+                      "is booked). They are not an error. Never call them unusual, inflated or something to review, "
+                      "and leave them out of any total of postings from the wrong documents.")
+_COST_OF_SALES = re.compile(r"cost of (sales|goods)|\bcogs\b", re.IGNORECASE)
+
+
+def _tag_normal_cost_of_sales(rows: List[Dict[str, Any]]) -> bool:
+    """Mark ledger rows where a sales invoice (INCOME) posts to a Cost of Sales account (KAN-39). True if any."""
+    found = False
+    for r in rows:
+        source = str(r.get("ledger.source_type") or "").upper()
+        account = str(r.get("ledger.account_name") or "")
+        if source == "INCOME" and _COST_OF_SALES.search(account):
+            r["posting"] = "normal"
+            found = True
+    return found
+
+
 def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str, deadline: float) -> Dict[str, Any]:
     catalog = get_catalog(organization_ids, subject, deadline)
     query, view, period_note = build_query(params, catalog)
@@ -47,9 +67,12 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
             notes.append(f"These {len(result.rows)} rows are not the whole list, so their sum is not the total. "
                          "Never add them up and call it a total. For the total of all rows, make another "
                          "query_metrics call with the same view, measure and period, no group_by and no limit.")
+    rows = [{k: cell_text(v) for k, v in r.items()} for r in result.rows]
+    if view.name == "ledger" and _tag_normal_cost_of_sales(rows):
+        notes.append(COST_OF_SALES_NOTE)
     out = {
         "view": view.name,
-        "rows": [{k: cell_text(v) for k, v in r.items()} for r in result.rows],
+        "rows": rows,
         "row_count": len(result.rows),
         "data_as_of": result.last_refresh_time,
         "notes": notes,

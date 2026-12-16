@@ -153,6 +153,20 @@ def test_capped_ranking_says_its_sum_is_not_the_total(monkeypatch):
     assert any("not the total" in n and "no group_by" in n for n in out["notes"])
 
 
+def test_sales_invoice_posting_to_cost_of_sales_is_tagged_normal():
+    # KAN-39: the model called AED 3.3M of COGS posted from sales invoices "unusual" and "inflating" cost of sales.
+    rows = [
+        {"ledger.account_name": "Cost of Goods Sold", "ledger.source_type": "INCOME", "ledger.debit": "3277164.92"},
+        {"ledger.account_name": "Cost of Sales - Services", "ledger.source_type": "income"},
+        {"ledger.account_name": "Marketing", "ledger.source_type": "INCOME"},
+        {"ledger.account_name": "Cost of Sales", "ledger.source_type": "EXPENSE"},
+    ]
+    assert query_metrics._tag_normal_cost_of_sales(rows) is True
+    assert [r.get("posting") for r in rows] == ["normal", "normal", None, None]
+    assert query_metrics._tag_normal_cost_of_sales([{"ledger.account_name": "Marketing",
+                                                     "ledger.source_type": "INCOME"}]) is False
+
+
 def test_tool_spec_lists_only_catalog_views():
     spec = query_metrics.tool_spec(CATALOG)["toolSpec"]
     assert spec["inputSchema"]["json"]["properties"]["view"]["enum"] == ["balance_sheet", "pnl", "receivables"]
