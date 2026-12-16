@@ -22,6 +22,7 @@ from gemini_brain.semantic.query_metrics import (
     _filters,
     _limit,
     cell_text,
+    empty_name_note,
 )
 
 MAX_LIMIT = 100
@@ -65,6 +66,9 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
     notes = [period_note, CURRENCY_NOTE]
     if len(rows) >= query["limit"]:
         notes.append(f"Only the first {query['limit']} documents are listed; there may be more.")
+    missing = empty_name_note(query, len(rows))
+    if missing:
+        notes.append(missing)
     return {"type": params.get("type"), "rows": rows, "row_count": len(rows),
             "data_as_of": result.last_refresh_time, "notes": notes}
 

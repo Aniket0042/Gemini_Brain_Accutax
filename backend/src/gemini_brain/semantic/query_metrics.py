@@ -41,6 +41,28 @@ COST_OF_SALES_NOTE = ("Rows tagged posting=normal are sales invoices posting to 
 _COST_OF_SALES = re.compile(r"cost of (sales|goods)|\bcogs\b", re.IGNORECASE)
 
 
+_NAME_MEMBERS = ("customer_name", "vendor_name", "counterparty_name")
+
+
+def empty_name_note(query: Dict[str, Any], row_count: int) -> Optional[str]:
+    """A note for a customer or supplier name that matched nothing, so the model never reads "no rows" as "all paid".
+
+    The model once answered "no outstanding invoices for Zenith Polymers LLC, all invoices have been paid" for a
+    customer that does not exist. Empty rows mean no record matched that name: not that nothing is owed.
+    """
+    if row_count:
+        return None
+    names = [str(v) for f in query.get("filters") or []
+             if str(f.get("member", "")).endswith(_NAME_MEMBERS) and f.get("operator") in ("equals", "contains")
+             for v in f.get("values") or []]
+    if not names:
+        return None
+    return (f"No record matched the name {', '.join(repr(n) for n in names)}. This can mean the name is not in the "
+            "books or is spelled differently, not that everything is paid. Say that no customer or supplier with "
+            "that name was found, never that invoices are paid or nothing is owed, and ask the person to check the "
+            "spelling.")
+
+
 def _tag_normal_cost_of_sales(rows: List[Dict[str, Any]]) -> bool:
     """Mark ledger rows where a sales invoice (INCOME) posts to a Cost of Sales account (KAN-39). True if any."""
     found = False
@@ -70,6 +92,9 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
     rows = [{k: cell_text(v) for k, v in r.items()} for r in result.rows]
     if view.name == "ledger" and _tag_normal_cost_of_sales(rows):
         notes.append(COST_OF_SALES_NOTE)
+    missing = empty_name_note(query, len(rows))
+    if missing:
+        notes.append(missing)
     out = {
         "view": view.name,
         "rows": rows,

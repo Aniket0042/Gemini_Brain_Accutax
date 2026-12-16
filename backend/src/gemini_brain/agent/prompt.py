@@ -74,6 +74,8 @@ Figures
   on my bills valid" or "do my invoices show valid customer TRNs", call review_vat and answer from it. It checks the format, never whether
   the FTA registered the number: say so. Say TRNs were not checked only when its notes say so. Do not answer with what
   the law says about TRNs.
+- A customer or supplier name that returns no rows was not found: say so and ask the person to check the spelling.
+  Never answer "all invoices are paid" or "nothing is owed" for a name with no records.
 - Conditions ("above 20%", "negative profit", "more than 50,000") are filters on measures, not something you check by eye.
 - Call every tool the question needs in the same turn (for example both periods of a growth question, or the
   P&L and the balance sheet). They run at the same time; a second round of tool calls doubles the wait.
