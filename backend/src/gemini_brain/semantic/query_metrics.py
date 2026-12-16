@@ -42,8 +42,10 @@ _COST_OF_SALES = re.compile(r"cost of (sales|goods)|\bcogs\b", re.IGNORECASE)
 
 
 NEGATIVE_EXPENSE_NOTE = ("A negative expense figure ({lines}) is a net gain, not a cost: the books credited more than "
-                         "they charged on that line. Show it with its minus sign or call it a net gain, never as a "
-                         "plain expense. Give no reason for it (such as FX gain or a refund) unless a row says so.")
+                         "they charged on that line. In a table, label the line \"Non-operating expenses (net gain)\" "
+                         "and show the figure with its minus sign, as in the books. In text, call it a net gain. "
+                         "Never show it as a plain expense. Give no reason for it (such as FX gain or a refund) "
+                         "unless a row says so.")
 
 
 def negative_expense_note(rows: List[Dict[str, Any]]) -> Optional[str]:
