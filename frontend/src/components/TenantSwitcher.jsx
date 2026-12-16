@@ -30,6 +30,7 @@ export function TenantSwitcher({
   onSelectOrgs,
   multiOrgEnabled = false,
   maxOrgs = 1,
+  placement = 'down',
 }) {
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState(null);
@@ -66,7 +67,9 @@ export function TenantSwitcher({
   const toggleOpen = () => {
     if (!open && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
-      setMenuPos({ top: rect.bottom + 8, left: rect.left });
+      setMenuPos(placement === 'up'
+        ? { bottom: window.innerHeight - rect.top + 8, left: rect.left }
+        : { top: rect.bottom + 8, left: rect.left });
       // Closing without Apply discards unticked changes.
       setPending(committed);
       setSearch('');
@@ -182,8 +185,8 @@ export function TenantSwitcher({
       {open && menuPos && createPortal(
         <div
           ref={menuRef}
-          className="pp-menu pp-menu-down"
-          style={{ position: 'fixed', top: menuPos.top, left: menuPos.left, bottom: 'auto' }}
+          className={`pp-menu ${placement === 'up' ? 'pp-menu-up' : 'pp-menu-down'}`}
+          style={{ position: 'fixed', top: menuPos.top ?? 'auto', left: menuPos.left, bottom: menuPos.bottom ?? 'auto' }}
           role="listbox"
           aria-multiselectable={multi || undefined}
         >

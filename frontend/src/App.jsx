@@ -6,6 +6,7 @@ import { ResponseView } from './components/ResponseView';
 import { TenantLoginModal } from './components/TenantLoginModal';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
+import { TenantSwitcher } from './components/TenantSwitcher';
 import { AiTopBar } from './components/AiTopBar';
 import { UsageStrip } from './components/UsageStrip';
 import { IntroSuggestions } from './components/IntroSuggestions';
@@ -2023,7 +2024,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
 
-  const composerBlock = (
+  const renderComposer = (scopeSlot) => (
     <div style={styles.inputInnerWrapper}>
       <UsageBanner usage={usage} />
       <div style={styles.composerTopMeter}>
@@ -2048,6 +2049,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         onPreviewFile={handlePreviewFile}
         connectors={connectorList}
         onOpenConnectors={connectorList.length ? openConnectors : undefined}
+        scopeSlot={scopeSlot}
       />
       <div style={styles.composerFooter}>
         <div style={styles.composerFooterMeter}>
@@ -2219,7 +2221,18 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                 <IntroSuggestions
                   composer={(
                     <div className="intro-composer">
-                      {composerBlock}
+                      {renderComposer(
+                        <TenantSwitcher
+                          placement="up"
+                          tenant={activeTenant}
+                          availableTenants={availableTenants}
+                          onSelectTenant={handleSelectTenant}
+                          selectedOrgIds={selectedOrgIds}
+                          onSelectOrgs={handleSelectOrgs}
+                          multiOrgEnabled={multiOrg.enabled}
+                          maxOrgs={multiOrg.max}
+                        />,
+                      )}
                     </div>
                   )}
                   onSelectPrompt={handleSubmitQuery}
@@ -2279,7 +2292,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
       {hasStartedChat && (
       <div style={styles.stickyBottomBar}>
-        {composerBlock}
+        {renderComposer()}
       </div>
       )}
         </>

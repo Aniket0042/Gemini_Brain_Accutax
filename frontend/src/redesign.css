@@ -237,3 +237,14 @@
 .intro-v2 .bot-home-banner { margin-bottom: 12px; }
 .intro-v2-row { padding: 11px 16px; }
 .intro-composer .composer .query-textarea { min-height: 46px !important; }
+
+/* Org chip in the composer's bottom row */
+.composer-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.composer-left .pp-trigger {
+  height: 32px; padding: 0 10px; gap: 6px;
+  background: transparent; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 13px; color: var(--ink-soft);
+}
+.composer-left .pp-trigger:hover, .composer-left .pp-trigger.is-open { background: var(--surface-2); color: var(--ink); }
+.pp-menu-up { top: auto; bottom: calc(100% + 8px); transform-origin: bottom left; }
+@media (max-width: 760px) { .composer-left .pp-trigger span { max-width: 110px; } }

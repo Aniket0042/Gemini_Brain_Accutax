@@ -41,6 +41,7 @@ export const QueryInput = ({
   onPreviewFile = () => {},
   connectors = [],
   onOpenConnectors,
+  scopeSlot = null,
 }) => {
   const [prompt, setPrompt] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -157,14 +158,16 @@ export const QueryInput = ({
               <AttachmentChips items={attach.items} token={token} onRemove={attach.remove} onOpen={onPreviewFile} />
             </div>
           )}
+          <div className="composer-left" style={{ gridArea: 'attach' }}>
           <PlusMenu
-            style={{ gridArea: 'attach' }}
             canAttach={attach.enabled}
             hint={attach.enabled ? `Add a file (PDF, photo, Word, Excel or CSV; up to ${uploadConfig.max_files || 3} files) or connectors` : ''}
             onAttach={() => fileInputRef.current?.click()}
             connectors={connectors}
             onOpenConnectors={onOpenConnectors}
           />
+          {scopeSlot}
+          </div>
           {attach.enabled && (
             <input
               ref={fileInputRef}
