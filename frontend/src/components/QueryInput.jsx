@@ -42,6 +42,7 @@ export const QueryInput = ({
   connectors = [],
   onOpenConnectors,
   scopeSlot = null,
+  placeholder = 'Ask AccuTax AI…',
 }) => {
   const [prompt, setPrompt] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -186,7 +187,7 @@ export const QueryInput = ({
             ref={textareaRef}
             className="query-textarea"
             rows={1}
-            placeholder="Ask AccuTax AI…"
+            placeholder={placeholder}
             value={prompt}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}

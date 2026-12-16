@@ -292,3 +292,8 @@
 }
 .incognito-note b { color: var(--ink); }
 .composer-left .pp-trigger:disabled { opacity: 0.6; cursor: default; }
+
+/* The same tall composer under a running chat */
+.intro-composer.is-chat { margin-bottom: 0; }
+.intro-composer.is-chat .composer .query-textarea { min-height: 28px !important; }
+.intro-composer.is-chat .composer { padding: 10px 12px 8px 14px !important; }
