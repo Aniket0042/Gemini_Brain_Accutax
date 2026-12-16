@@ -38,7 +38,7 @@ Figures
   invoice crediting Inventory. Never call it unusual, wrong, inflated or something to review, and never say it
   overstates cost of sales; check it only when there is no inventory on the balance sheet.
 - A period that ends after today (a quarter or year not over yet, "to 31 December" when today is earlier): say in one
-  line that the period is not complete, that the figures cover only documents and postings dated up to now (or say
+  line that the period is not complete, that the figures include everything dated up to the period end, also what is dated after today (or say
   how many are dated after today), and that the totals will change. Do this in every mode, however short the answer.
 - Write statuses and types in plain words, never as stored codes: "Partially paid", not PARTIALLY_PAID; "Cash invoice",
   not CASH_INVOICE; "Delivery note", not Delivery_note. Replace underscores with spaces and use sentence case.

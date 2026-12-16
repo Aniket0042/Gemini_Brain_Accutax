@@ -390,8 +390,10 @@ def _apply_time(query: Dict[str, Any], view: View, params: Dict[str, Any]) -> st
             # An "all time" end such as 2100-12-31 is not a period still running: only a near end date warns.
             if today < end <= today + dt.timedelta(days=400):
                 text += (f" WARNING: this period ends after today ({today.isoformat()}), so it is not complete. "
-                         "The figures cover only postings dated up to now and will change. "
-                         "Say this in one line in your answer.")
+                         f"The figures include every posting dated up to {end.isoformat()}, also those dated after today, "
+                         "and will change as more are booked. Say this in one line in your answer, and keep the "
+                         "period end the person asked for: never cut it back to today, so the same question gives "
+                         "the same figures every time.")
             return text
         if view.kind == "balance":
             as_of = periods.parse_date(params.get("as_of")) or today
