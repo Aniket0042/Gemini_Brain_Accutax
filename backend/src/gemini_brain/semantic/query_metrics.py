@@ -149,11 +149,29 @@ def decimal_text(value: Decimal) -> str:
     return (text.rstrip("0").rstrip(".") if "." in text else text) or "0"
 
 
+# A number with 9 or more digits after the point: a double-precision sum such as "448203.20999999985".
+_FLOAT_NOISE = re.compile(r"^-?\d+\.\d{9,}$")
+
+
+def float_text(value: Any) -> Any:
+    """A binary-float cell without its rounding noise: 448203.20999999985 becomes "448203.21".
+    12 significant digits keep every real amount and ratio, and drop only the noise past them."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return value
+    if number != number or number in (float("inf"), float("-inf")):
+        return value
+    return decimal_text(Decimal("%.12g" % number))
+
+
 def cell_text(value: Any) -> Any:
     """A Cube cell for the model and for files: Decimals as plain digits, and a date-only timestamp
     ("2026-03-01T00:00:00.000") as its date, so tables and charts never show the time part."""
     if isinstance(value, Decimal):
         return decimal_text(value)
+    if isinstance(value, float) or (isinstance(value, str) and _FLOAT_NOISE.match(value)):
+        return float_text(value)
     if isinstance(value, str) and len(value) > 10 and value[10] == "T" and value[11:].startswith("00:00:00"):
         return value[:10]
     return value
