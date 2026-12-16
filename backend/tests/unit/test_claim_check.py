@@ -84,3 +84,55 @@ def test_prompt_tells_the_model_to_requery_and_to_use_the_books_for_cash():
     assert "is queried again in this turn" in prompt.RULES
     assert "view balance_sheet measure cash_and_bank" in prompt.RULES
     assert "never state the feed's total (or 0)" in prompt.RULES
+
+
+# KAN-38: a real figure used for the wrong claim must not be badged as verified.
+def _top3():
+    rows = [{"payables.vendor_name": "Falcon IT Wholesale LLC", "payables.outstanding": "397909.97"},
+            {"payables.vendor_name": "Golden Harvest Foods FZE", "payables.outstanding": "388013.07"},
+            {"payables.vendor_name": "Al Noor Networking Supplies LLC", "payables.outstanding": "325360.16"}]
+    return {"tool": "query_metrics",
+            "input": {"view": "payables", "measures": ["payables.outstanding"], "group_by": ["payables.vendor_name"],
+                      "limit": 3},
+            "result": {"rows": rows, "notes": ["Only the first 3 rows are returned; there may be more.",
+                                              "These 3 rows are not the whole list, so their sum is not the total."]}}
+
+
+def test_a_total_that_is_the_sum_of_a_top_n_list_is_flagged():
+    answer = "You owe suppliers AED 1,111,283.20 in total. Top 3: Falcon 397,909.97, Golden 388,013.07, Al Noor 325,360.16"
+    issues = claim_issues(ASKED, [_top3()], answer)
+    assert any("only the sum of the 3 rows" in i for i in issues)
+
+
+def test_the_real_total_next_to_a_top_n_list_is_not_flagged():
+    answer = "You owe AED 3,525,010.65 in total. Top 3: Falcon 397,909.97, Golden 388,013.07, Al Noor 325,360.16"
+    total = {"tool": "query_metrics", "input": {"view": "payables", "measures": ["payables.outstanding"]},
+             "result": {"rows": [{"payables.outstanding": "3525010.65"}]}}
+    assert claim_issues(ASKED, [_top3(), total], answer) == []
+
+
+def test_an_uncapped_list_may_be_summed():
+    entry = _top3()
+    entry["result"]["notes"] = []
+    assert claim_issues("what do we owe each supplier", [entry], "Together AED 1,111,283.20") == []
+
+
+def _named(value):
+    return {"tool": "list_documents",
+            "input": {"type": "open_receivables", "filters": [
+                {"member": "receivables.customer_name", "operator": "contains", "values": [value]}]},
+            "result": {"rows": [{"customer_name": value}]}}
+
+
+def test_a_search_for_another_customer_than_the_one_asked_is_flagged():
+    issues = claim_issues("Show invoices for Zenith Polymers LLC", [_named("Zenith Contracting FZ-LLC")], "ok")
+    assert any("Zenith Polymers LLC" in i and "Zenith Contracting" in i for i in issues)
+
+
+@pytest.mark.parametrize("searched", ["Zenith Polymers LLC", "Zenith Polymers", "zenith polymers llc"])
+def test_a_search_for_the_customer_asked_is_not_flagged(searched):
+    assert claim_issues("Show invoices for Zenith Polymers LLC", [_named(searched)], "ok") == []
+
+
+def test_no_company_in_the_question_means_no_name_check():
+    assert claim_issues("show unpaid invoices", [_named("Zenith Contracting FZ-LLC")], "ok") == []
