@@ -224,3 +224,9 @@
   font-size: 14px !important;
   line-height: 1.5 !important;
 }
+
+/* Narrow screens: the chat list slides over the chat instead of squeezing it. */
+@media (max-width: 760px) {
+  .app-shell > .app-layout { position: relative; }
+  .sidebar { position: absolute; z-index: 30; top: 0; bottom: 0; left: 0; width: min(292px, 85vw); box-shadow: var(--shadow-pop); }
+}
