@@ -210,3 +210,17 @@
 .intro-v2 .bot-home-banner { align-self: flex-start; margin: 0 0 16px; }
 .intro-composer { margin-bottom: 12px; }
 .intro-composer > div > div:last-child { justify-content: flex-end; max-width: none; margin-top: 4px; }
+
+/* ── Tall composer on the chat home: text on top, attach + model + send in a bottom row ── */
+.intro-composer .composer {
+  grid-template-areas: "files files files" "text text text" "attach . actions" !important;
+  border-radius: 14px !important;
+  padding: 14px 12px 10px 14px !important;
+  row-gap: 8px !important;
+}
+.intro-composer .composer .query-textarea {
+  min-height: 56px !important;
+  padding: 0 !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+}
