@@ -199,3 +199,14 @@
 .ai-usage-btn:hover { background: var(--surface-2); }
 .ai-usage-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 860px) { .ai-usage-strip { padding: 6px 12px; flex-wrap: wrap; gap: 8px; } .ai-usage-track { width: 80px; } }
+
+/* ── Alignment pass ──────────────────────────────────────────────────── */
+/* The top tabs replace the sidebar's Chats / Bots switch; the bot list stays. */
+.sb-nav-item { display: none; }
+.intro-v2-tabs { scrollbar-width: none; }
+.intro-v2-tabs::-webkit-scrollbar { display: none; }
+/* Composer, bot banner and suggestions share one column and one left edge. */
+.intro-v2 { width: 100%; max-width: var(--content-width); margin: 0 auto; }
+.intro-v2 .bot-home-banner { align-self: flex-start; margin: 0 0 16px; }
+.intro-composer { margin-bottom: 12px; }
+.intro-composer > div > div:last-child { justify-content: flex-end; max-width: none; margin-top: 4px; }

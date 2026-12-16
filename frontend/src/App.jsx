@@ -2124,7 +2124,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenPrivacy={privacyAccess.admin ? () => setShowPrivacy(true) : undefined}
           usage={usage}
           onOpenUsage={() => setShowUsage(true)}
-          onOpenBots={handleOpenBots}
           botsUnreadCount={botInbox.unread_count || 0}
         />
         {page !== 'chat' ? (
