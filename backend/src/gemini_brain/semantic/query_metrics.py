@@ -52,15 +52,23 @@ def empty_name_note(query: Dict[str, Any], row_count: int) -> Optional[str]:
     """
     if row_count:
         return None
-    names = [str(v) for f in query.get("filters") or []
-             if str(f.get("member", "")).endswith(_NAME_MEMBERS) and f.get("operator") in ("equals", "contains")
-             for v in f.get("values") or []]
-    if not names:
+    hits = [(str(f.get("member", "")), str(v)) for f in query.get("filters") or []
+            if str(f.get("member", "")).endswith(_NAME_MEMBERS) and f.get("operator") in ("equals", "contains")
+            for v in f.get("values") or []]
+    if not hits:
         return None
-    return (f"No record matched the name {', '.join(repr(n) for n in names)}. This can mean the name is not in the "
-            "books or is spelled differently, not that everything is paid. Say that no customer or supplier with "
-            "that name was found, never that invoices are paid or nothing is owed, and ask the person to check the "
-            "spelling.")
+    names = ", ".join(repr(v) for _, v in hits)
+    members = [m for m, _ in hits]
+    if all(m.endswith("customer_name") for m in members):
+        side, other = "customers", "suppliers (bills, payables)"
+    elif all(m.endswith("vendor_name") for m in members):
+        side, other = "suppliers", "customers (invoices, receivables)"
+    else:
+        side, other = "this list", "the other side (customers or suppliers)"
+    return (f"No record matched the name {names} among {side}. The name may belong to the other side, so search "
+            f"{other} for it too before you answer. Only when both searches find nothing, say that no customer or "
+            "supplier with that name was found and ask the person to check the spelling. Never say that invoices "
+            "are paid or that nothing is owed because a search was empty.")
 
 
 def _tag_normal_cost_of_sales(rows: List[Dict[str, Any]]) -> bool:
