@@ -167,6 +167,20 @@ def test_sales_invoice_posting_to_cost_of_sales_is_tagged_normal():
                                                      "ledger.source_type": "INCOME"}]) is False
 
 
+def test_empty_result_for_a_named_customer_says_not_found_never_paid():
+    # Live retest: "outstanding invoices for Zenith Polymers LLC" (no such customer) got "all invoices have been paid".
+    query = {"filters": [{"member": "receivables.customer_name", "operator": "equals",
+                          "values": ["Zenith Polymers LLC"]}]}
+    note = query_metrics.empty_name_note(query, 0)
+    assert "Zenith Polymers LLC" in note
+    assert "no customer or supplier with that name was found" in note
+    assert "never that invoices are paid" in note
+    assert query_metrics.empty_name_note(query, 3) is None
+    assert query_metrics.empty_name_note({"filters": [{"member": "receivables.status", "operator": "equals",
+                                                       "values": ["OPEN"]}]}, 0) is None
+    assert query_metrics.empty_name_note({}, 0) is None
+
+
 def test_tool_spec_lists_only_catalog_views():
     spec = query_metrics.tool_spec(CATALOG)["toolSpec"]
     assert spec["inputSchema"]["json"]["properties"]["view"]["enum"] == ["balance_sheet", "pnl", "receivables"]
