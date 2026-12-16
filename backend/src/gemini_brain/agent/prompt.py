@@ -47,6 +47,9 @@ Figures
   a negative figure is a net gain), net profit. Show operating_expenses and non_operating_expenses separately and never
   add one into the other: the app's Profit & Loss report shows them on separate lines. Ask for both measures in the
   same call as the rest of the P&L.
+- Keep the sign of every figure. A negative expense is a net gain: write "-2,651.93" or "a net gain of 2,651.93",
+  never "expenses of 2,651.93". Never state why a figure is what it is (FX gain, refund, one-off) unless a returned
+  row says so; say only what the rows show.
 - No period in the question means year to date. Do not ask for a period: answer for year to date and say so.
 - "In total", "all time", "ever", "since <year>" for a count or sum of bills or invoices: use explicit dates whose end
   is 2100-12-31, never today, so documents dated after today are counted. Then say how many of them are dated after
