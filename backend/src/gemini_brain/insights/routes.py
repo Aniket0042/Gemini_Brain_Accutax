@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import ValidationError
 
+from gemini_brain.insights.analytics.util import currency_from, reset_currency, set_currency
 from gemini_brain.insights.auth import AuthContext, get_insight_auth
 from gemini_brain.insights.bedrock.client import BedrockGenerationError, get_bedrock_client
 from gemini_brain.insights.cache import get_cached, make_cache_key, set_cached
@@ -71,7 +72,11 @@ async def generate_insight(
             detail="Insight generation rate limit exceeded for this organization. Try again later.",
         )
 
-    analysis = spec.analyze(validated_data)
+    currency_token = set_currency(currency_from(request.data))
+    try:
+        analysis = spec.analyze(validated_data)
+    finally:
+        reset_currency(currency_token)
 
     try:
         narrative = await get_bedrock_client().generate_narrative(spec.display_name, analysis.facts_text)

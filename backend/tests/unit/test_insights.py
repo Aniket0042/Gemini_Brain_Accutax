@@ -136,3 +136,38 @@ def test_insight_model_defaults_to_the_ai_fast_model(monkeypatch):
     assert InsightSettings(_env_file=None).bedrock_model_id == ai_settings.bedrock_model_id_fast
     monkeypatch.setenv("INSIGHT_BEDROCK_MODEL_ID", "some.other-model")
     assert InsightSettings(_env_file=None).bedrock_model_id == "some.other-model"
+
+
+# Dashboard KPI cards: real month labels, the organization's currency, no repeated number bullets.
+def _kpi_post(client, **extra):
+    body = {"widgetId": "total-revenue", "organizationId": 6,
+            "data": {"value": 22100000, "change": 9.8, "sparkline": [2.1e6, 1.9e6, 1.8e6, 2.2e6, 1.4e6, 1.4e6], **extra}}
+    app.dependency_overrides[auth.get_insight_auth] = _signed_in([6])
+    try:
+        return client.post("/api/v1/insight/generate", json=body)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_kpi_card_uses_the_labels_and_currency_sent(client):
+    out = _kpi_post(client, labels=["Apr", "May", "Jun", "Jul", "Aug", "Sep"], currency="AED").json()
+    assert out["chart"]["labels"] == ["Apr", "May", "Jun", "Jul", "Aug", "Sep"]
+    facts = client.bedrock.calls[0][1]
+    assert "AED 22.1M" in facts and "$" not in facts
+    assert all(b["type"] != "metric" for b in out["bullets"])
+
+
+def test_kpi_card_without_labels_still_works(client):
+    out = _kpi_post(client).json()
+    assert out["chart"]["labels"][0].lower() == "p1" and "$22.1M" in client.bedrock.calls[0][1]
+
+
+def test_a_currency_code_that_is_not_a_code_is_ignored(client):
+    _kpi_post(client, currency="<script>")
+    assert "$22.1M" in client.bedrock.calls[0][1]
+
+
+def test_prompt_asks_for_a_short_insight():
+    from gemini_brain.insights.bedrock.prompts import SYSTEM_PROMPT, TOOL_SPEC
+    items = TOOL_SPEC["toolSpec"]["inputSchema"]["json"]["properties"]["insights"]
+    assert items["minItems"] == items["maxItems"] == 2 and "20 words" in SYSTEM_PROMPT

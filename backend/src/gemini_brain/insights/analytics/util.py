@@ -1,4 +1,6 @@
-from typing import Literal
+import re
+from contextvars import ContextVar
+from typing import Any, Literal, Optional
 
 Trend = Literal["up", "down", "flat"]
 
@@ -26,14 +28,34 @@ def safe_ratio(numerator: float, denominator: float) -> float | None:
     return round((numerator / denominator) * 100, 1)
 
 
+#: The organization's currency code for the request being analysed ("AED"); None keeps the old "$" figures.
+_currency: ContextVar[Optional[str]] = ContextVar("insight_currency", default=None)
+
+
+def currency_from(data: Any) -> Optional[str]:
+    """A 3 to 4 letter currency code the dashboard sent in `data.currency`, else None."""
+    code = data.get("currency") if isinstance(data, dict) else None
+    return code.upper() if isinstance(code, str) and re.fullmatch(r"[A-Za-z]{3,4}", code) else None
+
+
+def set_currency(code: Optional[str]):
+    return _currency.set(code)
+
+
+def reset_currency(token) -> None:
+    _currency.reset(token)
+
+
 def fmt_money(value: float) -> str:
     abs_v = abs(value)
     sign = "-" if value < 0 else ""
+    code = _currency.get()
+    unit = f"{code} " if code else "$"
     if abs_v >= 1_000_000:
-        return f"{sign}${abs_v / 1_000_000:.1f}M"
+        return f"{sign}{unit}{abs_v / 1_000_000:.1f}M"
     if abs_v >= 1_000:
-        return f"{sign}${abs_v / 1_000:.1f}K"
-    return f"{sign}${abs_v:.0f}"
+        return f"{sign}{unit}{abs_v / 1_000:.1f}K"
+    return f"{sign}{unit}{abs_v:.0f}"
 
 
 def fmt_pct(value: float | None) -> str:
