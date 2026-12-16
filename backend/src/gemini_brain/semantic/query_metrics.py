@@ -12,6 +12,7 @@ user as "figures are temporarily unavailable" and never as an empty answer.
 """
 from __future__ import annotations
 
+import datetime as dt
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -42,6 +43,10 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
     if len(result.rows) >= query["limit"]:
         notes.append(f"Only the first {query['limit']} rows are returned; there may be more. "
                      "Ask for fewer organizations or a shorter period rather than paging.")
+        if query.get("dimensions"):
+            notes.append(f"These {len(result.rows)} rows are not the whole list, so their sum is not the total. "
+                         "Never add them up and call it a total. For the total of all rows, make another "
+                         "query_metrics call with the same view, measure and period, no group_by and no limit.")
     out = {
         "view": view.name,
         "rows": [{k: cell_text(v) for k, v in r.items()} for r in result.rows],
@@ -301,7 +306,13 @@ def _apply_time(query: Dict[str, Any], view: View, params: Dict[str, Any]) -> st
             if granularity:
                 time_dimension["granularity"] = granularity
             query["timeDimensions"] = [time_dimension]
-            return f"Period: {start.isoformat()} to {end.isoformat()}" + (f", by {granularity}." if granularity else ".")
+            text = f"Period: {start.isoformat()} to {end.isoformat()}" + (f", by {granularity}." if granularity else ".")
+            # An "all time" end such as 2100-12-31 is not a period still running: only a near end date warns.
+            if today < end <= today + dt.timedelta(days=400):
+                text += (f" WARNING: this period ends after today ({today.isoformat()}), so it is not complete. "
+                         "The figures cover only postings dated up to now and will change. "
+                         "Say this in one line in your answer.")
+            return text
         if view.kind == "balance":
             as_of = periods.parse_date(params.get("as_of")) or today
             query["timeDimensions"] = [{"dimension": view.time_dimension,

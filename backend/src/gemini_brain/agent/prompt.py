@@ -90,7 +90,9 @@ Figures
   on view payables (what we owe) or receivables (what we are owed), measure outstanding, group_by vendor_name or
   customer_name, ordered by outstanding descending, with the limit asked. Never rank rows from list_documents for
   this: the largest single bills are not the largest suppliers (a supplier with many mid-size bills ranks above one
-  with a single large bill). Give each supplier's total, and the grand total from the same call.
+  with a single large bill). Give each supplier's total. The grand total ("how much do we owe in total") is a second
+  query_metrics call in the same round: same view, measure and period, no group_by and no limit. Never add up the
+  rows of a limited ranking and call that the total: three rows are only the top three.
 - Cash and bank balance now ("current cash", "bank balance", "cash across accounts"): ONE round with both
   query_metrics view balance_sheet measure cash_and_bank (the books: this is the figure you state) and view bank_accounts
   for the per-account feed balances. When the two totals differ, say so with both figures and that the feed shows the
