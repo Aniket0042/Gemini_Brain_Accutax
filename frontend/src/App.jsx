@@ -2180,6 +2180,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           usage={usage}
           onOpenUsage={() => setShowUsage(true)}
           botsUnreadCount={botInbox.unread_count || 0}
+          showOrganizations={hasStartedChat || page !== 'chat'}
         />
         {page !== 'chat' ? (
           <div className="main-stage">

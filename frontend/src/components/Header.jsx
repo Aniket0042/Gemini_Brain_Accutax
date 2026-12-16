@@ -29,6 +29,7 @@ export const Header = ({
   botsUnreadCount = 0,
   usage,
   onOpenUsage,
+  showOrganizations = true,
 }) => {
   const { icon: ThemeIcon, label: themeLabel } = THEME_META[theme] || THEME_META.system;
 
@@ -101,6 +102,7 @@ export const Header = ({
             <ThemeIcon size={16} color="var(--ink-soft)" />
           </button>
         )}
+        {showOrganizations && (
         <TenantSwitcher
           alwaysShow
           tenant={activeTenant}
@@ -111,6 +113,7 @@ export const Header = ({
           multiOrgEnabled={multiOrgEnabled}
           maxOrgs={maxOrgs}
         />
+        )}
         <button className="control-btn" style={styles.newBtn} onClick={onNewSession} title="Start a new chat">
           <Plus size={14} color="var(--ink-soft)" />
           <span>New chat</span>
