@@ -2289,6 +2289,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                         <>
                         <TenantSwitcher
                           placement="up"
+                          alwaysShow
                           tenant={activeTenant}
                           availableTenants={availableTenants}
                           onSelectTenant={handleSelectTenant}
