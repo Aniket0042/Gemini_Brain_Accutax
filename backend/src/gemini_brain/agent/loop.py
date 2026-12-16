@@ -563,7 +563,7 @@ def run_agent(
         verification["sum_fixes"] = sum_fixes
     if answer and status == "ok":
         # A figure can exist in the data and still be the wrong kind of figure for the question (KAN-37/38).
-        claim_problems = claim_check.claim_issues(question, data)
+        claim_problems = claim_check.claim_issues(question, data, answer)
         if claim_problems:
             verification["claim_issues"] = claim_problems
             audit.event("agent_claim_flagged", user_id=user_id, session_id=session_id, organization_ids=orgs,

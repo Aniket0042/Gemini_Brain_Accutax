@@ -14,7 +14,8 @@ This module adds deterministic checks at the level of the claim. No model is ask
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Iterable, List
+from decimal import Decimal, InvalidOperation
+from typing import Any, Dict, Iterable, List, Optional
 
 #: "top 3 suppliers we owe", "biggest customers by balance", "who do we owe the most", "who owes us most".
 _RANKING = re.compile(
@@ -52,20 +53,134 @@ def _groups_by_party(entry: Dict[str, Any]) -> bool:
     return any(isinstance(g, str) and g.rsplit(".", 1)[-1] in _PARTY_DIMENSIONS for g in (group_by or []))
 
 
-def claim_issues(question: str, data: Iterable[Dict[str, Any]]) -> List[str]:
+_NUMBER = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?")
+
+
+def _decimal(value: Any) -> Optional[Decimal]:
+    try:
+        text = str(value).replace(",", "").strip()
+        return Decimal(text) if re.fullmatch(r"-?\d+(?:\.\d+)?", text) else None
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def _answer_numbers(answer: str) -> List[Decimal]:
+    out = []
+    for m in _NUMBER.findall(answer or ""):
+        d = _decimal(m)
+        if d is not None:
+            out.append(d)
+    return out
+
+
+def _all_values(entries: Iterable[Dict[str, Any]], skip: Optional[Dict[str, Any]] = None) -> set:
+    """Every number any tool result holds as a single cell or a computed total."""
+    values = set()
+    for e in entries:
+        if e is skip or not isinstance(e.get("result"), dict):
+            continue
+        result = e["result"]
+        for row in result.get("rows") or []:
+            for cell in (row.values() if isinstance(row, dict) else []):
+                d = _decimal(cell)
+                if d is not None:
+                    values.add(d.quantize(Decimal("0.01")))
+        for cell in (result.get("totals") or {}).values():
+            d = _decimal(cell)
+            if d is not None:
+                values.add(d.quantize(Decimal("0.01")))
+    return values
+
+
+def _is_capped_ranking(entry: Dict[str, Any]) -> bool:
+    """A grouped query_metrics call that returned only its first rows (a top N), so its rows are not the whole."""
+    if entry.get("tool") != "query_metrics" or not isinstance(entry.get("result"), dict):
+        return False
+    result, tool_input = entry["result"], entry.get("input") if isinstance(entry.get("input"), dict) else {}
+    if not tool_input.get("group_by"):
+        return False
+    rows = result.get("rows") or []
+    notes = " ".join(str(n) for n in result.get("notes") or [])
+    return len(rows) >= 2 and ("not the whole list" in notes or "Only the first" in notes)
+
+
+def _capped_total_issue(entries: List[Dict[str, Any]], answer: str) -> Optional[str]:
+    """KAN-37/38: the answer states, as a figure, the sum of the rows of a top-N list, with no real total fetched."""
+    shown = _answer_numbers(answer)
+    if not shown:
+        return None
+    for entry in entries:
+        if not _is_capped_ranking(entry):
+            continue
+        rows = [r for r in entry["result"].get("rows") or [] if isinstance(r, dict)]
+        fetched = _all_values(entries, skip=entry)
+        for key in {k for r in rows for k in r if not str(k).endswith(("_id", "_count", "_number"))}:
+            cells = [_decimal(r.get(key)) for r in rows]
+            if any(c is None for c in cells):
+                continue
+            total = sum(cells, Decimal(0)).quantize(Decimal("0.01"))
+            own = {c.quantize(Decimal("0.01")) for c in cells}
+            if total in fetched or total in own:
+                continue
+            if any(abs(n.quantize(Decimal("0.01")) - total) <= Decimal("0.02") for n in shown):
+                return ("A total in this answer is only the sum of the %d rows listed, not the total of everything. "
+                        "Ask for the total on its own to get the real figure." % len(rows))
+    return None
+
+
+_COMPANY = re.compile(
+    r"\b((?:[A-Z][\w&'.-]*\s+){1,5}(?:LLC|L\.L\.C\.?|FZ-?LLC|FZE|FZCO|Ltd\.?|Limited|Inc\.?|Co\.?|Corp\.?|Corporation|"
+    r"Company|Trading|Group|Enterprises|Industries|Holdings))\b")
+_NAME_FIELDS = ("customer_name", "vendor_name", "counterparty_name")
+
+
+def _norm(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(name).lower()).strip()
+
+
+def _wrong_name_issue(question: str, entries: List[Dict[str, Any]]) -> Optional[str]:
+    """KAN-38: the question names a customer or supplier, but every lookup in the turn was for a different name."""
+    asked = [m.group(1) for m in _COMPANY.finditer(question or "")]
+    if not asked:
+        return None
+    searched: List[str] = []
+    for e in entries:
+        tool_input = e.get("input") if isinstance(e.get("input"), dict) else {}
+        for f in tool_input.get("filters") or []:
+            if isinstance(f, dict) and str(f.get("member", "")).endswith(_NAME_FIELDS):
+                searched += [str(v) for v in f.get("values") or []]
+    if not searched:
+        return None
+    wanted = [_norm(a) for a in asked]
+    for s in searched:
+        sn = _norm(s)
+        if any(w in sn or sn in w for w in wanted if w and sn):
+            return None
+    return "You asked about %s, but the figures come from a search for %s." % (
+        " and ".join(repr(a) for a in asked[:2]), " and ".join(repr(s) for s in searched[:2]))
+
+
+def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = "") -> List[str]:
     """Plain-words problems with the answer's claim, empty when none is found.
 
     `data` is the turn's tool entries ({"tool", "input", "result"}). A party ranking is fine when at least one call
     grouped by the supplier or customer; it is flagged when the figures came only from individual documents."""
     entries = [e for e in (data or []) if isinstance(e, dict)]
+    issues: List[str] = []
     if is_position_now(question) and not entries:
         return ["This answer was not looked up again: it repeats figures from earlier in the chat, which may be out of "
                 "date. Ask again, or say \"check again\", to get the figure as of now."]
+    capped = _capped_total_issue(entries, answer)
+    if capped:
+        issues.append(capped)
+    wrong = _wrong_name_issue(question, entries)
+    if wrong:
+        issues.append(wrong)
     if not is_party_ranking(question):
-        return []
+        return issues
     if any(e.get("tool") == "query_metrics" and _groups_by_party(e) for e in entries):
-        return []
+        return issues
     if any(e.get("tool") == "list_documents" for e in entries):
-        return ["This ranking was built from individual bills or invoices, not from each supplier's or customer's "
-                "total, so the order and the amounts shown may not be the real top."]
-    return []
+        issues.append("This ranking was built from individual bills or invoices, not from each supplier's or "
+                      "customer's total, so the order and the amounts shown may not be the real top.")
+    return issues
