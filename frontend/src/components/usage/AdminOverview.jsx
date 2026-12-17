@@ -288,10 +288,10 @@ export const AdminOverview = ({ token, onOpenOwner }) => {
               tone={q.not_ok ? 'bad' : ''} sub="Timed out, failed or partial" subTone={q.not_ok ? 'bad' : ''} />
           </section>
 
-          <div className="uz-row">
-            <section aria-labelledby="uz-attn" className="uz-card is-flush" style={{ flex: '1 1 340px' }}>
+          <div className="uz-stack" style={{ gap: 16 }}>
+            <section aria-labelledby="uz-attn" className="uz-card is-flush">
               <div className="uz-card-head"><h3 id="uz-attn" className="uz-h-sm">Needs attention</h3><span className="uz-muted uz-small">{attention.length} open</span></div>
-              <ul className="uz-attn">
+              <ul className="uz-attn uz-attn-row">
                 {attention.map((a, i) => (
                   <li key={i}>
                     {a.icon}
@@ -305,7 +305,7 @@ export const AdminOverview = ({ token, onOpenOwner }) => {
               </ul>
             </section>
 
-            <section aria-labelledby="uz-spend" className="uz-card" style={{ flex: '999 1 540px' }}>
+            <section aria-labelledby="uz-spend" className="uz-card">
               <div className="uz-section-head" style={{ alignItems: 'center' }}>
                 <h3 id="uz-spend" className="uz-h-sm">Spend per day · last 14 days</h3>
                 <div className="uz-legend">
@@ -322,14 +322,16 @@ export const AdminOverview = ({ token, onOpenOwner }) => {
                 <div className="uz-mix" role="img" aria-label={v.models.map((m) => `${modelName(m.model)} ${Math.round((100 * m.cost_usd) / modelTotal)}%`).join(', ')}>
                   {v.models.map((m, i) => <div key={m.model} style={{ flex: Math.max(m.cost_usd, modelTotal * 0.01), background: MODEL_COLORS[i % 4], minWidth: 3 }} />)}
                 </div>
-                <div className="uz-grid uz-small" style={{ '--min': '170px', gap: 8 }}>
+                <ul className="uz-models">
                   {v.models.map((m, i) => (
-                    <div key={m.model} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <i className="uz-key" style={{ background: MODEL_COLORS[i % 4], flex: 'none' }} />
-                      {modelName(m.model)} · {num(m.calls)} calls · <b>{usd(m.cost_usd)}</b>
-                    </div>
+                    <li key={m.model} title={m.model}>
+                      <i className="uz-key" style={{ background: MODEL_COLORS[i % MODEL_COLORS.length], flex: 'none' }} />
+                      <span className="uz-model-name">{modelName(m.model)}</span>
+                      <span className="uz-muted">{num(m.calls)} calls</span>
+                      <b>{usd(m.cost_usd)}</b>
+                    </li>
                   ))}
-                </div>
+                </ul>
                 <div className="uz-legend" style={{ marginTop: 2 }}>
                   {v.kinds.map((k) => <span key={k.kind}>{KIND_PLURAL[k.kind] || k.kind}: <b style={{ color: 'var(--ink)' }}>&nbsp;{num(k.events)}</b>&nbsp;· {num(k.credits)} credits</span>)}
                 </div>
