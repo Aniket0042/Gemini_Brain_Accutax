@@ -437,3 +437,12 @@
 .uz-card.uz-history { padding: 20px 22px; }
 .uz-page .uz-table th { color: var(--ink-soft); }
 .uz-chart-x span:last-child { display: flex; justify-content: flex-end; }
+
+/* Admin overview: attention items side by side, model list as tidy rows */
+.uz-attn.uz-attn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.uz-attn.uz-attn-row li { border-bottom: 0; border-right: 1px solid var(--border-soft); }
+.uz-attn.uz-attn-row li:last-child { border-right: 0; }
+.uz-models { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2px 28px; font-size: 12.5px; }
+.uz-models li { display: flex; align-items: center; gap: 8px; min-height: 30px; border-bottom: 1px solid var(--border-soft); min-width: 0; }
+.uz-model-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.uz-models li b { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }

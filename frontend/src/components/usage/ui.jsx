@@ -72,8 +72,11 @@ export const KIND = { agent_answer: 'Question', document_read: 'File read', priv
   health_check: 'Health check', unscoped: 'Other (no owner)' };
 export const notOk = (status) => !['ok', 'ready'].includes(status);
 
+// A model id as a person would say it: Claude families by name, anything else without its provider, region,
+// date and ":free" parts (e.g. "openrouter/nvidia/nemotron-3-ultra-250b-v3:free" becomes "nemotron-3-ultra-250b").
 export const modelName = (id) => (/haiku/i.test(id) ? 'Haiku' : /sonnet/i.test(id) ? 'Sonnet' : /opus/i.test(id) ? 'Opus'
-  : String(id || '').replace(/^.*\./, ''));
+  : String(id || '').split('/').pop().replace(/^(global|us|eu|apac)\./, '').replace(/^[a-z]+\.(?=[a-z])/i, '')
+    .replace(/:free$/i, '').replace(/-v\d+(:\d+)?$/i, '').replace(/-\d{8}$/, '') || 'Unknown');
 export const modelsLabel = (e) => {
   const names = [...new Set((e.models || []).map(modelName))].join(', ') || '—';
   return e.calls > 1 ? `${names} ×${e.calls}` : names;
