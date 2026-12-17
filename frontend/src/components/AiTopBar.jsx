@@ -1,9 +1,9 @@
 import React from 'react';
-import { Gauge, Layers } from 'lucide-react';
+import { Gauge, Layers, Sparkles } from 'lucide-react';
 import { worstOwner } from './UsageMeter';
 
 /**
- * Top bar of the redesigned AI portal: Usage and Artifacts on the right.
+ * Top bar of the redesigned AI portal: product mark on the left, Usage and Artifacts on the right.
  * Bots and Connectors live in the sidebar. Usage shows "AI n%" when the account has limits,
  * otherwise a plain Usage button; both open the usage dialog.
  */
@@ -19,6 +19,13 @@ export const AiTopBar = ({
 
   return (
     <div className="ai-topbar">
+      <div className="ai-topbar-brand">
+        <span className="ai-topbar-mark" aria-hidden="true"><Sparkles size={16} /></span>
+        <span className="ai-topbar-brand-text">
+          <span className="ai-topbar-name">AccuTax AI</span>
+          <span className="ai-topbar-tag">Your finance assistant</span>
+        </span>
+      </div>
       <div className="ai-topbar-right">
         {showUsage && (pct != null ? (
           <button type="button" className={`ai-usage-pill is-${owner.state || 'ok'}`} onClick={onOpenUsage}

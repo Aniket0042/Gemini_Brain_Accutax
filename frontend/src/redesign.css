@@ -393,4 +393,4 @@
 }
 
 /* Top bar: only Usage and Artifacts, on the right (Bots and Connectors are in the sidebar). */
-.ai-topbar { display: flex; justify-content: flex-end; padding: 8px 20px; }
+.ai-topbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 20px; }
