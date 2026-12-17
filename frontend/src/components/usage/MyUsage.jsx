@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchMyUsage } from '../../services/api';
 import {
-  Bar, ErrorBox, IconBulb, IconInfo, Loading, Pill, Segments, Stat, StatePill, forecastPercent, longDate, modelsLabel,
-  num, questions, RESULT, shortDate, sizeOf, timeUntil, toneOfState, whenLabel, notOk, KIND,
+  Bar, ErrorBox, IconBulb, IconInfo, Loading, Pill, Stat, longDate, modelsLabel,
+  num, questions, RESULT, sizeOf, timeUntil, toneOfState, whenLabel, notOk, KIND,
 } from './ui';
 
 // "My usage": every role's own page. Today against the daily limit, how full the organizations' monthly AI is, this
@@ -15,78 +15,98 @@ const scopeLabel = (ids, orgNames) => {
   return ids.length === all && all > 1 ? `All ${all} organizations` : `${ids.length} organizations`;
 };
 
-const TodayCard = ({ b, typical }) => {
-  if (b.disabled) {
-    return (
-      <div className="uz-card is-bad">
-        <div className="uz-section-head"><h3 className="uz-eyebrow">Today</h3><Pill tone="bad" dot>AI off</Pill></div>
-        <div className="uz-big"><b>Off</b><span>for you</span></div>
-        <p className="uz-muted" style={{ margin: 0 }}>The account owner has turned AI off for you in these organizations. Ask them to switch it back on.</p>
-      </div>
-    );
-  }
+// The design's three cards: Today (against the daily limit), This week and This month (against the allowance).
+const PeriodCard = ({ label, percent, tone, big, sub, foot }) => (
+  <div className={`uz-card uz-period${tone === 'bad' ? ' is-bad' : ''}`}>
+    <h3 className="uz-period-label">{label}</h3>
+    <div className="uz-period-big">{big}</div>
+    {percent != null && <Bar pct={percent} tone={tone} label={`${Math.round(percent)}% used`} />}
+    <p className="uz-period-foot">{percent == null && sub ? sub : foot}</p>
+  </div>
+);
+
+const Summary = ({ b, typical, week }) => {
   const cap = b.daily_cap;
   const used = Number(b.used_today || 0);
-  if (cap == null) {
-    return (
-      <div className="uz-card">
-        <div className="uz-section-head"><h3 className="uz-eyebrow">Today</h3><span className="uz-small uz-muted">No daily limit</span></div>
-        <div className="uz-big"><b>{num(questions(used, typical))}</b><span>questions so far today</span></div>
-        <p className="uz-muted uz-small" style={{ margin: 0 }}>{num(used, 1)} credits used. Only the monthly allowance applies.</p>
-      </div>
-    );
-  }
-  const totalQ = Math.max(1, Math.round(cap / typical));
-  const usedQ = Math.min(totalQ, Math.ceil(used / typical - 0.0001));
-  const leftQ = Math.max(0, questions(cap - used, typical));
-  const pct = Math.min(100, (100 * used) / cap);
-  const tone = used >= cap ? 'bad' : pct >= 80 ? 'warn' : 'good';
+  const dayPct = b.disabled ? null : cap ? Math.min(100, (100 * used) / cap) : null;
+  const dayTone = b.disabled || (cap && used >= cap) ? 'bad' : dayPct != null && dayPct >= 80 ? 'warn' : 'good';
+  const weekCredits = Number(week?.credits || 0);
+  const weekPct = cap ? Math.min(100, (100 * weekCredits) / (cap * 7)) : null;
+  const monthTone = toneOfState(b.state);
   return (
-    <div className={`uz-card${tone === 'bad' ? ' is-bad' : ''}`}>
-      <div className="uz-section-head">
-        <h3 className="uz-eyebrow">Today</h3>
-        <span className="uz-small uz-muted">Resets in {timeUntil(b.day_resets_at)}</span>
-      </div>
-      <div className="uz-big"><b>{num(leftQ)}</b><span>of ≈ {num(totalQ)} questions left</span></div>
-      {totalQ <= 12
-        ? <Segments total={totalQ} used={usedQ} tone={tone} label={`${usedQ} of ${totalQ} daily questions used`} />
-        : <Bar pct={pct} tone={tone} label={`${Math.round(pct)}% of today's limit used`} />}
-      <div className="uz-section-head" style={{ alignItems: 'center' }}>
-        <span className="uz-muted uz-small">
-          {num(used, 1)} of {num(cap)} credits · {b.you_own_it ? 'your own daily limit' : 'daily limit set by your organization owner'}
-        </span>
-        {!b.you_own_it && b.owner_email && (
-          <a className="uz-btn" href={`mailto:${b.owner_email}?subject=${encodeURIComponent('More AI for today, please')}`}>Ask owner for more</a>
-        )}
-      </div>
+    <div className="uz-periods">
+      <PeriodCard
+        label="Today"
+        tone={dayTone}
+        percent={dayPct}
+        big={b.disabled ? 'Off' : dayPct != null ? `${Math.round(dayPct)}%` : num(questions(used, typical))}
+        sub={b.disabled ? 'AI is turned off for you here' : `questions so far today · no daily limit`}
+        foot={`Resets ${timeUntil(b.day_resets_at) ? `in ${timeUntil(b.day_resets_at)}` : 'at midnight'}`}
+      />
+      <PeriodCard
+        label="This week"
+        tone={weekPct != null && weekPct >= 80 ? 'warn' : 'good'}
+        percent={weekPct}
+        big={weekPct != null ? `${Math.round(weekPct)}%` : num(week?.events || 0)}
+        sub="questions this week"
+        foot={week?.resets_at ? `Resets ${new Date(week.resets_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}
+      />
+      <PeriodCard
+        label="This month"
+        tone={monthTone}
+        percent={b.percent}
+        big={b.percent == null ? 'No limit' : `${b.percent}%`}
+        sub="Shared by everyone in your organizations"
+        foot={`Resets ${longDate(b.resets_at)}`}
+      />
     </div>
   );
 };
 
-const AllowanceCard = ({ b }) => {
-  const forecast = forecastPercent(b.percent, b.resets_at);
-  const runsOut = forecast != null && forecast > 100;
+// The last 30 days, one bar a day: the share of the daily limit when there is one, else questions.
+const History = ({ daily, cap, typical }) => {
+  const days = daily || [];
+  const byCap = !!cap;
+  const value = (d) => (byCap ? (100 * d.credits) / cap : questions(d.credits, typical) || (d.events ? 1 : 0));
+  const values = days.map(value);
+  const max = byCap ? Math.max(100, ...values) : Math.max(4, ...values);
+  const ticks = byCap ? [0, 25, 50, 75, 100].filter((t) => t <= max) : [0, Math.ceil(max / 2), max];
+  const last = days.length - 1;
   return (
-    <div className="uz-card">
-      <div className="uz-section-head">
-        <h3 className="uz-eyebrow">{b.you_own_it ? 'Your organizations\' allowance' : 'Organization allowance'}</h3>
-        <StatePill state={b.state} />
+    <section className="uz-card uz-history" aria-labelledby="uz-hist">
+      <div>
+        <h3 id="uz-hist" className="uz-h">Last 30 days</h3>
+        <p className="uz-muted uz-small" style={{ margin: '2px 0 0' }}>
+          {byCap ? 'How much of your daily allowance you used each day.' : 'How many questions you asked each day.'}
+        </p>
       </div>
-      {b.percent == null ? (
-        <div className="uz-big"><b>No limit</b><span>this month</span></div>
-      ) : (
-        <>
-          <div className="uz-big"><b>{b.percent}%</b><span>used this month</span></div>
-          <Bar pct={b.percent} tone={toneOfState(b.state)} label={`${b.percent}% of the monthly allowance used`} />
-        </>
-      )}
-      <p className="uz-muted uz-small" style={{ margin: 0 }}>
-        {b.percent == null ? 'Shared by everyone in these organizations.'
-          : runsOut ? <>At this pace it may run out before it renews on <b style={{ color: 'var(--ink)' }}>{shortDate(b.resets_at)}</b>. </>
-            : <>On track to last until it renews on <b style={{ color: 'var(--ink)' }}>{shortDate(b.resets_at)}</b>. </>}
-        {b.percent != null && `Shared by everyone in ${b.you_own_it ? 'your' : `${b.owner_email || 'the owner'}'s`} organizations.`}
-      </p>
-    </div>
+      <div className="uz-chart">
+        <div className="uz-chart-axis" aria-hidden="true">
+          {[...ticks].reverse().map((t) => <span key={t} style={{ bottom: `${(100 * t) / max}%` }}>{byCap ? `${t}%` : t}</span>)}
+        </div>
+        <div className="uz-chart-plot" role="img" aria-label="Daily use over the last 30 days">
+          {ticks.map((t) => <i key={t} className="uz-chart-line" style={{ bottom: `${(100 * t) / max}%` }} />)}
+          {days.map((d, i) => {
+            const v = values[i];
+            const date = new Date(`${d.day}T00:00:00`);
+            const tip = `${date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}: ${
+              d.events ? `${d.events} question${d.events === 1 ? '' : 's'}${byCap ? ` · ${Math.round(v)}% of the daily limit` : ''}` : 'no use'}`;
+            return (
+              <div key={d.day} className="uz-chart-col" title={tip}>
+                <span className={`uz-chart-bar${i === last ? ' is-today' : ''}${byCap && v >= 100 ? ' is-full' : ''}`}
+                  style={{ height: `${Math.max(v > 0 ? 1.5 : 0, (100 * v) / max)}%` }} />
+              </div>
+            );
+          })}
+        </div>
+        <div className="uz-chart-x" aria-hidden="true">
+          {days.map((d, i) => (
+            <span key={d.day}>{i % 5 === 0 || i === last
+              ? new Date(`${d.day}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</span>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 };
 
@@ -124,12 +144,17 @@ export const MyUsage = ({ token, orgNames = {} }) => {
           {data.buckets.length > 1 && (
             <h3 className="uz-h-sm">{b.you_own_it ? 'Your organizations' : `Organizations of ${b.owner_email || `owner ${b.owner_user_id}`}`}</h3>
           )}
-          <div className="uz-grid" style={{ '--min': '300px', gap: 16 }}>
-            <TodayCard b={b} typical={typical} />
-            <AllowanceCard b={b} />
-          </div>
+          <Summary b={b} typical={typical} week={data.week} />
+          {b.disabled && (
+            <div className="uz-callout"><IconInfo /><span>The account owner has turned AI off for you in these organizations. Ask them to switch it back on.</span></div>
+          )}
+          {!b.disabled && b.daily_cap != null && !b.you_own_it && b.owner_email && Number(b.used_today || 0) >= b.daily_cap && (
+            <div className="uz-callout"><IconInfo /><span>You reached today's limit.{' '}
+              <a href={`mailto:${b.owner_email}?subject=${encodeURIComponent('More AI for today, please')}`}>Ask the owner for more</a>.</span></div>
+          )}
         </section>
       ))}
+      {!!data.daily?.length && <History daily={data.daily} cap={data.buckets.find((x) => x.daily_cap)?.daily_cap || null} typical={typical} />}
 
       <details className="uz-details">
         <summary><IconInfo />What happens when a limit is reached?</summary>

@@ -9,6 +9,7 @@ import { worstOwner } from './UsageMeter';
  */
 export const AiTopBar = ({
   onOpenUsage,
+  usagePage = false,
   showUsage = true,
   artifactCount = 0,
   onOpenArtifacts,
@@ -28,13 +29,13 @@ export const AiTopBar = ({
       </div>
       <div className="ai-topbar-right">
         {showUsage && (pct != null ? (
-          <button type="button" className={`ai-usage-pill is-${owner.state || 'ok'}`} onClick={onOpenUsage}
+          <button type="button" className={`ai-usage-pill is-${owner.state || 'ok'}${usagePage ? ' is-current' : ''}`} onClick={onOpenUsage} aria-current={usagePage ? 'page' : undefined}
             title={`${pct}% of this month's AI used. Click for details.`}>
             <span className="ai-usage-ring" style={{ '--pct': Math.min(100, pct) }} aria-hidden="true" />
             <span>AI {pct}%</span>
           </button>
         ) : (
-          <button type="button" className="ai-artifacts-btn" onClick={onOpenUsage} title="See your AI usage">
+          <button type="button" className={`ai-artifacts-btn${usagePage ? ' is-current' : ''}`} onClick={onOpenUsage} aria-current={usagePage ? 'page' : undefined} title="See your AI usage">
             <Gauge size={15} aria-hidden="true" />
             <span>Usage</span>
           </button>

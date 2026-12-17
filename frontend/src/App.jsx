@@ -510,7 +510,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   const [privacyAccess, setPrivacyAccess] = useState({ admin: false });
   // AI usage of the chosen organizations' buckets (null when usage tracking is off).
   const [usage, setUsage] = useState(null);
-  const [showUsage, setShowUsage] = useState(false);
   // Gmail (read only): the popup, the status, and the result Google's sign-in came back with (?gmail=…).
   // The Connectors page (page === 'connectors'), opened from the composer's + menu. connectorFirst is the connector
   // to show first (after a sign-in returned), or '' for the list.
@@ -1578,7 +1577,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     let cancelled = false;
     fetchUsage(scopeOrgIds, token).then((u) => { if (!cancelled) setUsage(u); });
     return () => { cancelled = true; };
-  }, [currentUser?.authenticated, scopeKey, isLoading]);
+  }, [currentUser?.authenticated, scopeKey, isLoading, page === 'usage']);
 
   // "Books at a glance" for the chat home: on sign-in and on a new organization selection.
   const [glance, setGlance] = useState(null);
@@ -2169,7 +2168,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   return (
     <div className="app-shell">
     <AiTopBar
-      onOpenUsage={() => setShowUsage(true)}
+      onOpenUsage={() => setPage('usage')}
+      usagePage={page === 'usage'}
       showUsage={!!usage}
       usage={usage}
       artifactCount={canvasArtifacts.length}
@@ -2229,7 +2229,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenHealthModal={AUTH_MODE === 'legacy' ? () => setShowHealthModal(true) : undefined}
           onOpenPrivacy={privacyAccess.admin ? () => setShowPrivacy(true) : undefined}
           usage={usage}
-          onOpenUsage={() => setShowUsage(true)}
+          onOpenUsage={() => setPage('usage')}
           botsUnreadCount={botInbox.unread_count || 0}
           showOrganizations={hasStartedChat || page !== 'chat'}
           incognitoSlot={page === 'chat' && (!hasStartedChat || incognito) ? <IncognitoToggle on={incognito} onToggle={toggleIncognito} /> : null}
@@ -2237,7 +2237,15 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         {page !== 'chat' ? (
           <div className="main-stage">
             <div style={styles.chatScrollArea}>
-              {page === 'connectors' ? (
+              {page === 'usage' && usage ? (
+                <UsageModal
+                  asPage
+                  token={currentUser?.authenticated || ''}
+                  usage={usage}
+                  orgNames={Object.fromEntries(availableTenants.map((t) => [tenantIdOf(t), tenantNameOf(t)]))}
+                  onClose={() => setPage('chat')}
+                />
+              ) : page === 'connectors' ? (
                 <ConnectorsModal
                   asPage
                   open={connectorFirst}
@@ -2437,11 +2445,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           token={currentUser?.authenticated || ''}
           onClose={() => setShowHealthModal(false)}
         />
-      )}
-
-      {showUsage && usage && (
-        <UsageModal token={currentUser?.authenticated || ''} usage={usage}
-          orgNames={Object.fromEntries(availableTenants.map((t) => [tenantIdOf(t), tenantNameOf(t)]))} onClose={() => { setShowUsage(false); fetchUsage(scopeOrgIds, currentUser?.authenticated || '').then(setUsage); }} />
       )}
 
       {showPrivacy && privacyAccess.admin && (

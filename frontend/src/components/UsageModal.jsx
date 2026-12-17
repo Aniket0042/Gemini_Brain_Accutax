@@ -21,7 +21,7 @@ const TABS = [
     title: 'AI spend & allowances', sub: 'Every owner, what it costs, and what needs attention.' },
 ];
 
-export const UsageModal = ({ token, usage, onClose, orgNames = {} }) => {
+export const UsageModal = ({ token, usage, onClose, orgNames = {}, asPage = false }) => {
   const tabs = TABS.filter((t) => t.show(usage));
   const [view, setView] = useState(usage?.is_owner ? 'owner' : usage?.is_admin ? 'admin' : 'me');
   // On the admin tab: the owner opened, and the person to open on their page.
@@ -30,10 +30,48 @@ export const UsageModal = ({ token, usage, onClose, orgNames = {} }) => {
   const Icon = tab.icon;
 
   useEffect(() => {
+    if (asPage) return undefined;
     const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && e.target.type !== 'search') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, asPage]);
+
+  const content = (
+    <div className="uz-body">
+      {view === 'me' && <MyUsage token={token} orgNames={orgNames} />}
+      {view === 'owner' && <TeamLimits token={token} meId={usage?.user_id} />}
+      {view === 'admin' && (owner
+        ? <AdminOwner key={owner.id} token={token} ownerId={owner.id} focus={owner.person} onBack={() => setOwner(null)} />
+        : <AdminOverview token={token} onOpenOwner={(id, person = null) => setOwner({ id, person })} />)}
+    </div>
+  );
+
+  if (asPage) {
+    return (
+      <div className="uz-page">
+        <div className="uz-page-inner">
+          <header className="uz-page-head">
+            <h1>Usage</h1>
+            <p>{view === 'me' ? 'See how much of your AI allowance you have used, and manage limits for your team.' : tab.sub}</p>
+          </header>
+          {tabs.length > 1 && (
+            <div className="uz-ptabs" role="tablist" aria-label="AI usage views">
+              {tabs.map((t) => {
+                const TabIcon = t.icon;
+                return (
+                  <button key={t.key} type="button" role="tab" className="uz-ptab" aria-selected={view === t.key}
+                    onClick={() => { setView(t.key); setOwner(null); }}>
+                    <TabIcon />{t.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {content}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -61,13 +99,7 @@ export const UsageModal = ({ token, usage, onClose, orgNames = {} }) => {
             ))}
           </div>
         )}
-        <div className="uz-body">
-          {view === 'me' && <MyUsage token={token} orgNames={orgNames} />}
-          {view === 'owner' && <TeamLimits token={token} meId={usage?.user_id} />}
-          {view === 'admin' && (owner
-            ? <AdminOwner key={owner.id} token={token} ownerId={owner.id} focus={owner.person} onBack={() => setOwner(null)} />
-            : <AdminOverview token={token} onOpenOwner={(id, person = null) => setOwner({ id, person })} />)}
-        </div>
+        {content}
       </div>
     </div>
   );
