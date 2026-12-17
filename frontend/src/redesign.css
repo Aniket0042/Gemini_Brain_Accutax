@@ -202,7 +202,8 @@
 
 /* ── Alignment pass ──────────────────────────────────────────────────── */
 /* The top tabs replace the sidebar's Chats / Bots switch; the bot list stays. */
-.sb-nav-item { display: none; }
+.sb-nav-item { height: 38px; }
+.sb-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .intro-v2-tabs { scrollbar-width: none; }
 .intro-v2-tabs::-webkit-scrollbar { display: none; }
 /* Composer, bot banner and suggestions share one column and one left edge. */
@@ -390,3 +391,6 @@
   background: conic-gradient(currentColor calc(var(--pct) * 1%), rgba(var(--ink-rgb), 0.15) 0);
   -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px); mask: radial-gradient(circle, transparent 5px, #000 5.5px);
 }
+
+/* Top bar: only Usage and Artifacts, on the right (Bots and Connectors are in the sidebar). */
+.ai-topbar { display: flex; justify-content: flex-end; padding: 8px 20px; }
