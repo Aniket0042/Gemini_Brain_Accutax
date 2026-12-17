@@ -93,8 +93,10 @@ const History = ({ daily, cap, typical }) => {
               d.credits ? (byCap ? `${Math.round(v)}% of the daily limit` : `${num(v)} questions`) + ` · ${num(d.credits, 1)} credits` : 'no use'}`;
             return (
               <div key={d.day} className="uz-chart-col" title={tip}>
-                <span className={`uz-chart-bar${i === last ? ' is-today' : ''}${byCap && v >= 100 ? ' is-full' : ''}`}
-                  style={{ height: `${Math.max(v > 0 ? 1.5 : 0, (100 * v) / max)}%` }} />
+                {v > 0 && (
+                  <span className={`uz-chart-bar${i === last ? ' is-today' : ''}${byCap && v >= 100 ? ' is-full' : ''}`}
+                    style={{ height: `${Math.max(1.5, (100 * v) / max)}%` }} />
+                )}
               </div>
             );
           })}
