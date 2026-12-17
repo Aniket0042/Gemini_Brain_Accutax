@@ -47,7 +47,7 @@ const Summary = ({ b, typical, week }) => {
         label="This week"
         tone={weekPct != null && weekPct >= 80 ? 'warn' : 'good'}
         percent={weekPct}
-        big={weekPct != null ? `${Math.round(weekPct)}%` : num(week?.events || 0)}
+        big={weekPct != null ? `${Math.round(weekPct)}%` : num(questions(weekCredits, typical))}
         sub="questions this week"
         foot={week?.resets_at ? `Resets ${new Date(week.resets_at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}
       />
@@ -67,7 +67,7 @@ const Summary = ({ b, typical, week }) => {
 const History = ({ daily, cap, typical }) => {
   const days = daily || [];
   const byCap = !!cap;
-  const value = (d) => (byCap ? (100 * d.credits) / cap : questions(d.credits, typical) || (d.events ? 1 : 0));
+  const value = (d) => (byCap ? (100 * d.credits) / cap : questions(d.credits, typical) || (d.credits ? 1 : 0));
   const values = days.map(value);
   const max = byCap ? Math.max(100, ...values) : Math.max(4, ...values);
   const ticks = byCap ? [0, 25, 50, 75, 100].filter((t) => t <= max) : [0, Math.ceil(max / 2), max];
@@ -77,7 +77,7 @@ const History = ({ daily, cap, typical }) => {
       <div>
         <h3 id="uz-hist" className="uz-h">Last 30 days</h3>
         <p className="uz-muted uz-small" style={{ margin: '2px 0 0' }}>
-          {byCap ? 'How much of your daily allowance you used each day.' : 'How many questions you asked each day.'}
+          {byCap ? 'How much of your daily allowance you used each day.' : 'Questions per day. A long question counts as several, the same way as in the cards above.'}
         </p>
       </div>
       <div className="uz-chart">
@@ -90,7 +90,7 @@ const History = ({ daily, cap, typical }) => {
             const v = values[i];
             const date = new Date(`${d.day}T00:00:00`);
             const tip = `${date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}: ${
-              d.events ? `${d.events} question${d.events === 1 ? '' : 's'}${byCap ? ` · ${Math.round(v)}% of the daily limit` : ''}` : 'no use'}`;
+              d.credits ? (byCap ? `${Math.round(v)}% of the daily limit` : `${num(v)} questions`) + ` · ${num(d.credits, 1)} credits` : 'no use'}`;
             return (
               <div key={d.day} className="uz-chart-col" title={tip}>
                 <span className={`uz-chart-bar${i === last ? ' is-today' : ''}${byCap && v >= 100 ? ' is-full' : ''}`}
