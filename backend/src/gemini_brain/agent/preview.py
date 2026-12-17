@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from gemini_brain.agent import answer_log, links, tiles
 from gemini_brain.config.settings import settings
-from gemini_brain.policy.figure_sources import figure_sources
+from gemini_brain.policy.figure_sources import badge_agrees, figure_sources
 
 logger = logging.getLogger("gemini_brain.agent.preview")
 
@@ -307,6 +307,8 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
                                 known=thread.figures, flag_unchecked=books_only)
         if traced:
             blocks.append(traced)
+    else:
+        traced = None
     wants_files = delivery is not None and getattr(delivery, "mode", "none") != "none"
     if wants_files:
         step({"phase": "start", "tool": FILES_STEP, "label": "Putting your files together"})
@@ -349,7 +351,7 @@ def _answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[
                           writer=getattr(result, "final_writer", None)),
         "agent": {"key": profile.key, "name": profile.name},
         "agent_status": _agent_status(profile, result, data, blocks),
-        "verification": result.verification or None,
+        "verification": badge_agrees(result.verification, traced) or None,
         "blocks": blocks or None,
         "api_traces": traces.get("api", []),
         "llm_traces": traces.get("llm", []),

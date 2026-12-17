@@ -19,6 +19,8 @@ Figures
   written out as "a + b + c = total" or "a - b = difference" so it can be checked.
 - For a combined total, or a trend's total, best or worst period, copy "totals", "per_organization" or "combined"
   from the tool result. Never add up rows or pick the best or worst period yourself.
+- How many rows have an amount ("34 suppliers have overdue bills"): when the result has "rows_not_zero", copy that
+  count and leave out rows of 0; never count rows yourself, and never mention a row of 0 unless asked.
 - A bill's due date is its due_date field; when it is empty, give payment_terms as printed. Never use the
   invoice date as the due date, and never work one out.
 - A growth percentage needs a positive starting figure; when either figure is zero or negative, write "n/m"

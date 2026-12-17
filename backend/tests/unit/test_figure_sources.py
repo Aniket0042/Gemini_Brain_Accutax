@@ -132,3 +132,40 @@ def test_tile_values_are_traced_when_added_after_the_answer():
     tiles = "AED 94,000\n10.5%"
     block = figure_sources("Short answer.\n\n" + tiles, DATA)
     assert [f["text"] for f in block["figures"]][0] == "94,000"
+
+
+SUPPLIERS = [{
+    "tool": "query_metrics",
+    "input": {"view": "payables"},
+    "result": {
+        "view": "payables",
+        "rows": [
+            {"payables.vendor_name": "Falcon IT", "payables.overdue_amount": "308807.55"},
+            {"payables.vendor_name": "Al Safa", "payables.overdue_amount": "255036.25"},
+            {"payables.vendor_name": "Hamdan Forklift", "payables.overdue_amount": "0"},
+        ],
+        "rows_not_zero": {"payables.overdue_amount": 2},
+    },
+}]
+
+
+def test_a_count_of_rows_above_zero_is_traced():
+    block = figure_sources("2 suppliers have overdue bills, led by Falcon IT (308,807.55).", SUPPLIERS)
+    assert block["unchecked"] == 0
+
+
+def test_badge_counts_a_not_checked_figure_as_unverified():
+    from gemini_brain.policy.figure_sources import badge_agrees
+    verification = {"grounded": True, "checked": 3, "matched": 3, "unmatched": []}
+    traced = {"unchecked": 1, "figures": [{"text": "34", "value": 34.0, "source": {"kind": "unchecked"}},
+                                          {"text": "260", "value": 260.0, "source": {"report": "x"}}]}
+    out = badge_agrees(verification, traced)
+    assert out["grounded"] is False and out["unmatched"] == ["34"] and out["matched"] == 2
+    assert verification["grounded"] is True  # the turn's own record is left alone
+
+
+def test_badge_is_unchanged_when_the_footer_has_nothing_unchecked():
+    from gemini_brain.policy.figure_sources import badge_agrees
+    verification = {"grounded": True, "checked": 3, "matched": 3, "unmatched": []}
+    assert badge_agrees(verification, {"unchecked": 0, "figures": []}) is verification
+    assert badge_agrees(verification, None) is verification

@@ -150,6 +150,9 @@ def _walk(payload: Any, path: Tuple[str, ...], row: str, out: List[Dict[str, Any
     if "totals" in path[:-1]:
         label = f"Total {label[:1].lower() + label[1:]}" if label else "Total"
         row = ""
+    if "rows_not_zero" in path[:-1]:
+        label = f"Rows with {label[:1].lower() + label[1:]} above zero" if label else "Rows above zero"
+        row = ""
     out.append({"value": number, "field": label, "row": row})
 
 
@@ -267,3 +270,24 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
         return None
     return {"type": "figure_sources", "figures": traced, "checked": checked, "traced": linked,
             "calculated": calculated, "unchecked": unchecked}
+
+
+def badge_agrees(verification: Optional[Dict[str, Any]], traced: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The badge and the footer under an answer must agree. A figure the footer marks "not checked" is not counted
+    as verified by the badge: it joins the unmatched figures, so the badge reads "1 unverified" and names it."""
+    if not verification or not traced or not traced.get("unchecked"):
+        return verification
+    unchecked = [f["text"] for f in traced.get("figures") or []
+                 if isinstance(f, dict) and (f.get("source") or {}).get("kind") == "unchecked"]
+    unmatched = list(verification.get("unmatched") or [])
+    extra = [t for t in dict.fromkeys(unchecked) if t not in unmatched]
+    if not extra:
+        return verification
+    out = dict(verification)
+    out["unmatched"] = unmatched + extra
+    out["matched"] = max(0, int(out.get("matched") or 0) - len(extra))
+    out["grounded"] = False
+    checked = int(out.get("checked") or 0)
+    if checked:
+        out["grounding_rate"] = round(out["matched"] / checked, 3)
+    return out

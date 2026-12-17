@@ -237,3 +237,14 @@ def test_negative_expense_gets_a_net_gain_note():
 ])
 def test_cell_text_drops_binary_float_noise(raw, shown):
     assert query_metrics.cell_text(raw) == shown
+
+
+def test_grouped_result_counts_rows_above_zero():
+    view = CATALOG.view("receivables")
+    rows = [{"receivables.currency": "AED", "receivables.overdue_amount": "100"},
+            {"receivables.currency": "AED", "receivables.overdue_amount": "50"},
+            {"receivables.currency": "AED", "receivables.overdue_amount": "0"}]
+    out = query_metrics.summarize(rows, {"measures": ["receivables.overdue_amount"]}, view, None)
+    assert out["rows_not_zero"] == {"receivables.overdue_amount": 2}
+    rows.pop()
+    assert "rows_not_zero" not in query_metrics.summarize(rows, {"measures": ["receivables.overdue_amount"]}, view, None)

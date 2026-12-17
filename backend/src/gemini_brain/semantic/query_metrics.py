@@ -279,6 +279,12 @@ def summarize(rows: Sequence[Dict[str, Any]], query: Dict[str, Any], view: View,
             "currency": next(iter(currencies)),
             **{m: str(sum((_dec(r.get(m)) or Decimal(0)) for r in rows)) for m in measures},
         }
+    if not granularity and len(rows) > 1:
+        # "34 suppliers owe us" from 35 rows, one of them 0: give that count so the model never works it out.
+        nonzero = {m: sum(1 for r in rows if (_dec(r.get(m)) or Decimal(0)) != 0) for m in measures}
+        nonzero = {m: n for m, n in nonzero.items() if n < len(rows)}
+        if nonzero:
+            out["rows_not_zero"] = nonzero
     if granularity and view.time_dimension:
         bucket = f"{view.time_dimension}.{granularity}"
         per_org: Dict[str, Dict[str, Any]] = {}
