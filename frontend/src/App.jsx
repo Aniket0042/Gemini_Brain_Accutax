@@ -8,12 +8,11 @@ import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { TenantSwitcher } from './components/TenantSwitcher';
 import { AiTopBar } from './components/AiTopBar';
-import { UsageStrip } from './components/UsageStrip';
 import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus, fetchFileStatus } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus, fetchFileStatus, fetchGlance } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -22,6 +21,8 @@ import { UsageModal } from './components/UsageModal';
 import { worstOwner, CreditStrip, creditsLeftToday } from './components/UsageMeter';
 import { BotsMenu } from './components/BotsMenu';
 import { IncognitoToggle } from './components/IncognitoToggle';
+import { GlancePanel } from './components/GlancePanel';
+import { glanceRows, needsLook } from './components/glance';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
 import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
@@ -1579,6 +1580,23 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     return () => { cancelled = true; };
   }, [currentUser?.authenticated, scopeKey, isLoading]);
 
+  // "Books at a glance" for the chat home: on sign-in and on a new organization selection.
+  const [glance, setGlance] = useState(null);
+  const [glanceState, setGlanceState] = useState('idle'); // idle | loading | failed
+  const loadGlance = useCallback((refresh = false) => {
+    if (!currentUser?.authenticated || !scopeOrgIds.length) return undefined;
+    let cancelled = false;
+    setGlanceState('loading');
+    fetchGlance(scopeOrgIds, { refresh }).then((g) => {
+      if (cancelled) return;
+      setGlance(g);
+      setGlanceState(g ? 'idle' : 'failed');
+    });
+    return () => { cancelled = true; };
+  }, [currentUser?.authenticated, scopeKey]);
+  useEffect(() => loadGlance(false), [loadGlance]);
+  const glanceList = useMemo(() => glanceRows(glance, botInbox), [glance, botInbox]);
+
   // A different chat: its files are not this chat's. Close any preview and forget the files fetched for it.
   useEffect(() => {
     setPreviewFile(null);
@@ -2094,7 +2112,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         onNewBot={() => handleStartNewBot({ mode: 'blank' })}
         onManage={handleOpenBots}
       />
-      {(!chatStarted || incognito) && <IncognitoToggle on={incognito} onToggle={toggleIncognito} />}
     </>
   );
 
@@ -2158,6 +2175,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       onOpenConnectors={() => openConnectors()}
       onOpenUsage={() => setShowUsage(true)}
       showUsage={!!usage}
+      usage={usage}
       botsUnread={botInbox.unread_count || 0}
       artifactCount={canvasArtifacts.length}
       onOpenArtifacts={() => {
@@ -2166,7 +2184,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         setCanvasOpen(true);
       }}
     />
-    <UsageStrip usage={usage} onOpen={() => setShowUsage(true)} />
     <div className="app-layout">
       {/* Left Sidebar */}
       <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
@@ -2196,7 +2213,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         />
       </div>
 
-      <div className={`main-content${showCanvas || showFilePreview ? ' has-canvas' : ''}`}>
+      <div className={`main-content${showCanvas || showFilePreview ? ' has-canvas' : ''}${page === 'chat' && !hasStartedChat && !threadLoading && !showCanvas && !showFilePreview ? ' has-glance' : ''}`}>
         <div className="chat-column">
         <Header
           sessionTitle={sessionTitle}
@@ -2218,6 +2235,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenUsage={() => setShowUsage(true)}
           botsUnreadCount={botInbox.unread_count || 0}
           showOrganizations={hasStartedChat || page !== 'chat'}
+          incognitoSlot={page === 'chat' && (!hasStartedChat || incognito) ? <IncognitoToggle on={incognito} onToggle={toggleIncognito} /> : null}
         />
         {page !== 'chat' ? (
           <div className="main-stage">
@@ -2316,21 +2334,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                     </div>
                   )}
                   onSelectPrompt={handleSubmitQuery}
-                  activeTenant={activeTenant}
-                  userName={userName}
-                >
-                  <div className="bot-home-banner">
-                    <Bot size={13} color="var(--accent)" />
-                    <span>Let a bot watch your VAT</span>
-                    <button
-                      type="button"
-                      className="bot-home-banner-btn"
-                      onClick={() => handleStartNewBot({ mode: 'blank' })}
-                    >
-                      New bot
-                    </button>
-                  </div>
-                </IntroSuggestions>
+                  needs={needsLook(glanceList)}
+                  loading={glanceState === 'loading'}
+                  onOpenInbox={handleOpenBotInbox}
+                  footer={<p className="ai-disclaimer">AccuTax AI can make mistakes. Check important figures before filing.</p>}
+                />
               </>
             ) : (
               <div style={styles.activeConvoWrapper}>
@@ -2374,12 +2382,24 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       <div style={styles.stickyBottomBar}>
         <div className="intro-composer is-chat">
           {renderComposer(composerChips(true), true, 'Ask a follow-up…')}
+          <p className="ai-disclaimer">AccuTax AI can make mistakes. Check important figures before filing.</p>
         </div>
       </div>
       )}
         </>
         )}
         </div>
+
+        {page === 'chat' && !hasStartedChat && !threadLoading && !showCanvas && !showFilePreview && (
+          <GlancePanel
+            rows={glanceList}
+            loading={glanceState === 'loading'}
+            failed={glanceState === 'failed'}
+            onAsk={handleSubmitQuery}
+            onOpenInbox={handleOpenBotInbox}
+            onRefresh={() => loadGlance(true)}
+          />
+        )}
 
         {showFilePreview && (
           <FilePreviewPanel

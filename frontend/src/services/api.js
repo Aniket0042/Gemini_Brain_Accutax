@@ -556,3 +556,17 @@ export const completeGmailConnect = async (url, token = '') => {
   if (!response.ok) throw new Error((body && body.detail) || 'Gmail could not be connected');
   return body;
 };
+
+// "Books at a glance" on the chat home: cash, overdue invoices and bills, last VAT return. null when it failed.
+export const fetchGlance = async (orgIds = [], { refresh = false } = {}) => {
+  try {
+    const qs = new URLSearchParams();
+    orgIds.map(Number).filter(Number.isFinite).forEach((id) => qs.append('organization_ids', String(id)));
+    if (refresh) qs.set('refresh', 'true');
+    const response = await fetch(`/api/v1/glance${qs.toString() ? `?${qs}` : ''}`, { headers: { Accept: 'application/json' } });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+};
