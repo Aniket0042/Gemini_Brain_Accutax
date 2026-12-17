@@ -2132,14 +2132,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   return (
     <div className="app-shell">
     <AiTopBar
-      page={page}
-      onOpenChats={() => setPage('chat')}
-      onOpenBots={handleOpenBots}
-      onOpenConnectors={() => openConnectors()}
       onOpenUsage={() => setShowUsage(true)}
       showUsage={!!usage}
       usage={usage}
-      botsUnread={botInbox.unread_count || 0}
       artifactCount={canvasArtifacts.length}
       onOpenArtifacts={() => {
         if (!canvasArtifact && !canvasSpec && canvasArtifacts.length) setCanvasArtifact(canvasArtifacts[canvasArtifacts.length - 1]);
@@ -2173,6 +2168,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenChats={() => setPage('chat')}
           onOpenBots={handleOpenBots}
           onOpenBot={handleOpenBot}
+          onOpenConnectors={() => openConnectors()}
+          botsUnread={botInbox.unread_count || 0}
         />
       </div>
 

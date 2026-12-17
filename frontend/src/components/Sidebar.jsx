@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Sparkles, Zap, Check, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, MessageSquare, Bot, Search } from 'lucide-react';
+import { Sparkles, Zap, Check, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, Bot, Search, Plug } from 'lucide-react';
 import { initials } from './bots/botText';
 import './bots/bots-pages.css';
 
@@ -90,6 +90,8 @@ export const Sidebar = ({
   activeBotId = null,
   onOpenChats,
   onOpenBots,
+  onOpenConnectors,
+  botsUnread = 0,
   onOpenBot,
   // Which model answers: the server's catalog (GET /models) and the current pick.
   modelCatalog = null,
@@ -381,21 +383,25 @@ export const Sidebar = ({
         <nav className="sb-nav" aria-label="Sections">
           <button
             type="button"
-            className={`sb-nav-item${page === 'chat' ? ' active' : ''}`}
-            onClick={onOpenChats}
-          >
-            <MessageSquare size={15} />
-            <span>Chats</span>
-          </button>
-          <button
-            type="button"
-            className={`sb-nav-item${page !== 'chat' ? ' active' : ''}`}
+            className={`sb-nav-item${['bots', 'bot', 'new', 'builder', 'inbox'].includes(page) ? ' active' : ''}`}
             onClick={onOpenBots}
+            aria-current={['bots', 'bot', 'new', 'builder', 'inbox'].includes(page) ? 'page' : undefined}
           >
-            <Bot size={15} />
+            <Bot size={16} aria-hidden="true" />
             <span>Bots</span>
-            {bots.length > 0 && <span className="sb-nav-count">{bots.length}</span>}
+            {botsUnread > 0 && <span className="sb-nav-count is-unread">{botsUnread > 9 ? '9+' : botsUnread}</span>}
           </button>
+          {onOpenConnectors && (
+            <button
+              type="button"
+              className={`sb-nav-item${page === 'connectors' ? ' active' : ''}`}
+              onClick={onOpenConnectors}
+              aria-current={page === 'connectors' ? 'page' : undefined}
+            >
+              <Plug size={16} aria-hidden="true" />
+              <span>Connectors</span>
+            </button>
+          )}
           {bots.length > 0 && (
             <div className="sb-bots">
               <h2 className="sb-section-title">Your bots</h2>
