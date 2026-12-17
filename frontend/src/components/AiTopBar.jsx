@@ -1,5 +1,6 @@
 import React from 'react';
 import { MessageSquare, Bot, Plug, Gauge, Layers, Sparkles } from 'lucide-react';
+import { worstOwner } from './UsageMeter';
 
 /**
  * Top bar of the redesigned AI portal: product mark on the left, section tabs in the middle
@@ -18,7 +19,10 @@ export const AiTopBar = ({
   botsUnread = 0,
   artifactCount = 0,
   onOpenArtifacts,
+  usage = null,
 }) => {
+  const owner = usage && usage.enforce !== 'off' && usage.enforce !== 'log' && !usage.internal ? worstOwner(usage) : null;
+  const pct = owner?.percent;
   const active = page === 'chat' ? 'chat' : page === 'connectors' ? 'connectors' : BOT_PAGES.includes(page) ? 'bots' : '';
   const tabs = [
     { key: 'chat', label: 'Chat', icon: MessageSquare, onClick: onOpenChats },
@@ -55,6 +59,13 @@ export const AiTopBar = ({
       </div>
 
       <div className="ai-topbar-right">
+        {pct != null && (
+          <button type="button" className={`ai-usage-pill is-${owner.state || 'ok'}`} onClick={onOpenUsage}
+            title={`${pct}% of this month's AI used. Click for details.`}>
+            <span className="ai-usage-ring" style={{ '--pct': Math.min(100, pct) }} aria-hidden="true" />
+            <span>AI {pct}%</span>
+          </button>
+        )}
         <button
           type="button"
           className="ai-artifacts-btn"

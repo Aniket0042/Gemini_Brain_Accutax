@@ -30,6 +30,7 @@ export const Header = ({
   usage,
   onOpenUsage,
   showOrganizations = true,
+  incognitoSlot = null,
 }) => {
   const { icon: ThemeIcon, label: themeLabel } = THEME_META[theme] || THEME_META.system;
 
@@ -102,6 +103,7 @@ export const Header = ({
             <ThemeIcon size={16} color="var(--ink-soft)" />
           </button>
         )}
+        {incognitoSlot}
         {showOrganizations && (
         <TenantSwitcher
           alwaysShow
