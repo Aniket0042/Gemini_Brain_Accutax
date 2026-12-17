@@ -80,6 +80,30 @@ def my_usage(org_ids: str = Query("", description="Comma-separated organization 
             "typical_question_credits": TYPICAL_QUESTION_CREDITS}
 
 
+def _daily_30(store: Any, me: int, p: limits.Periods) -> List[Dict[str, Any]]:
+    """The caller's last 30 days, oldest first, one entry per day (zero when unused), today last."""
+    today = p.day_start.date()
+    first = today - datetime.timedelta(days=29)
+    since = p.day_start - datetime.timedelta(days=29)
+    got = {r["day"]: r for r in store.user_daily_series(me, since, settings.usage_timezone)}
+    out = []
+    for i in range(30):
+        day = (first + datetime.timedelta(days=i)).isoformat()
+        row = got.get(day) or {}
+        out.append({"day": day, "credits": row.get("credits", 0.0), "events": row.get("events", 0)})
+    return out
+
+
+def _week(daily: List[Dict[str, Any]], p: limits.Periods) -> Dict[str, Any]:
+    """This week (Monday to Sunday in the usage timezone) from the daily series, and when it resets."""
+    today = p.day_start.date()
+    monday = today - datetime.timedelta(days=today.weekday())
+    days = [d for d in daily if d["day"] >= monday.isoformat()]
+    reset = p.day_start.replace(hour=0, minute=0) + datetime.timedelta(days=7 - today.weekday())
+    return {"starts": monday.isoformat(), "resets_at": reset.isoformat(),
+            "credits": round(sum(d["credits"] for d in days), 3), "events": sum(d["events"] for d in days)}
+
+
 @router.get("/me", summary="The caller's own AI use this month, for every role: their limit, the buckets, their questions")
 def my_usage_page(current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
     """What anyone may see about themselves: credits and tokens they used this month and today, their daily limit in
@@ -104,9 +128,11 @@ def my_usage_page(current_user: CurrentUser = Depends(get_current_user)) -> Dict
                         "used_today": user.get("used_today", 0), "today_percent": user.get("percent"),
                         "disabled": bool(user.get("disabled")), "day_resets_at": user.get("resets_at"),
                         "month_credits": round(mine.get("credits", 0), 3), "questions": mine.get("events", 0)})
+    daily = _daily_30(store, me, p)
     return {"internal": internal, "enforce": limits.enforce_mode(), "timezone": settings.usage_timezone,
             "buckets": buckets, "totals": detail["totals"], "events": detail["events"],
-            "typical_question_credits": TYPICAL_QUESTION_CREDITS}
+            "typical_question_credits": TYPICAL_QUESTION_CREDITS, "daily": daily,
+            "week": _week(daily, p)}
 
 
 def _public_owner(st: Dict[str, Any]) -> Dict[str, Any]:

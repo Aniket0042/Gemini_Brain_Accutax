@@ -489,6 +489,16 @@ def user_events(user_id: int, since: datetime.datetime, limit: int = 50) -> Dict
     }
 
 
+def user_daily_series(user_id: int, since: datetime.datetime, timezone: str) -> List[Dict[str, Any]]:
+    """A person's own credits and questions per calendar day (in `timezone`) since `since`, all owners together.
+    Only days with use are returned; the caller fills the gaps."""
+    rows = _run(f"""SELECT (c.created_at AT TIME ZONE %s)::date AS day, SUM(c.credits), COUNT(DISTINCT c.event_id)
+                    FROM public.ai_usage_charges c JOIN public.ai_usage_events e ON e.id = c.event_id
+                    WHERE c.user_id = %s AND c.created_at >= %s AND {_COUNTED}
+                    GROUP BY 1 ORDER BY 1""", (timezone, user_id, since), fetch="all")
+    return [{"day": r[0].isoformat(), "credits": round(float(r[1] or 0), 3), "events": int(r[2] or 0)} for r in rows]
+
+
 def owners_usage(month_start: datetime.datetime) -> List[Dict[str, Any]]:
     """Every owner charged this month, with their plan row if any."""
     rows = _run(f"""SELECT c.owner_user_id, SUM(c.credits), COUNT(DISTINCT c.user_id), COUNT(DISTINCT c.event_id),
