@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Wallet, FileWarning, Receipt, Landmark, Bot, RefreshCw, ArrowLeft, ChevronRight, ArrowRightLeft } from 'lucide-react';
+import { Wallet, FileWarning, Receipt, Landmark, Bot, RefreshCw, ArrowLeft, ChevronRight, ArrowRightLeft, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { fetchGlanceDetail } from '../services/api';
 import { money } from './glance';
 
@@ -61,17 +61,33 @@ const Evidence = ({ row, orgIds, onBack, onAsk }) => {
 };
 
 /** Right-hand "Books at a glance" panel on the chat home. A row opens the records behind it; the bots row opens the inbox. */
-export const GlancePanel = ({ rows, loading, failed, orgIds = [], onAsk, onOpenInbox, onRefresh }) => {
+export const GlancePanel = ({ rows, loading, failed, orgIds = [], onAsk, onOpenInbox, onRefresh, collapsed = false, onToggleCollapsed }) => {
   const [openKey, setOpenKey] = useState(null);
+  if (collapsed) {
+    return (
+      <aside className="glance-rail" aria-label="Books at a glance">
+        <button type="button" className="glance-refresh" onClick={onToggleCollapsed} aria-label="Show books at a glance" title="Show books at a glance">
+          <PanelRightOpen size={15} aria-hidden="true" />
+        </button>
+      </aside>
+    );
+  }
   const open = rows.find((r) => r.key === openKey && r.kind);
   if (open) return <aside className="glance-panel" aria-label="Books at a glance"><Evidence row={open} orgIds={orgIds} onBack={() => setOpenKey(null)} onAsk={onAsk} /></aside>;
   return (
     <aside className="glance-panel" aria-label="Books at a glance">
       <div className="glance-head">
         <h2>Books at a glance</h2>
-        <button type="button" className="glance-refresh" onClick={onRefresh} aria-label="Refresh figures" title="Refresh figures">
-          <RefreshCw size={14} aria-hidden="true" />
-        </button>
+        <span className="glance-head-actions">
+          <button type="button" className="glance-refresh" onClick={onRefresh} aria-label="Refresh figures" title="Refresh figures">
+            <RefreshCw size={14} aria-hidden="true" />
+          </button>
+          {onToggleCollapsed && (
+            <button type="button" className="glance-refresh" onClick={onToggleCollapsed} aria-label="Hide books at a glance" title="Hide books at a glance">
+              <PanelRightClose size={15} aria-hidden="true" />
+            </button>
+          )}
+        </span>
       </div>
       {loading && !rows.length ? (
         <ul className="glance-list" aria-busy="true">

@@ -1604,6 +1604,15 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   }, [currentUser?.authenticated, scopeKey]);
   useEffect(() => loadGlance(false), [loadGlance]);
   const glanceList = useMemo(() => glanceRows(glance, botInbox), [glance, botInbox]);
+  // The panel stays beside the chat (home and running chat) until a report or file opens, which takes its place.
+  // It can be collapsed to a thin rail; the choice is remembered on this device.
+  const [glanceCollapsed, setGlanceCollapsed] = useState(() => {
+    try { return localStorage.getItem('accutax_glance_collapsed') === '1'; } catch { return false; }
+  });
+  const toggleGlance = () => setGlanceCollapsed((c) => {
+    try { localStorage.setItem('accutax_glance_collapsed', c ? '0' : '1'); } catch { /* private mode */ }
+    return !c;
+  });
 
   // This month's tokens (the person's own), for the "n tokens · x this month" line under the composer.
   const [monthTokens, setMonthTokens] = useState(null);
@@ -2111,6 +2120,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
 
+  const glanceShown = page === 'chat' && !threadLoading && !showCanvas && !showFilePreview;
+
   // Tokens the answers in this chat used (input and output), from each answer's own token_usage.
   const chatTokens = conversation.reduce((acc, m) => {
     const u = m?.responseData?.token_usage;
@@ -2240,14 +2251,13 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         />
       </div>
 
-      <div className={`main-content${showCanvas || showFilePreview ? ' has-canvas' : ''}${page === 'chat' && !hasStartedChat && !threadLoading && !showCanvas && !showFilePreview ? ' has-glance' : ''}`}>
+      <div className={`main-content${showCanvas || showFilePreview ? ' has-canvas' : ''}${glanceShown ? (glanceCollapsed ? ' has-glance is-collapsed' : ' has-glance') : ''}`}>
         <div className="chat-column">
         <Header
           sessionTitle={sessionTitle}
           onNewSession={handleClearConversation}
           onToggleSidebar={() => setSidebarCollapsed(prev => !prev)}
           theme={theme}
-          onCycleTheme={cycleTheme}
           activeTenant={activeTenant}
           availableTenants={availableTenants}
           onSelectTenant={handleSelectTenant}
@@ -2256,7 +2266,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           multiOrgEnabled={multiOrg.enabled}
           maxOrgs={multiOrg.max}
           // Model health icon: VM (legacy) only; hidden on EC2 prod (bff).
-          onOpenHealthModal={AUTH_MODE === 'legacy' ? () => setShowHealthModal(true) : undefined}
           onOpenPrivacy={privacyAccess.admin ? () => setShowPrivacy(true) : undefined}
           usage={usage}
           onOpenUsage={() => setPage('usage')}
@@ -2425,8 +2434,10 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         )}
         </div>
 
-        {page === 'chat' && !hasStartedChat && !threadLoading && !showCanvas && !showFilePreview && (
+        {glanceShown && (
           <GlancePanel
+            collapsed={glanceCollapsed}
+            onToggleCollapsed={toggleGlance}
             rows={glanceList}
             loading={glanceState === 'loading'}
             failed={glanceState === 'failed'}
