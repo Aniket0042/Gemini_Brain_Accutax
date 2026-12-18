@@ -137,6 +137,10 @@ def attach_delivery(
             out.append({"type": "markdown", "text": NOTHING_TO_EXPORT})
         return _with_chart_colors(out)
 
+    if not title:
+        # Name the document like a chat is named: a short title, not the question (one fast-model call).
+        from gemini_brain.agent.chat_title import make_report_title
+        title = make_report_title(query)
     spec = build_report_spec(
         data,
         query,

@@ -62,6 +62,7 @@ def clean_title(raw: str) -> Optional[str]:
     text = re.sub(r"[*_`#>]+", "", text)
     text = text.strip().strip("\"'“”‘’«»").strip()
     text = re.sub(r"\s+", " ", text).rstrip(".!?:;, ")
+    text = text.strip("\"'“”‘’«»").rstrip(".!?:;, ")  # a quoted title followed by a full stop
     if len(text) < 3 or len(text.split()) > 12:
         return None
     if len(text) > MAX_TITLE_CHARS:
@@ -91,3 +92,54 @@ def make_title(question: str) -> str:
     except Exception as exc:  # noqa: BLE001 - a title is never worth failing a chat for
         logger.warning("chat title failed, using the question: %s", exc)
     return fallback_title(safe)
+
+
+# ── Report and file titles ────────────────────────────────────────────────────
+# A generated PDF, Excel, Word or PowerPoint file, and the report panel, used to carry the question itself as
+# its heading ("Detailed Profit & Loss Report for This Quarter with Trend Analysis and Key Insig…"). This names
+# the document the way the chat is named: a short title of what the document is.
+
+MAX_REPORT_TITLE_CHARS = 70
+
+REPORT_SYSTEM_PROMPT = (
+    "You name finance documents (PDF, Excel, Word, slides) that an accounting assistant makes. Read the user's "
+    "request and reply with the document's title, as it would appear at the top of the report.\n"
+    "Rules:\n"
+    "- 2 to 7 words. Never more than 9.\n"
+    "- Name the document, not the request: 'Quarterly Profit and Loss with Trends', not 'Generate a detailed "
+    "profit and loss report for this quarter'.\n"
+    "- Title case: capitalise main words; keep acronyms (VAT, P&L, FTA, AR, AP) in capitals.\n"
+    "- Leave out request words (generate, create, show, give me, please), filler (detailed, full, complete) "
+    "and the file format (PDF, Excel, Word, slides, chart).\n"
+    "- Keep key specifics: report type, period words, customer or vendor name.\n"
+    "- Never add a year, date, company name or number the user did not write.\n"
+    "- No quotes, no trailing full stop, no emoji, no markdown, no prefix like 'Title:'.\n"
+    "- Write in the same language as the user's request.\n"
+    "- Reply with the title only."
+)
+
+
+def make_report_title(request: str) -> Optional[str]:
+    """A short document title for a file or report made for `request`, or None when the model gives none
+    (the caller keeps its own title then). Never raises."""
+    request = (request or "").strip()
+    if not request:
+        return None
+    safe, _dropped = sensitive.drop(request[:MAX_QUESTION_CHARS])
+    try:
+        from gemini_brain.reasoning.bedrock_client import BedrockAdapter
+        adapter = BedrockAdapter(settings.bedrock_model_id_fast, label="report title")
+        raw = adapter.converse(
+            REPORT_SYSTEM_PROMPT,
+            [{"role": "user", "content": [{"text": safe}]}],
+            temperature=0.2,
+            max_tokens=40,
+            purpose="report_title",
+        )
+        title = clean_title(raw)
+        if title and len(title) > MAX_REPORT_TITLE_CHARS:
+            title = title[:MAX_REPORT_TITLE_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:-")
+        return title
+    except Exception as exc:  # noqa: BLE001 - the report keeps the title made from the question
+        logger.warning("report title failed, keeping the one from the question: %s", exc)
+        return None

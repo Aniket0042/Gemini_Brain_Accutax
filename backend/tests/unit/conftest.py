@@ -49,3 +49,12 @@ def _vat_kb_off(monkeypatch):
     monkeypatch.setattr(settings, "vat_kb_shadow", False)
     # Never crawl the FTA site or embed from a test that starts the app.
     monkeypatch.setattr(settings, "vat_kb_refresh_days", 0)
+
+
+@pytest.fixture(autouse=True)
+def _no_report_title_model(monkeypatch):
+    """Unit tests never ask Bedrock to name a report; the title made from the question stays.
+    Tests of the naming itself call `chat_title.make_report_title` with the adapter patched."""
+    from gemini_brain.agent import chat_title
+
+    monkeypatch.setattr(chat_title, "make_report_title", lambda request: None)

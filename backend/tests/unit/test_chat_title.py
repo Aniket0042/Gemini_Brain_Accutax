@@ -141,3 +141,24 @@ def test_a_slow_title_does_not_hold_the_answer(monkeypatch):
         events = _stream(monkeypatch, True)
     assert time.monotonic() - started < 2
     assert "final_result" in events[-1] and not [e for e in events if e.get("type") == "title"]
+
+
+def test_report_title_from_the_model_and_none_on_failure(monkeypatch):
+    import importlib
+    from gemini_brain.reasoning import bedrock_client
+    real = importlib.reload(chat_title)  # the conftest stub is on the old module object
+
+    class Fake:
+        def __init__(self, *a, **k): pass
+        def converse(self, system, messages, **kw):
+            assert "document" in system and "Generate a detailed" in messages[0]["content"][0]["text"]
+            return 'Title: "Quarterly Profit and Loss with Trends".'
+    monkeypatch.setattr(bedrock_client, "BedrockAdapter", Fake)
+    assert real.make_report_title("Generate a detailed profit and loss report for this quarter with trend analysis") \
+        == "Quarterly Profit and Loss with Trends"
+
+    class Broken(Fake):
+        def converse(self, *a, **k): raise RuntimeError("down")
+    monkeypatch.setattr(bedrock_client, "BedrockAdapter", Broken)
+    assert real.make_report_title("Generate a detailed P&L") is None
+    assert real.make_report_title("") is None
