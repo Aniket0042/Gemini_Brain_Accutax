@@ -27,7 +27,7 @@ export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, context
 
   const chatTotal = chat.input + chat.output;
   const monthTotal = month ? month.input + month.output : null;
-  const pct = contextWindow ? Math.max(0, Math.min(100, Number(contextWindow.percent) || 0)) : null;
+  void contextWindow;
   return (
     <div className="tokuse" ref={ref}>
       <button type="button" className="tokuse-btn" aria-haspopup="dialog" aria-expanded={open}
@@ -52,12 +52,6 @@ export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, context
             </tbody>
           </table>
           <p className="tokuse-note">Estimated. Incognito chats count towards usage.</p>
-          {pct != null && (
-            <>
-              <div className="tokuse-row"><span>Context window</span><b>{fmt(contextWindow.used)} / {fmt(contextWindow.limit)} ({pct}%)</b></div>
-              <div className="tokuse-track"><div style={{ width: `${pct}%` }} /></div>
-            </>
-          )}
         </div>
       )}
     </div>
