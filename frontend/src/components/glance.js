@@ -25,7 +25,7 @@ const stakeWords = (inbox) => (inbox?.at_stake || []).map((s) => money(s.amount,
 export function glanceRows(glance, inbox) {
   const rows = [];
   const cash = glance?.cash;
-  if (cash && !cash.mixed_currencies && cash.cash != null) {
+  if (cash && !cash.mixed_currencies && cash.cash != null && Math.abs(Number(cash.cash)) >= 0.005) {
     const n = cash.organizations?.length || 0;
     rows.push({ key: 'cash', kind: 'cash', label: 'Cash in bank', value: money(cash.cash, cash.currency),
       sub: n > 1 ? `${n} organizations` : 'Cash and bank accounts', tone: 'ok',
@@ -45,7 +45,7 @@ export function glanceRows(glance, inbox) {
       suggest: 'Which supplier bills are overdue?' });
   }
   const vat = glance?.vat;
-  if (vat && vat.net_vat_payable != null) {
+  if (vat && vat.net_vat_payable != null && Math.abs(Number(vat.net_vat_payable)) >= 0.005) {
     const net = Number(vat.net_vat_payable);
     rows.push({ key: 'vat', kind: 'vat', label: net >= 0 ? 'VAT payable, last period' : 'VAT refundable, last period',
       value: money(Math.abs(net), cash?.currency || 'AED'),
@@ -62,7 +62,7 @@ export function glanceRows(glance, inbox) {
       suggest: 'Which bank transactions still need categorizing?' });
   }
   const open = openCount(inbox);
-  if (inbox?.bots_count || open) {
+  if (open > 0) {
     rows.push({ key: 'bots', label: 'Bots found', value: open ? `${open} to review` : 'Nothing to review',
       sub: (open && stakeWords(inbox)) || (inbox?.unread_count ? `${inbox.unread_count} new` : 'From your bots'),
       tone: open ? 'warn' : 'ok', openInbox: true, suggest: open ? 'What did my bots flag this week?' : null });
