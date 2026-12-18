@@ -583,3 +583,20 @@ export const fetchGlanceDetail = async (kind, orgIds = []) => {
   }
   return response.json();
 };
+
+// The "AI Artifacts" library: reports, attached files, bot findings and digests of this person.
+export const fetchLibrary = async () => {
+  const response = await fetch('/api/v1/library', { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error('The library could not be loaded just now.');
+  return response.json();
+};
+
+export const setLibraryPrefs = async (key, prefs) => {
+  const response = await fetch('/api/v1/library/prefs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ key, ...prefs }),
+  });
+  if (!response.ok) throw new Error('That change could not be saved.');
+  return response.json();
+};

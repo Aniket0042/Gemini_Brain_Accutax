@@ -12,6 +12,7 @@ export const AiTopBar = ({
   usagePage = false,
   showUsage = true,
   artifactCount = 0,
+  artifactsPage = false,
   onOpenArtifacts,
   usage = null,
 }) => {
@@ -42,10 +43,10 @@ export const AiTopBar = ({
         ))}
         <button
           type="button"
-          className="ai-artifacts-btn"
+          className={`ai-artifacts-btn${artifactsPage ? ' is-current' : ''}`}
           onClick={onOpenArtifacts}
-          disabled={!artifactCount}
-          title={artifactCount ? 'Open the files and charts from this chat' : 'Nothing created in this chat yet'}
+          aria-current={artifactsPage ? 'page' : undefined}
+          title="Everything AI made or found for you, and the files you gave it"
         >
           <Layers size={15} aria-hidden="true" />
           <span>Artifacts</span>
