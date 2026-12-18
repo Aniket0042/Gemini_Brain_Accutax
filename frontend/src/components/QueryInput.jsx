@@ -43,6 +43,7 @@ export const QueryInput = ({
   onOpenConnectors,
   scopeSlot = null,
   placeholder = 'Ask AccuTax AI…',
+  suggestion = '',
 }) => {
   const [prompt, setPrompt] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -187,13 +188,18 @@ export const QueryInput = ({
             ref={textareaRef}
             className="query-textarea"
             rows={1}
-            placeholder={placeholder}
+            placeholder={suggestion || placeholder}
             value={prompt}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             onChange={(e) => setPrompt(e.target.value)}
             onPaste={handlePaste}
             onKeyDown={(e) => {
+              if (e.key === 'Tab' && !e.shiftKey && !prompt && suggestion) {
+                e.preventDefault();
+                setPrompt(suggestion);
+                return;
+              }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 handleSubmit(e);
@@ -206,6 +212,13 @@ export const QueryInput = ({
               ...(expanded ? styles.textareaExpanded : {}),
             }}
           />
+
+          {suggestion && !prompt && (
+            <div className="tab-hint" style={{ gridArea: 'text' }} aria-hidden="true">
+              <span className="tab-hint-text">{suggestion}</span>
+              <kbd>Tab to use</kbd>
+            </div>
+          )}
 
           {/* Effort is not user-selectable: every query runs at the highest
               tier its model supports. */}

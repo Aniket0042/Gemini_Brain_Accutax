@@ -29,17 +29,20 @@ export function glanceRows(glance, inbox) {
     const n = cash.organizations?.length || 0;
     rows.push({ key: 'cash', label: 'Cash in bank', value: money(cash.cash, cash.currency),
       sub: n > 1 ? `${n} organizations` : 'Cash and bank accounts', tone: 'ok',
-      prompt: 'What is our current cash and bank balance across all accounts?' });
+      prompt: 'What is our current cash and bank balance across all accounts?',
+      suggest: 'What is my cash and bank balance today?' });
   }
   if (cash && !cash.mixed_currencies && Number(cash.overdue_receivables) > 0) {
     rows.push({ key: 'ar', label: 'Overdue invoices', value: money(cash.overdue_receivables, cash.currency),
       sub: 'Customers past due', tone: 'warn',
-      prompt: 'Show me a full invoice aging report with overdue amounts, days outstanding, and recommended follow-up actions.' });
+      prompt: 'Show me a full invoice aging report with overdue amounts, days outstanding, and recommended follow-up actions.',
+      suggest: 'Which customers are overdue, and how much do they owe?' });
   }
   if (cash && !cash.mixed_currencies && Number(cash.overdue_payables) > 0) {
     rows.push({ key: 'ap', label: 'Overdue bills', value: money(cash.overdue_payables, cash.currency),
       sub: 'Suppliers past due', tone: 'warn',
-      prompt: 'Which supplier bills are overdue, who are they owed to, and what is still outstanding?' });
+      prompt: 'Which supplier bills are overdue, who are they owed to, and what is still outstanding?',
+      suggest: 'Which supplier bills are overdue?' });
   }
   const vat = glance?.vat;
   if (vat && vat.net_vat_payable != null) {
@@ -48,13 +51,14 @@ export function glanceRows(glance, inbox) {
       value: money(Math.abs(net), cash?.currency || 'AED'),
       sub: [periodWords(vat.period), vat.due_date ? `due ${shortDay(vat.due_date)}` : ''].filter(Boolean).join(' · '),
       tone: net > 0 && vat.days_to_due != null && vat.days_to_due <= 14 ? 'danger' : 'info',
-      prompt: 'Check my VAT position for the last return period: amounts owed, the due date, and a filing summary.' });
+      prompt: 'Check my VAT position for the last return period: amounts owed, the due date, and a filing summary.',
+      suggest: 'How does my VAT look for the last period?' });
   }
   const open = openCount(inbox);
   if (inbox?.bots_count || open) {
     rows.push({ key: 'bots', label: 'Bots found', value: open ? `${open} to review` : 'Nothing to review',
       sub: (open && stakeWords(inbox)) || (inbox?.unread_count ? `${inbox.unread_count} new` : 'From your bots'),
-      tone: open ? 'warn' : 'ok', openInbox: true });
+      tone: open ? 'warn' : 'ok', openInbox: true, suggest: open ? 'What did my bots flag this week?' : null });
   }
   return rows;
 }
