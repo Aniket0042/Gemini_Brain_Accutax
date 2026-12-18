@@ -21,6 +21,7 @@ import { UsageModal } from './components/UsageModal';
 import { worstOwner, CreditStrip, leftTodayText } from './components/UsageMeter';
 import { BotsMenu } from './components/BotsMenu';
 import { IncognitoToggle } from './components/IncognitoToggle';
+import { ReportRail, sessionReports } from './components/ReportRail';
 import { GlancePanel } from './components/GlancePanel';
 import { TokenUse } from './components/TokenUse';
 import { glanceRows, needsLook } from './components/glance';
@@ -29,7 +30,7 @@ import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
 import { clearUploadBlobs } from './services/uploadBlobs';
 import { FilePreviewPanel, ImageLightbox } from './components/FilePreview';
-import { Trash2, Bot, X } from 'lucide-react';
+import { Trash2, Bot, X, BookOpen } from 'lucide-react';
 import { isSessionId, newSessionId } from './services/sessionId';
 import { mergeServerSessions } from './services/historySync';
 import { dropCards } from './sensitive';
@@ -2121,6 +2122,17 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
   const glanceShown = page === 'chat' && !threadLoading && !showCanvas && !showFilePreview;
+  const reports = useMemo(() => sessionReports(conversation), [conversation]);
+  const openReport = (r) => {
+    if (!r) return;
+    setCanvasSpec(r.spec);
+    setCanvasArtifact(r.artifact);
+    setCanvasArtifacts(r.artifacts);
+    setCanvasOpen(true);
+  };
+  const activeReportKey = reports.find((r) => (r.artifact && r.artifact === canvasArtifact) || (r.spec && r.spec === canvasSpec))?.key;
+  // The strip shows in a chat with reports (beside the report panel too), or to bring back a collapsed glance panel.
+  const railShown = page === 'chat' && !threadLoading && !showFilePreview && (reports.length > 0 || (glanceShown && glanceCollapsed));
 
   // Tokens the answers in this chat used (input and output), from each answer's own token_usage.
   const chatTokens = conversation.reduce((acc, m) => {
@@ -2435,9 +2447,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         )}
         </div>
 
-        {glanceShown && (
+        {glanceShown && !glanceCollapsed && (
           <GlancePanel
-            collapsed={glanceCollapsed}
+            collapsed={false}
             onToggleCollapsed={toggleGlance}
             rows={glanceList}
             loading={glanceState === 'loading'}
@@ -2468,6 +2480,19 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             width={canvasWidth}
             onWidthChange={setCanvasWidth}
             onClose={() => setCanvasOpen(false)}
+          />
+        )}
+        {railShown && (
+          <ReportRail
+            reports={reports}
+            activeKey={showCanvas ? activeReportKey : null}
+            onOpen={openReport}
+            onOpenLatest={() => openReport(reports[reports.length - 1])}
+            glanceButton={glanceShown && glanceCollapsed ? (
+              <button type="button" className="report-rail-btn" onClick={toggleGlance} aria-label="Show books at a glance" title="Show books at a glance">
+                <BookOpen size={16} aria-hidden="true" />
+              </button>
+            ) : null}
           />
         )}
         {lightboxFile && (

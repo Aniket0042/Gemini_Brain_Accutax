@@ -549,3 +549,17 @@
 .intro-composer.is-chat .intro-composer-foot,
 .intro-composer.is-chat .ai-disclaimer { width: 100%; max-width: var(--chat-width); margin-left: auto; margin-right: auto; box-sizing: border-box; }
 .intro-composer.is-chat .intro-composer-foot { padding-left: 4px; padding-right: 4px; }
+
+/* Right strip in a chat: open the report panel, then one icon per report of this chat */
+.report-rail { width: 48px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border); }
+.report-rail-btn, .report-rail-item { width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--ink-soft); cursor: pointer; transition: background-color 120ms; }
+.report-rail-btn:hover { background: var(--surface-2); color: var(--ink); }
+.report-rail-btn:focus-visible, .report-rail-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.report-rail-sep { width: 24px; margin: 4px 0; border-top: 1px solid var(--border); }
+.report-rail-item.tone-danger { background: var(--danger-soft); color: var(--danger-ink); }
+.report-rail-item.tone-ok { background: var(--accent-soft); color: var(--accent-ink); }
+.report-rail-item.tone-info { background: var(--info-soft); color: var(--info-ink); }
+.report-rail-item.tone-accent { background: var(--accent-soft); color: var(--accent); }
+.report-rail-item:hover { filter: brightness(0.96); }
+.report-rail-item.is-active { box-shadow: 0 0 0 2px var(--accent); }
+@media (max-width: 760px) { .report-rail { display: none; } }
