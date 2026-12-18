@@ -652,3 +652,5 @@
 .lib-btn:focus-visible, .lib-chips button:focus-visible, .lib-archived:focus-visible, .lib-view button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lib-drawer-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
 @media (max-width: 720px) { .lib-inner { padding: 16px; } .lib-search input { width: 130px; } .lib-card.is-row { grid-template-columns: 1fr; grid-template-areas: "top" "title" "summary" "meta" "status"; } }
+.lib-bar .uz-ptabs { margin-bottom: 0; }
+.uz-ptab.is-on .lib-count { background: rgba(255,255,255,0.22); color: inherit; }
