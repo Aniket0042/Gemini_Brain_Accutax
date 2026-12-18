@@ -544,3 +544,8 @@
 .glance-doc-amount { flex: none; color: var(--ink); white-space: nowrap; }
 
 .glance-ev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* In a running chat the hint, token use and disclaimer line up with the composer box, not the full column */
+.intro-composer.is-chat .intro-composer-foot,
+.intro-composer.is-chat .ai-disclaimer { width: 100%; max-width: var(--chat-width); margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.intro-composer.is-chat .intro-composer-foot { padding-left: 4px; padding-right: 4px; }
