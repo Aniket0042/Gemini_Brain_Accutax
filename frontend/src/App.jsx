@@ -2317,7 +2317,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           usage={usage}
           onOpenUsage={() => setPage('usage')}
           botsUnreadCount={botInbox.unread_count || 0}
-          showOrganizations={page !== 'chat'}
+          showOrganizations={false}
           incognitoSlot={page === 'chat' && (!hasStartedChat || incognito) ? <IncognitoToggle on={incognito} onToggle={toggleIncognito} /> : null}
         />
         )}
