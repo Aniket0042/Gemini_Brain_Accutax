@@ -1,5 +1,5 @@
 import React from 'react';
-import { PanelRightOpen, PanelRightClose, FileText, FileSpreadsheet, FileType, BarChart3, Sheet } from 'lucide-react';
+import { BookOpen, FileText, FileSpreadsheet, FileType, BarChart3, Sheet } from 'lucide-react';
 import { artifactKind } from './blocks/ReportActions';
 
 // One colour per format, from the theme tokens (teal family for the default).
@@ -37,24 +37,25 @@ export function sessionReports(conversation) {
 }
 
 /**
- * Thin strip on the right of a chat: a button that opens the report panel, then one icon per report made in this
- * chat. Also carries the button that brings back a collapsed "Books at a glance".
+ * Thin strip on the right of the chat, the one switch for the right-hand panel: "Books at a glance" on top, then
+ * one icon per report made in this chat. Each icon shows its panel, or hides it when it is already showing.
  */
-export const ReportRail = ({ reports, activeKey, panelOpen = false, onOpen, onTogglePanel, glanceButton }) => (
-  <aside className="report-rail" aria-label="Reports in this chat">
-    {glanceButton}
+export const ReportRail = ({ reports, activeKey, glanceOpen = false, onToggleGlance, onOpen, onClose }) => (
+  <aside className="report-rail" aria-label="Side panel">
+    <button type="button" className={`report-rail-btn${glanceOpen ? ' is-on' : ''}`} onClick={onToggleGlance}
+      aria-pressed={glanceOpen} aria-label={glanceOpen ? 'Hide books at a glance' : 'Show books at a glance'}
+      title={glanceOpen ? 'Hide books at a glance' : 'Books at a glance'}>
+      <BookOpen size={16} aria-hidden="true" />
+    </button>
     {reports.length > 0 && (
       <>
-        <button type="button" className={`report-rail-btn${panelOpen ? ' is-on' : ''}`} onClick={onTogglePanel}
-          aria-label={panelOpen ? 'Close report panel' : 'Open report panel'} title={panelOpen ? 'Close report panel' : 'Open report panel'}>
-          {panelOpen ? <PanelRightClose size={16} aria-hidden="true" /> : <PanelRightOpen size={16} aria-hidden="true" />}
-        </button>
         <span className="report-rail-sep" aria-hidden="true" />
         {reports.map((r) => {
           const { Icon, tone } = LOOK[r.kind];
           return (
             <button key={r.key} type="button" className={`report-rail-item tone-${tone}${r.key === activeKey ? ' is-active' : ''}`}
-              onClick={() => (r.key === activeKey ? onTogglePanel() : onOpen(r))} aria-label={`Open ${r.title}`} title={r.title}>
+              onClick={() => (r.key === activeKey ? onClose() : onOpen(r))} aria-pressed={r.key === activeKey}
+              aria-label={r.key === activeKey ? `Close ${r.title}` : `Open ${r.title}`} title={r.title}>
               <Icon size={14} aria-hidden="true" />
             </button>
           );
