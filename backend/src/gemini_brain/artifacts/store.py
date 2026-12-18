@@ -274,6 +274,28 @@ def list_for_user(user_id: int) -> List[Tuple[ArtifactRecord, Optional[Dict[str,
     return sorted(out, key=lambda x: x[0].created_at, reverse=True)
 
 
+def delete_for_user(artifact_ids: List[str], user_id: int, *, now: Optional[float] = None) -> int:
+    """Delete these files of this person for good: the file, its report data and its record (the audit log keeps a
+    "deleted" event). Ids of someone else are skipped. Returns how many were deleted."""
+    ts = now if now is not None else time.time()
+    done = 0
+    with _lock:
+        for artifact_id in artifact_ids:
+            rec = _records.get(artifact_id) or _load_meta(artifact_id)
+            if rec is None or int(rec.user_id) != int(user_id):
+                continue
+            for p in (Path(rec.path), _spec_path(artifact_id), _meta_path(artifact_id)):
+                try:
+                    os.remove(p)
+                except FileNotFoundError:
+                    pass
+            _records.pop(artifact_id, None)
+            record_event(artifact_id, "deleted", user_id=rec.user_id, organization_id=rec.organization_id, now=ts,
+                         detail={"by": "owner"})
+            done += 1
+    return done
+
+
 def read_content(rec: ArtifactRecord) -> bytes:
     return Path(rec.path).read_bytes()
 

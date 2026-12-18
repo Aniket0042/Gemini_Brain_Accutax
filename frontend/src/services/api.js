@@ -611,3 +611,14 @@ export const fetchLibraryReport = async (artifactId) => {
   }
   return response.json();
 };
+
+// Delete one library item for good: a report with all its files, or an attached file.
+export const deleteLibraryItem = async (key) => {
+  const response = await fetch(`/api/v1/library/items?key=${encodeURIComponent(key)}`, { method: 'DELETE', headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    let detail = '';
+    try { detail = (await response.json()).detail || ''; } catch { /* no body */ }
+    throw new Error(typeof detail === 'string' && detail ? detail : 'That item could not be deleted.');
+  }
+  return response.json();
+};
