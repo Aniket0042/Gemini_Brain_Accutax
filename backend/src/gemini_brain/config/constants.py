@@ -34,6 +34,11 @@ GEMMA4_31B_ID: str = "gemini-api/gemma-4-31b-it"
 GEMINI4_NEON_ID: str = "gemini-api/gemini-4-neon"
 GEMINI4_CARBON_ID: str = "gemini-api/gemini-4-carbon"
 GEMINI4_HYDROGEN_ID: str = "gemini-api/gemini-4-hydrogen"
+#: Open-weight models on Bedrock Mumbai (ap-south-1), tool check passed 2026-12-18. Kimi uses the India profile
+#: (served in ap-south-1/ap-south-2). GLM 5.4 is left out: only a "global." profile, and this account has no access.
+DEEPSEEK_V32_ID: str = "deepseek.v3.2"
+KIMI_K31_ID: str = "in.moonshotai.kimi-k3.1"
+QWEN3_235B_ID: str = "qwen.qwen3-235b-a22b-2507-v1:0"
 #: NVIDIA Nemotron 3 Super (120B total, 12B active) on Bedrock, called in BEDROCK_NEMOTRON_REGION (Frankfurt):
 #: a smaller model than Ultra, not the same one.
 NEMOTRON3_SUPER_ID: str = "nvidia.nemotron-super-3-120b"
@@ -60,6 +65,9 @@ MODEL_LABELS: tuple[tuple[str, str], ...] = (
     ("gemma-3-27b", "Gemma 3 27B"),
     ("nemotron-3-ultra", "Nemotron 3 Ultra"),
     ("nemotron-super-3", "Nemotron 3 Super"),
+    ("deepseek.v3.2", "DeepSeek V3.2"),
+    ("kimi-k3.1", "Kimi K3.1"),
+    ("qwen3-235b", "Qwen3 235B"),
     ("gemma", "Gemma"),
 )
 
