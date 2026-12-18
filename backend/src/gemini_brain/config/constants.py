@@ -34,6 +34,11 @@ GEMMA4_31B_ID: str = "gemini-api/gemma-4-31b-it"
 GEMINI4_NEON_ID: str = "gemini-api/gemini-4-neon"
 GEMINI4_CARBON_ID: str = "gemini-api/gemini-4-carbon"
 GEMINI4_HYDROGEN_ID: str = "gemini-api/gemini-4-hydrogen"
+#: Open-weight models on Bedrock Mumbai (ap-south-1), tool check passed 2026-12-18. Kimi uses the India profile
+#: (served in ap-south-1/ap-south-2). GLM 5.4 is left out: only a "global." profile, and this account has no access.
+DEEPSEEK_V32_ID: str = "deepseek.v3.2"
+KIMI_K31_ID: str = "in.moonshotai.kimi-k3.1"
+QWEN3_235B_ID: str = "qwen.qwen3-235b-a22b-2507-v1:0"
 #: NVIDIA Nemotron 3 Ultra (550B total, 55B active) through OpenRouter ("openrouter/" routes the call to
 #: reasoning/openai_compat_client.py). Paid variant: the ":free" one may log prompts.
 NEMOTRON3_ULTRA_ID: str = "openrouter/nvidia/nemotron-3-ultra-550b-a55b"
@@ -56,6 +61,9 @@ MODEL_LABELS: tuple[tuple[str, str], ...] = (
     ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
     ("gemma-3-27b", "Gemma 3 27B"),
     ("nemotron-3-ultra", "Nemotron 3 Ultra"),
+    ("deepseek.v3.2", "DeepSeek V3.2"),
+    ("kimi-k3.1", "Kimi K3.1"),
+    ("qwen3-235b", "Qwen3 235B"),
     ("gemma", "Gemma"),
 )
 

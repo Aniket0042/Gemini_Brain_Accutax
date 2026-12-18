@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from gemini_brain.config.constants import (
     GEMINI4_CARBON_ID, GEMINI4_HYDROGEN_ID, GEMINI4_NEON_ID, GEMMA3_27B_ID, GEMMA4_26B_ID, GEMMA4_31B_ID, HAIKU3_ID,
-    HAIKU45_ID, LUNA_ID, NEMOTRON3_ULTRA_ID, SONNET5_ID,
+    DEEPSEEK_V32_ID, HAIKU45_ID, KIMI_K31_ID, LUNA_ID, NEMOTRON3_ULTRA_ID, QWEN3_235B_ID, SONNET5_ID,
 )
 from gemini_brain.config.pricing import bedrock_price_for_model
 from gemini_brain.config.settings import settings
@@ -103,6 +103,16 @@ MODELS: Sequence[AgentModel] = (
     # OpenRouter, not Bedrock (ids "openrouter/...": reasoning/openai_compat_client.py). Open-weight reasoning model.
     AgentModel("nemotron-3-ultra", "Nemotron 3 Ultra", "Open model",
                "NVIDIA's largest open model; low cost, for trying out against the Claude models.", NEMOTRON3_ULTRA_ID,
+               cache=False),
+    # Open-weight models on Bedrock Mumbai, added for testing (off until listed in AGENT_MODELS).
+    AgentModel("deepseek-v3.2", "DeepSeek V3.2", "Open model",
+               "DeepSeek's open model on AWS Mumbai; for trying out against the Claude models.", DEEPSEEK_V32_ID,
+               cache=False),
+    AgentModel("kimi-k3.1", "Kimi K3.1", "Open model",
+               "Moonshot's open model on AWS (India profile); for trying out against the Claude models.", KIMI_K31_ID,
+               cache=False),
+    AgentModel("qwen3-235b", "Qwen3 235B", "Open model",
+               "Alibaba's open model on AWS Mumbai; for trying out against the Claude models.", QWEN3_235B_ID,
                cache=False),
 )
 DEFAULT_KEY = "sonnet-5"
