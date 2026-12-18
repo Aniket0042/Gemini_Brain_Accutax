@@ -255,6 +255,25 @@ def list_for_session(user_id: int, session_id: Optional[str], *, now: Optional[f
     return sorted(out, key=lambda r: r.created_at, reverse=True)
 
 
+def list_for_user(user_id: int) -> List[Tuple[ArtifactRecord, Optional[Dict[str, Any]]]]:
+    """Every file this person was given (live or expired), with the report spec it came from when still kept,
+    newest first. For the library page; downloads still go through get()."""
+    out: List[Tuple[ArtifactRecord, Optional[Dict[str, Any]]]] = []
+    for path in _dir().glob(f"*{_META_SUFFIX}"):
+        rec = _load_meta(path.name[: -len(_META_SUFFIX)])
+        if rec is None or int(rec.user_id) != int(user_id):
+            continue
+        spec = None
+        try:
+            spec = json.loads(_spec_path(rec.id).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            pass
+        except Exception as e:  # noqa: BLE001 - listed without its summary
+            logger.warning("Unreadable artifact spec %s: %s", rec.id, e)
+        out.append((rec, spec))
+    return sorted(out, key=lambda x: x[0].created_at, reverse=True)
+
+
 def read_content(rec: ArtifactRecord) -> bytes:
     return Path(rec.path).read_bytes()
 

@@ -464,6 +464,11 @@ def delete_for_session(session_id: str, *, now: Optional[float] = None) -> int:
     return sum(1 for i in ids if delete(i, reason="thread_deleted", now=now))
 
 
+def list_for_user(user_id: int) -> List[UploadRecord]:
+    """Every file this person attached in chat, newest first (for the library page)."""
+    return sorted((r for r in _all() if int(r.user_id) == int(user_id)), key=lambda r: r.created_at, reverse=True)
+
+
 def list_for_session(session_id: str) -> List[UploadRecord]:
     return sorted((r for r in _all() if r.session_id == str(session_id)), key=lambda r: r.created_at)
 

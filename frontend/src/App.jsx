@@ -12,7 +12,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus, fetchFileStatus, fetchGlance, fetchMyUsage } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus, fetchFileStatus, fetchGlance, fetchMyUsage, fetchLibrary } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -21,6 +21,7 @@ import { UsageModal } from './components/UsageModal';
 import { worstOwner, CreditStrip, leftTodayText } from './components/UsageMeter';
 import { BotsMenu } from './components/BotsMenu';
 import { IncognitoToggle } from './components/IncognitoToggle';
+import { LibraryPage } from './components/LibraryPage';
 import { ReportRail, sessionReports } from './components/ReportRail';
 import { GlancePanel } from './components/GlancePanel';
 import { TokenUse } from './components/TokenUse';
@@ -1568,6 +1569,14 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   }, [currentUser?.authenticated, scopeKey]);
   useEffect(() => loadGlance(false), [loadGlance]);
   const glanceList = useMemo(() => glanceRows(glance, botInbox), [glance, botInbox]);
+  // How many items the "AI Artifacts" library holds (top bar badge); refreshed after each answer and on leaving it.
+  const [libraryCount, setLibraryCount] = useState(0);
+  useEffect(() => {
+    if (!currentUser?.authenticated || isLoading) return;
+    let cancelled = false;
+    fetchLibrary().then((d) => { if (!cancelled) setLibraryCount(d?.counts?.all || 0); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [currentUser?.authenticated, isLoading, page === 'library']);
   // The panel stays beside the chat (home and running chat) until a report or file opens, which takes its place.
   // It can be collapsed to a thin rail; the choice is remembered on this device.
   const [glanceCollapsed, setGlanceCollapsed] = useState(() => {
@@ -2189,12 +2198,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       usagePage={page === 'usage'}
       showUsage={!!usage}
       usage={usage}
-      artifactCount={canvasArtifacts.length}
-      onOpenArtifacts={() => {
-        if (!canvasArtifact && !canvasSpec && canvasArtifacts.length) setCanvasArtifact(canvasArtifacts[canvasArtifacts.length - 1]);
-        setPage('chat');
-        setCanvasOpen(true);
-      }}
+      artifactCount={libraryCount}
+      artifactsPage={page === 'library'}
+      onOpenArtifacts={() => setPage('library')}
     />
     <div className="app-layout">
       {/* Left Sidebar */}
@@ -2253,7 +2259,17 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         {page !== 'chat' ? (
           <div className="main-stage">
             <div style={styles.chatScrollArea}>
-              {page === 'usage' && usage ? (
+              {page === 'library' ? (
+                <LibraryPage
+                  onBack={() => setPage('chat')}
+                  onOpenChat={(it) => {
+                    const entry = chatHistory.find((e) => e.sessionId === it.session_id);
+                    if (entry) handleSelectHistory(entry.id);
+                    else setPage('chat');
+                  }}
+                  onOpenInbox={handleOpenBotInbox}
+                />
+              ) : page === 'usage' && usage ? (
                 <UsageModal
                   asPage
                   token={currentUser?.authenticated || ''}
