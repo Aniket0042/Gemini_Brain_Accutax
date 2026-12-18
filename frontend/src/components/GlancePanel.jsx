@@ -5,9 +5,15 @@ import { money } from './glance';
 
 const ICONS = { cash: Wallet, ar: FileWarning, ap: Receipt, vat: Landmark, bots: Bot, reconcile: ArrowRightLeft };
 
-const cell = (col, row) => {
+// Amounts in the table without the currency (it is in the column heading when all rows share one).
+const plain = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
+};
+const cell = (col, row, currency) => {
   const v = row[col.key];
-  return col.key === 'amount' ? money(v, row.currency) : v;
+  if (col.key !== 'amount') return v;
+  return currency ? plain(v) : money(v, row.currency);
 };
 
 /** "Behind this answer": the records under one figure, with a button that asks the AI about it. */
@@ -40,11 +46,11 @@ const Evidence = ({ row, orgIds, onBack, onAsk }) => {
         <div className="glance-table-wrap">
           <table className="glance-table">
             <thead>
-              <tr>{data.columns.map((c) => <th key={c.key} scope="col" className={c.align === 'right' ? 'is-right' : ''}>{c.label}</th>)}</tr>
+              <tr>{data.columns.map((c) => <th key={c.key} scope="col" className={c.align === 'right' ? 'is-right' : ''}>{c.key === 'amount' && data.currency ? `${c.label} (${data.currency})` : c.label}</th>)}</tr>
             </thead>
             <tbody>
               {data.rows.map((r, i) => (
-                <tr key={i}>{data.columns.map((c) => <td key={c.key} className={c.align === 'right' ? 'is-right' : ''}>{cell(c, r)}</td>)}</tr>
+                <tr key={i}>{data.columns.map((c) => <td key={c.key} className={`${c.align === 'right' ? 'is-right' : ''} col-${c.key}`}>{cell(c, r, data.currency)}</td>)}</tr>
               ))}
             </tbody>
           </table>
