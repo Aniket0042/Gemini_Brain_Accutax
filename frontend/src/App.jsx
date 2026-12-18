@@ -18,7 +18,7 @@ import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
 import { dismissedKeys } from './services/findings';
 import { UsageModal } from './components/UsageModal';
-import { worstOwner, CreditStrip, creditsLeftToday } from './components/UsageMeter';
+import { worstOwner, CreditStrip, leftTodayText } from './components/UsageMeter';
 import { BotsMenu } from './components/BotsMenu';
 import { IncognitoToggle } from './components/IncognitoToggle';
 import { GlancePanel } from './components/GlancePanel';
@@ -2143,7 +2143,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       {intro ? (
         <div className="intro-composer-foot">
           <p className="intro-composer-hint">
-            {creditsLeftToday(usage) != null && <>{Math.round(creditsLeftToday(usage)).toLocaleString()} credits left today · </>}
+            {leftTodayText(usage) && <>{leftTodayText(usage)} · </>}
             Enter to send · Shift + Enter for new line
           </p>
           <TokenUse chat={chatTokens} month={monthTokens} contextWindow={latestContextWindow} />

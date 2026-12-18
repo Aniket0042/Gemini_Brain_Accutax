@@ -82,6 +82,18 @@ export const creditsLeftToday = (usage) => {
   return Math.max(0, Number(o.user.daily_cap) - Number(o.user.used_today || 0));
 };
 
+/** The footer line's words: "34 of 50 questions left today", "No daily limit", or '' when nothing is known. */
+export const leftTodayText = (usage, typical = 20) => {
+  if (!usage) return '';
+  const left = creditsLeftToday(usage);
+  if (left == null) return 'No daily limit';
+  const cap = (usage.owners || []).filter((o) => o.user && o.user.daily_cap != null)
+    .reduce((m, o) => Math.min(m, Number(o.user.daily_cap)), Infinity);
+  const total = Math.max(1, Math.round(cap / typical));
+  const leftQ = Math.min(total, Math.max(0, Math.floor(left / typical)));
+  return `${leftQ} of ${total} questions left today`;
+};
+
 const fmt = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
 
 // The person's own AI for today, at the right of the row above the chat box: used / left / daily limit, in credits.
