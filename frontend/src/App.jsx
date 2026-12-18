@@ -30,7 +30,7 @@ import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
 import { chipsFromBlocks, kindGroup } from './services/attachments';
 import { clearUploadBlobs } from './services/uploadBlobs';
 import { FilePreviewPanel, ImageLightbox } from './components/FilePreview';
-import { Trash2, Bot, X, BookOpen } from 'lucide-react';
+import { Trash2, Bot, X } from 'lucide-react';
 import { isSessionId, newSessionId } from './services/sessionId';
 import { mergeServerSessions } from './services/historySync';
 import { dropCards } from './sensitive';
@@ -2132,7 +2132,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   };
   const activeReportKey = reports.find((r) => (r.artifact && r.artifact === canvasArtifact) || (r.spec && r.spec === canvasSpec))?.key;
   // The strip shows in a chat with reports (beside the report panel too), or to bring back a collapsed glance panel.
-  const railShown = page === 'chat' && !threadLoading && !showFilePreview && (reports.length > 0 || (glanceShown && glanceCollapsed));
+  // The strip is the switch for the right-hand panel; it shows on the chat screen (home and running chats).
+  const railShown = page === 'chat' && !threadLoading;
 
   // Tokens the answers in this chat used (input and output), from each answer's own token_usage.
   const chatTokens = conversation.reduce((acc, m) => {
@@ -2486,14 +2487,19 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           <ReportRail
             reports={reports}
             activeKey={showCanvas ? activeReportKey : null}
+            glanceOpen={glanceShown && !glanceCollapsed}
+            onToggleGlance={() => {
+              if (showCanvas || showFilePreview) {
+                // A report or file is in the panel: put the glance back in its place.
+                setCanvasOpen(false);
+                setPreviewFile(null);
+                if (glanceCollapsed) toggleGlance();
+              } else {
+                toggleGlance();
+              }
+            }}
             onOpen={openReport}
-            panelOpen={Boolean(showCanvas)}
-            onTogglePanel={() => (showCanvas ? setCanvasOpen(false) : openReport(reports.find((r) => r.key === activeReportKey) || reports[reports.length - 1]))}
-            glanceButton={glanceShown && glanceCollapsed ? (
-              <button type="button" className="report-rail-btn" onClick={toggleGlance} aria-label="Show books at a glance" title="Show books at a glance">
-                <BookOpen size={16} aria-hidden="true" />
-              </button>
-            ) : null}
+            onClose={() => setCanvasOpen(false)}
           />
         )}
         {lightboxFile && (

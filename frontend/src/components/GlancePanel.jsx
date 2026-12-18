@@ -35,11 +35,6 @@ const Evidence = ({ row, orgIds, onBack, onAsk, onCollapse }) => {
         <button type="button" className="glance-back" onClick={onBack}>
           <ArrowLeft size={14} aria-hidden="true" /> Books at a glance
         </button>
-        {onCollapse && (
-          <button type="button" className="glance-refresh" onClick={onCollapse} aria-label="Hide books at a glance" title="Hide books at a glance">
-            <PanelRightClose size={15} aria-hidden="true" />
-          </button>
-        )}
       </div>
       <div>
         <p className="glance-ev-kicker">Behind this answer</p>
@@ -113,11 +108,6 @@ export const GlancePanel = ({ rows, loading, failed, orgIds = [], onAsk, onOpenI
           <button type="button" className="glance-refresh" onClick={onRefresh} aria-label="Refresh figures" title="Refresh figures">
             <RefreshCw size={14} aria-hidden="true" />
           </button>
-          {onToggleCollapsed && (
-            <button type="button" className="glance-refresh" onClick={onToggleCollapsed} aria-label="Hide books at a glance" title="Hide books at a glance">
-              <PanelRightClose size={15} aria-hidden="true" />
-            </button>
-          )}
         </span>
       </div>
       {loading && !rows.length ? (
