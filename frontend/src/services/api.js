@@ -570,3 +570,16 @@ export const fetchGlance = async (orgIds = [], { refresh = false } = {}) => {
     return null;
   }
 };
+
+// The records behind one figure of the chat home ("Behind this answer"). Throws with the server's words on failure.
+export const fetchGlanceDetail = async (kind, orgIds = []) => {
+  const qs = new URLSearchParams({ kind });
+  orgIds.map(Number).filter(Number.isFinite).forEach((id) => qs.append('organization_ids', String(id)));
+  const response = await fetch(`/api/v1/glance/detail?${qs}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    let detail = '';
+    try { detail = (await response.json()).detail || ''; } catch { /* no body */ }
+    throw new Error(detail || 'The records could not be loaded just now.');
+  }
+  return response.json();
+};

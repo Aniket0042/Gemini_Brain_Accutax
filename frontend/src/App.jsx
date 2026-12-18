@@ -2430,6 +2430,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             rows={glanceList}
             loading={glanceState === 'loading'}
             failed={glanceState === 'failed'}
+            orgIds={scopeOrgIds}
             onAsk={handleSubmitQuery}
             onOpenInbox={handleOpenBotInbox}
             onRefresh={() => loadGlance(true)}
