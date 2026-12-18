@@ -27,19 +27,19 @@ export function glanceRows(glance, inbox) {
   const cash = glance?.cash;
   if (cash && !cash.mixed_currencies && cash.cash != null) {
     const n = cash.organizations?.length || 0;
-    rows.push({ key: 'cash', label: 'Cash in bank', value: money(cash.cash, cash.currency),
+    rows.push({ key: 'cash', kind: 'cash', label: 'Cash in bank', value: money(cash.cash, cash.currency),
       sub: n > 1 ? `${n} organizations` : 'Cash and bank accounts', tone: 'ok',
       prompt: 'What is our current cash and bank balance across all accounts?',
       suggest: 'What is my cash and bank balance today?' });
   }
   if (cash && !cash.mixed_currencies && Number(cash.overdue_receivables) > 0) {
-    rows.push({ key: 'ar', label: 'Overdue invoices', value: money(cash.overdue_receivables, cash.currency),
+    rows.push({ key: 'ar', kind: 'ar', label: 'Overdue invoices', value: money(cash.overdue_receivables, cash.currency),
       sub: 'Customers past due', tone: 'warn',
       prompt: 'Show me a full invoice aging report with overdue amounts, days outstanding, and recommended follow-up actions.',
       suggest: 'Which customers are overdue, and how much do they owe?' });
   }
   if (cash && !cash.mixed_currencies && Number(cash.overdue_payables) > 0) {
-    rows.push({ key: 'ap', label: 'Overdue bills', value: money(cash.overdue_payables, cash.currency),
+    rows.push({ key: 'ap', kind: 'ap', label: 'Overdue bills', value: money(cash.overdue_payables, cash.currency),
       sub: 'Suppliers past due', tone: 'warn',
       prompt: 'Which supplier bills are overdue, who are they owed to, and what is still outstanding?',
       suggest: 'Which supplier bills are overdue?' });
@@ -47,12 +47,19 @@ export function glanceRows(glance, inbox) {
   const vat = glance?.vat;
   if (vat && vat.net_vat_payable != null) {
     const net = Number(vat.net_vat_payable);
-    rows.push({ key: 'vat', label: net >= 0 ? 'VAT payable, last period' : 'VAT refundable, last period',
+    rows.push({ key: 'vat', kind: 'vat', label: net >= 0 ? 'VAT payable, last period' : 'VAT refundable, last period',
       value: money(Math.abs(net), cash?.currency || 'AED'),
       sub: [periodWords(vat.period), vat.due_date ? `due ${shortDay(vat.due_date)}` : ''].filter(Boolean).join(' · '),
       tone: net > 0 && vat.days_to_due != null && vat.days_to_due <= 14 ? 'danger' : 'info',
       prompt: 'Check my VAT position for the last return period: amounts owed, the due date, and a filing summary.',
       suggest: 'How does my VAT look for the last period?' });
+  }
+  const rec = glance?.reconcile;
+  if (rec && rec.count > 0) {
+    rows.push({ key: 'reconcile', kind: 'reconcile', label: 'To reconcile', value: rec.count.toLocaleString(),
+      sub: rec.bank || (rec.accounts > 1 ? `${rec.accounts} bank accounts` : 'Bank transactions to categorize'), tone: 'warn',
+      prompt: 'Which bank transactions are not categorized or booked yet, and what do they add up to?',
+      suggest: 'Which bank transactions still need categorizing?' });
   }
   const open = openCount(inbox);
   if (inbox?.bots_count || open) {

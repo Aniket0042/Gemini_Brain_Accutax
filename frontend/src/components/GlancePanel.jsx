@@ -1,42 +1,105 @@
-import React from 'react';
-import { Wallet, FileWarning, Receipt, Landmark, Bot, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Wallet, FileWarning, Receipt, Landmark, Bot, RefreshCw, ArrowLeft, ChevronRight, ArrowRightLeft } from 'lucide-react';
+import { fetchGlanceDetail } from '../services/api';
+import { money } from './glance';
 
-const ICONS = { cash: Wallet, ar: FileWarning, ap: Receipt, vat: Landmark, bots: Bot };
+const ICONS = { cash: Wallet, ar: FileWarning, ap: Receipt, vat: Landmark, bots: Bot, reconcile: ArrowRightLeft };
 
-/** Right-hand "Books at a glance" panel on the chat home. Each row asks about itself, or opens the bots inbox. */
-export const GlancePanel = ({ rows, loading, failed, onAsk, onOpenInbox, onRefresh }) => (
-  <aside className="glance-panel" aria-label="Books at a glance">
-    <div className="glance-head">
-      <h2>Books at a glance</h2>
-      <button type="button" className="glance-refresh" onClick={onRefresh} aria-label="Refresh figures" title="Refresh figures">
-        <RefreshCw size={14} aria-hidden="true" />
+const cell = (col, row) => {
+  const v = row[col.key];
+  return col.key === 'amount' ? money(v, row.currency) : v;
+};
+
+/** "Behind this answer": the records under one figure, with a button that asks the AI about it. */
+const Evidence = ({ row, orgIds, onBack, onAsk }) => {
+  const [state, setState] = useState({ loading: true, data: null, error: '' });
+  useEffect(() => {
+    let cancelled = false;
+    setState({ loading: true, data: null, error: '' });
+    fetchGlanceDetail(row.kind, orgIds)
+      .then((data) => { if (!cancelled) setState({ loading: false, data, error: '' }); })
+      .catch((e) => { if (!cancelled) setState({ loading: false, data: null, error: e.message }); });
+    return () => { cancelled = true; };
+  }, [row.kind, orgIds.join(',')]);
+  const { loading, data, error } = state;
+  const totalText = data?.total == null ? null : data.total_is_count ? Number(data.total).toLocaleString() : money(data.total, data.currency);
+  return (
+    <div className="glance-evidence">
+      <button type="button" className="glance-back" onClick={onBack}>
+        <ArrowLeft size={14} aria-hidden="true" /> Books at a glance
       </button>
+      <div>
+        <p className="glance-ev-kicker">Behind this answer</p>
+        <h2 className="glance-ev-title">{row.label}</h2>
+        <p className="glance-ev-amount">{row.value}</p>
+      </div>
+      {loading && <div className="glance-skeleton" aria-busy="true" style={{ height: 120 }} />}
+      {error && <p className="glance-empty" role="alert">{error}</p>}
+      {data && !data.rows.length && <p className="glance-empty">No records behind this figure.</p>}
+      {data && data.rows.length > 0 && (
+        <div className="glance-table-wrap">
+          <table className="glance-table">
+            <thead>
+              <tr>{data.columns.map((c) => <th key={c.key} scope="col" className={c.align === 'right' ? 'is-right' : ''}>{c.label}</th>)}</tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r, i) => (
+                <tr key={i}>{data.columns.map((c) => <td key={c.key} className={c.align === 'right' ? 'is-right' : ''}>{cell(c, r)}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data?.truncated && <p className="glance-foot" style={{ paddingTop: 0 }}>Showing the first {data.rows.length} records.</p>}
+      {data && totalText != null && data.rows.length > 0 && (
+        <p className="glance-total"><span>{data.total_label}</span><b>{totalText}</b></p>
+      )}
+      {data?.note && <p className="glance-foot" style={{ paddingTop: 0 }}>{data.note}</p>}
+      <button type="button" className="glance-ask" onClick={() => onAsk(row.prompt)}>Ask about this</button>
     </div>
-    {loading && !rows.length ? (
-      <ul className="glance-list" aria-busy="true">
-        {[0, 1, 2, 3].map((i) => <li key={i} className="glance-skeleton" />)}
-      </ul>
-    ) : !rows.length ? (
-      <p className="glance-empty">{failed ? 'The figures could not be loaded just now.' : 'No figures for this selection yet.'}</p>
-    ) : (
-      <ul className="glance-list">
-        {rows.map((r) => {
-          const Icon = ICONS[r.key] || Wallet;
-          return (
-            <li key={r.key}>
-              <button type="button" className={`glance-row tone-${r.tone}`} onClick={() => (r.openInbox ? onOpenInbox() : onAsk(r.prompt))}>
-                <span className="glance-icon" aria-hidden="true"><Icon size={16} /></span>
-                <span className="glance-text">
-                  <span className="glance-label">{r.label}</span>
-                  <span className="glance-value">{r.value}</span>
-                  {r.sub && <span className="glance-sub">{r.sub}</span>}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    )}
-    <p className="glance-foot">Figures come from your books and update as they change. Click one to ask about it.</p>
-  </aside>
-);
+  );
+};
+
+/** Right-hand "Books at a glance" panel on the chat home. A row opens the records behind it; the bots row opens the inbox. */
+export const GlancePanel = ({ rows, loading, failed, orgIds = [], onAsk, onOpenInbox, onRefresh }) => {
+  const [openKey, setOpenKey] = useState(null);
+  const open = rows.find((r) => r.key === openKey && r.kind);
+  if (open) return <aside className="glance-panel" aria-label="Books at a glance"><Evidence row={open} orgIds={orgIds} onBack={() => setOpenKey(null)} onAsk={onAsk} /></aside>;
+  return (
+    <aside className="glance-panel" aria-label="Books at a glance">
+      <div className="glance-head">
+        <h2>Books at a glance</h2>
+        <button type="button" className="glance-refresh" onClick={onRefresh} aria-label="Refresh figures" title="Refresh figures">
+          <RefreshCw size={14} aria-hidden="true" />
+        </button>
+      </div>
+      {loading && !rows.length ? (
+        <ul className="glance-list" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => <li key={i} className="glance-skeleton" />)}
+        </ul>
+      ) : !rows.length ? (
+        <p className="glance-empty">{failed ? 'The figures could not be loaded just now.' : 'No figures for this selection yet.'}</p>
+      ) : (
+        <ul className="glance-list">
+          {rows.map((r) => {
+            const Icon = ICONS[r.key] || Wallet;
+            return (
+              <li key={r.key}>
+                <button type="button" className={`glance-row tone-${r.tone}`} onClick={() => (r.openInbox ? onOpenInbox() : setOpenKey(r.key))}>
+                  <span className="glance-icon" aria-hidden="true"><Icon size={16} /></span>
+                  <span className="glance-text">
+                    <span className="glance-label">{r.label}</span>
+                    <span className="glance-value">{r.value}</span>
+                    {r.sub && <span className="glance-sub">{r.sub}</span>}
+                  </span>
+                  <ChevronRight size={14} className="glance-chev" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="glance-foot">Figures come from your books and update as they change. Click one to see the records behind it.</p>
+    </aside>
+  );
+};
