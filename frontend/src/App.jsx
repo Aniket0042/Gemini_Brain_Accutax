@@ -2217,6 +2217,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       <div className={`main-content${showCanvas || showFilePreview ? ' has-canvas' : ''}${glanceShown ? (glanceCollapsed ? ' has-glance is-collapsed' : ' has-glance') : ''}`}>
         <div className="chat-column">
         <Header
+          onCycleTheme={cycleTheme}
           sessionTitle={sessionTitle}
           onNewSession={handleClearConversation}
           onToggleSidebar={() => setSidebarCollapsed(prev => !prev)}
