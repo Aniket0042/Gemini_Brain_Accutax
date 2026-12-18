@@ -44,6 +44,11 @@ BEDROCK_MODEL_PRICING: dict[str, dict[str, float]] = {
     "gemini-4-hydrogen": {"input": 1.50, "output":  7.50},
     "gemma-4":           {"input": 1.50, "output":  7.50},
     # OpenRouter list price (openrouter.ai/api/v1/models), checked 2026-12-15.
+    # DeepSeek V3.2: AWS pricing page snapshot for the Mumbai group of regions (2026-12-18). Kimi K3.1 and Qwen3 235B:
+    # Bedrock price NOT confirmed, OpenRouter list price used as an estimate.
+    "deepseek.v3":       {"input": 0.74, "output": 2.22},
+    "kimi-k3.1":         {"input": 0.207, "output": 8.10},
+    "qwen3-235b":        {"input": 0.09, "output": 0.55},
     # Bedrock's own price for Super is not confirmed; this is OpenRouter's list price for the same model.
     "nemotron-super-3":  {"input": 0.075, "output": 0.40},
     "nemotron-3-ultra-550b-a55b:free": {"input": 0.0, "output": 0.0},   # before the paid entry: first match wins
