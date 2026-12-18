@@ -17,7 +17,7 @@ const cell = (col, row, currency) => {
 };
 
 /** "Behind this answer": the records under one figure, with a button that asks the AI about it. */
-const Evidence = ({ row, orgIds, onBack, onAsk }) => {
+const Evidence = ({ row, orgIds, onBack, onAsk, onCollapse }) => {
   const [state, setState] = useState({ loading: true, data: null, error: '' });
   useEffect(() => {
     let cancelled = false;
@@ -31,9 +31,16 @@ const Evidence = ({ row, orgIds, onBack, onAsk }) => {
   const totalText = data?.total == null ? null : data.total_is_count ? Number(data.total).toLocaleString() : money(data.total, data.currency);
   return (
     <div className="glance-evidence">
-      <button type="button" className="glance-back" onClick={onBack}>
-        <ArrowLeft size={14} aria-hidden="true" /> Books at a glance
-      </button>
+      <div className="glance-ev-top">
+        <button type="button" className="glance-back" onClick={onBack}>
+          <ArrowLeft size={14} aria-hidden="true" /> Books at a glance
+        </button>
+        {onCollapse && (
+          <button type="button" className="glance-refresh" onClick={onCollapse} aria-label="Hide books at a glance" title="Hide books at a glance">
+            <PanelRightClose size={15} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <div>
         <p className="glance-ev-kicker">Behind this answer</p>
         <h2 className="glance-ev-title">{row.label}</h2>
@@ -97,7 +104,7 @@ export const GlancePanel = ({ rows, loading, failed, orgIds = [], onAsk, onOpenI
     );
   }
   const open = rows.find((r) => r.key === openKey && r.kind);
-  if (open) return <aside className="glance-panel" aria-label="Books at a glance"><Evidence row={open} orgIds={orgIds} onBack={() => setOpenKey(null)} onAsk={onAsk} /></aside>;
+  if (open) return <aside className="glance-panel" aria-label="Books at a glance"><Evidence row={open} orgIds={orgIds} onBack={() => setOpenKey(null)} onAsk={onAsk} onCollapse={onToggleCollapsed} /></aside>;
   return (
     <aside className="glance-panel" aria-label="Books at a glance">
       <div className="glance-head">

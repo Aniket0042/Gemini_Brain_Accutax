@@ -542,3 +542,5 @@
 .glance-doc-party { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 .glance-doc-meta { color: var(--ink-faint); font-size: 11px; }
 .glance-doc-amount { flex: none; color: var(--ink); white-space: nowrap; }
+
+.glance-ev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
