@@ -69,7 +69,7 @@
   --text-xl: 1.125rem;    /* 18px */
   --text-lg: 0.9375rem;   /* 15px — in-answer section headers */
   --text-body: 0.875rem;  /* 14px — message text */
-  --text-ui: 0.8125rem;   /* 13px — sidebar, buttons, labels */
+  --text-ui: 0.875rem;    /* 14px — sidebar, buttons, labels (matches the design) */
   --text-sm: 0.75rem;     /* 12px — meta, secondary UI */
   --text-xs: 0.6875rem;   /* 11px — timestamps, footnotes */
 

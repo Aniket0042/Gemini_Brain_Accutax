@@ -742,7 +742,7 @@ const styles = {
     margin: '6px 8px 10px',
   },
   recentHeading: {
-    fontSize: '0.95rem',
+    fontSize: '0.875rem',
     fontWeight: 500,
     color: 'var(--ink)',
     margin: 0,
