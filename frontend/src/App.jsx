@@ -1631,7 +1631,12 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     if (!token || isLoading) return undefined;
     let cancelled = false;
     fetchMyUsage(token).then((d) => {
-      if (!cancelled && d?.totals) setMonthTokens({ input: d.totals.input_tokens || 0, output: d.totals.output_tokens || 0 });
+      if (!cancelled && d?.totals) {
+        setMonthTokens({
+          input: d.totals.input_tokens || 0, output: d.totals.output_tokens || 0,
+          today: d.today ? { input: d.today.input_tokens || 0, output: d.today.output_tokens || 0 } : null,
+        });
+      }
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [currentUser?.authenticated, isLoading]);

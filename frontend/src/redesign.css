@@ -274,7 +274,7 @@
 
 .intro-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4px 0; }
 .intro-composer-hint { margin: 0; min-width: 0; font-size: 12px; color: var(--ink-faint); }
-.intro-composer-foot > :last-child { position: static !important; transform: none !important; flex-shrink: 0; }
+.intro-composer-foot > :last-child:not(.tokuse) { position: static !important; transform: none !important; flex-shrink: 0; }
 @media (max-width: 760px) { .intro-composer-hint { display: none; } .intro-composer-foot { justify-content: flex-end; } }
 
 /* Incognito */
@@ -494,7 +494,14 @@
 .tokuse-btn svg { color: var(--accent-ink); flex: none; }
 .tokuse-btn b { color: var(--ink); font-weight: 600; }
 @media (max-width: 640px) { .tokuse-month { display: none; } }
-.tokuse-pop { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 40; width: 260px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-pop); font-size: 12px; color: var(--ink-soft); }
+.tokuse-pop { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 40; width: 280px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-pop); font-size: 12px; color: var(--ink-soft); }
+.tokuse-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tokuse-table th { padding: 0 0 6px; font-weight: 600; color: var(--ink-faint); text-align: right; }
+.tokuse-table td { padding: 6px 0; border-top: 1px solid var(--border); text-align: right; color: var(--ink-soft); }
+.tokuse-table th:first-child, .tokuse-table td:first-child { text-align: left; }
+.tokuse-table td:first-child { color: var(--ink); font-weight: 500; }
+.tokuse-table td:last-child { color: var(--ink); font-weight: 600; }
+.tokuse-note { margin: 2px 0 0; color: var(--ink-faint); line-height: 17px; }
 .tokuse-row { display: flex; justify-content: space-between; gap: 12px; color: var(--ink); }
 .tokuse-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tokuse-sub { display: flex; justify-content: space-between; margin-bottom: 4px; font-variant-numeric: tabular-nums; }

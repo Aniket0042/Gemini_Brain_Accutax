@@ -38,14 +38,20 @@ export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, context
       </button>
       {open && (
         <div className="tokuse-pop" role="dialog" aria-label="Token use">
-          <div className="tokuse-row"><span>This chat</span><b>{full(chatTotal)}</b></div>
-          <div className="tokuse-sub"><span>In {full(chat.input)}</span><span>Out {full(chat.output)}</span></div>
-          {month && (
-            <>
-              <div className="tokuse-row"><span>This month</span><b>{full(monthTotal)}</b></div>
-              <div className="tokuse-sub"><span>In {full(month.input)}</span><span>Out {full(month.output)}</span></div>
-            </>
-          )}
+          <table className="tokuse-table">
+            <thead><tr><th><span className="sr-only">Period</span></th><th>Input</th><th>Output</th><th>Total</th></tr></thead>
+            <tbody>
+              {[['This chat', chat], ['Today', month?.today], ['This month', month]].filter(([, v]) => v).map(([label, v]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td title={full(v.input)}>{fmt(v.input)}</td>
+                  <td title={full(v.output)}>{fmt(v.output)}</td>
+                  <td title={full(v.input + v.output)}>{fmt(v.input + v.output)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="tokuse-note">Estimated. Incognito chats count towards usage.</p>
           {pct != null && (
             <>
               <div className="tokuse-row"><span>Context window</span><b>{fmt(contextWindow.used)} / {fmt(contextWindow.limit)} ({pct}%)</b></div>

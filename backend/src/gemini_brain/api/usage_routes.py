@@ -131,6 +131,8 @@ def my_usage_page(current_user: CurrentUser = Depends(get_current_user)) -> Dict
     daily = _daily_30(store, me, p)
     return {"internal": internal, "enforce": limits.enforce_mode(), "timezone": settings.usage_timezone,
             "buckets": buckets, "totals": detail["totals"], "events": detail["events"],
+            # Today's tokens and questions (usage timezone), for the token popover under the chat box.
+            "today": store.user_events(me, p.day_start)["totals"],
             "typical_question_credits": TYPICAL_QUESTION_CREDITS, "daily": daily,
             "week": _week(daily, p)}
 
