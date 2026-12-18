@@ -19,7 +19,7 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from gemini_brain.api.auth import CurrentUser, get_current_user
@@ -99,6 +99,7 @@ def _uploads(user_id: int) -> List[Dict[str, Any]]:
             "title": r.filename,
             "summary": r.summary or "",
             "document_type": r.document_type or "",
+            "kind": r.kind,
             "problems": problems,
             "upload_id": r.id,
             "size_bytes": r.size_bytes,
@@ -236,3 +237,17 @@ def set_prefs(body: PrefsBody, current_user: CurrentUser = Depends(get_current_u
         tmp.write_text(json.dumps(prefs), encoding="utf-8")
         os.replace(tmp, path)
     return {"key": body.key, **(prefs.get(body.key) or {})}
+
+
+@router.get("/reports/{artifact_id}", summary="The report behind one library card, for its preview")
+def report_spec(artifact_id: str, current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
+    """The validated spec a report file was made from (kept after the file expires), for its owner only."""
+    from gemini_brain.artifacts import store
+
+    rec = store._load_meta(artifact_id)
+    if rec is None or int(rec.user_id) != int(current_user.user_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+    got = store.get_spec(artifact_id)
+    if not got:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This report is no longer kept.")
+    return got[1]

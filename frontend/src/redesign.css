@@ -654,3 +654,13 @@
 @media (max-width: 720px) { .lib-inner { padding: 16px; } .lib-search input { width: 130px; } .lib-card.is-row { grid-template-columns: 1fr; grid-template-areas: "top" "title" "summary" "meta" "status"; } }
 .lib-bar .uz-ptabs { margin-bottom: 0; }
 .uz-ptab.is-on .lib-count { background: rgba(255,255,255,0.22); color: inherit; }
+
+.lib-card-acts { position: relative; z-index: 1; display: inline-flex; gap: 2px; }
+.lib-viewer { height: 100%; display: flex; background: var(--surface); box-shadow: -8px 0 24px rgba(0,0,0,0.16); }
+.lib-viewer .answer-canvas { height: 100%; max-width: 100vw; }
+.lib-viewer-wait { position: relative; display: block; }
+/* The library is a page of its own: full width under the top bar, no chat sidebar or chat header. */
+.app-layout.is-library .sidebar { display: none; }
+.app-layout.is-library .main-stage { padding: 0; }
+.app-layout.is-library .main-stage > div { padding: 0 !important; -webkit-mask-image: none !important; mask-image: none !important; }
+.app-layout.is-library .lib-page { min-height: 100%; }

@@ -600,3 +600,14 @@ export const setLibraryPrefs = async (key, prefs) => {
   if (!response.ok) throw new Error('That change could not be saved.');
   return response.json();
 };
+
+// The report behind a library card (its validated spec), for the preview.
+export const fetchLibraryReport = async (artifactId) => {
+  const response = await fetch(`/api/v1/library/reports/${encodeURIComponent(artifactId)}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    let detail = '';
+    try { detail = (await response.json()).detail || ''; } catch { /* no body */ }
+    throw new Error(typeof detail === 'string' && detail ? detail : 'This report could not be opened.');
+  }
+  return response.json();
+};
