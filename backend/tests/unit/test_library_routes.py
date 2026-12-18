@@ -63,3 +63,36 @@ def test_one_failing_source_keeps_the_rest(monkeypatch, tmp_prefs):
     monkeypatch.setattr(lib, "_bots", boom)
     body = lib.build(1)
     assert body["errors"] == ["bots"] and len(body["items"]) == 1
+
+
+def test_rename_and_delete_report(monkeypatch, tmp_prefs, tmp_path):
+    from gemini_brain.artifacts import store
+    spec = {"title": "Quarterly P&L", "generated_at": "g1"}
+    deleted = []
+    monkeypatch.setattr(store, "list_for_user", lambda uid: [(Rec("a", "pdf"), spec), (Rec("b", "csv"), spec)])
+    monkeypatch.setattr(store, "delete_for_user", lambda ids, uid: deleted.extend(ids) or len(ids))
+    monkeypatch.setattr(lib, "_uploads", lambda uid: [])
+    monkeypatch.setattr(lib, "_bots", lambda uid: [])
+
+    class U:
+        user_id = 3
+    lib.set_prefs(lib.PrefsBody(key="report:a", title="  Board   pack Q4 "), U())
+    item = lib.build(3)["items"][0]
+    assert item["title"] == "Board pack Q4" and item["original_title"] == "Quarterly P&L"
+    lib.set_prefs(lib.PrefsBody(key="report:a", title=""), U())
+    assert lib.build(3)["items"][0]["title"] == "Quarterly P&L"
+    assert lib.delete_item("report:a", U()) == {"key": "report:a", "deleted": 2}
+    assert sorted(deleted) == ["a", "b"]
+    with pytest.raises(Exception):
+        lib.delete_item("finding:b:k", U())
+
+
+def test_delete_for_user_skips_other_people(tmp_path, monkeypatch):
+    from gemini_brain.artifacts import store
+    monkeypatch.setattr(store, "_root", tmp_path)
+    store.reset_for_tests()
+    mine = store.put(b"x", filename="a.pdf", mime="application/pdf", user_id=1, spec={"title": "t"})
+    theirs = store.put(b"y", filename="b.pdf", mime="application/pdf", user_id=2)
+    assert store.delete_for_user([mine.id, theirs.id], 1) == 1
+    assert store.get(mine.id) is None and store.get_spec(mine.id) is None
+    assert store.get(theirs.id) is not None

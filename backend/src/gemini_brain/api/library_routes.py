@@ -193,6 +193,9 @@ def build(user_id: int) -> Dict[str, Any]:
     prefs = _read_prefs(user_id)
     for it in items:
         p = prefs.get(it["key"]) or {}
+        if p.get("title"):
+            it["original_title"] = it["title"]
+            it["title"] = p["title"]
         it["pinned"] = bool(p.get("pinned"))
         it["archived"] = bool(p.get("archived"))
         it["needs_you"] = it["status"] in ("needs_decision", "needs_review", "failed")
@@ -217,6 +220,8 @@ class PrefsBody(BaseModel):
     key: str = Field(..., min_length=3, max_length=200)
     pinned: Optional[bool] = None
     archived: Optional[bool] = None
+    #: A name of the person's own for the item; "" goes back to the name it was made with.
+    title: Optional[str] = Field(None, max_length=120)
 
 
 @router.post("/prefs", summary="Pin or archive one library item")
@@ -229,6 +234,8 @@ def set_prefs(body: PrefsBody, current_user: CurrentUser = Depends(get_current_u
             p["pinned"] = body.pinned
         if body.archived is not None:
             p["archived"] = body.archived
+        if body.title is not None:
+            p["title"] = " ".join(body.title.split())
         prefs[body.key] = {k: v for k, v in p.items() if v}
         if not prefs[body.key]:
             prefs.pop(body.key)
@@ -251,3 +258,36 @@ def report_spec(artifact_id: str, current_user: CurrentUser = Depends(get_curren
     if not got:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This report is no longer kept.")
     return got[1]
+
+
+@router.delete("/items", summary="Delete one library item for good (a report and all its files, or an attached file)")
+def delete_item(key: str, current_user: CurrentUser = Depends(get_current_user)) -> Dict[str, Any]:
+    """`report:<id>` deletes every format made from that report; `file:<id>` deletes the attached file (it also leaves
+    its chat). Findings and digests belong to the bots and are dismissed there, not deleted here."""
+    uid = int(current_user.user_id)
+    kind, _, ident = key.partition(":")
+    if kind == "report":
+        from gemini_brain.artifacts import store
+
+        item = next((i for i in _reports(uid) if i["key"] == key), None)
+        if item is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+        deleted = store.delete_for_user([f["id"] for f in item["files"]], uid)
+    elif kind == "file":
+        from gemini_brain.uploads import store
+
+        rec = store.get(ident)
+        if rec is None or int(rec.user_id) != uid:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
+        deleted = int(store.delete(ident, user_id=uid, reason="deleted from library"))
+    else:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail="Only reports and attached files can be deleted here.")
+    with _prefs_lock:
+        prefs = _read_prefs(uid)
+        if prefs.pop(key, None) is not None:
+            path = _prefs_path(uid)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(prefs), encoding="utf-8")
+            os.replace(tmp, path)
+    return {"key": key, "deleted": deleted}

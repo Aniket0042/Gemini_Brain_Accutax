@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, Search, LayoutGrid, List, Archive, Pin, PinOff, X, FileText, BarChart3, AlertTriangle, Bot,
-  Paperclip, Download, MessageSquare, RefreshCw, ArchiveRestore, Sparkles, Info,
+  Paperclip, Download, MessageSquare, RefreshCw, ArchiveRestore, Sparkles, Info, MoreHorizontal, Columns2, Pencil, Trash2,
 } from 'lucide-react';
-import { fetchLibrary, setLibraryPrefs, fetchLibraryReport } from '../services/api';
+import { fetchLibrary, setLibraryPrefs, fetchLibraryReport, deleteLibraryItem } from '../services/api';
 import { AnswerCanvas } from './canvas/AnswerCanvas';
 import { FilePreviewPanel, ImageLightbox } from './FilePreview';
 import { kindGroup } from '../services/attachments';
@@ -67,7 +67,81 @@ const Badge = ({ it }) => {
   );
 };
 
-const Card = ({ it, list, onOpen, onDetails, onPin }) => {
+/** The card's "…" menu. Letters work while it is open: P pin, R rename, A archive, I details, Delete/Backspace delete. */
+const CardMenu = ({ it, onSplit, onPin, onRename, onArchive, onDetails, onDelete }) => {
+  const [open, setOpen] = useState(false);
+  const ref = React.useRef(null);
+  const canDelete = it.type === 'report' || it.type === 'analysis' || it.type === 'file';
+  const items = [
+    { key: 'split', label: it.type === 'finding' || it.type === 'digest' ? 'Open in Bots' : 'Open in split view', Icon: Columns2, run: onSplit },
+    { key: 'pin', label: it.pinned ? 'Unpin' : 'Pin to top', Icon: it.pinned ? PinOff : Pin, hint: 'P', run: onPin },
+    { key: 'rename', label: 'Rename', Icon: Pencil, hint: 'R', run: onRename },
+    { key: 'details', label: 'Details', Icon: Info, hint: 'I', run: onDetails },
+    { key: 'archive', label: it.archived ? 'Restore' : 'Archive', Icon: it.archived ? ArchiveRestore : Archive, hint: 'A', run: onArchive },
+    ...(canDelete ? [{ key: 'delete', label: 'Delete', Icon: Trash2, hint: 'Backspace', run: onDelete, danger: true }] : []),
+  ];
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const keys = (e) => {
+      if (e.key === 'Escape') { setOpen(false); return; }
+      const k = e.key.toLowerCase();
+      const hit = items.find((x) => (x.hint && x.hint.toLowerCase() === k) || (x.key === 'delete' && (k === 'backspace' || k === 'delete')));
+      if (hit) { e.preventDefault(); setOpen(false); hit.run(it); }
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', keys);
+    ref.current?.querySelector('[role="menuitem"]')?.focus();
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', keys); };
+  }, [open, it]);
+  return (
+    <span className="lib-menu" ref={ref}>
+      <button type="button" className={`lib-pin lib-dots${open ? ' is-on' : ''}`} aria-haspopup="menu" aria-expanded={open}
+        aria-label={`Options for ${it.title}`} title="Options" onClick={() => setOpen((o) => !o)}>
+        <MoreHorizontal size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="lib-menu-list" role="menu" aria-label={`Options for ${it.title}`}>
+          {items.map((x) => (
+            <React.Fragment key={x.key}>
+              {x.danger && <div className="lib-menu-sep" role="separator" />}
+              <button type="button" role="menuitem" className={`lib-menu-item${x.danger ? ' is-danger' : ''}`}
+                onClick={() => { setOpen(false); x.run(it); }}>
+                <x.Icon size={15} aria-hidden="true" /><span>{x.label}</span>{x.hint && <kbd>{x.hint}</kbd>}
+              </button>
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+};
+
+/** A small centred dialog: rename (with a field) or confirm a delete. */
+const Ask = ({ title, text, field, confirm, danger, busy, error, onCancel, onOk }) => {
+  const [value, setValue] = useState(field ?? '');
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onCancel(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+  return createPortal(
+    <div className="lib-drawer-wrap lib-ask-wrap" role="presentation" onClick={onCancel}>
+      <form className="lib-ask" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => { e.preventDefault(); onOk(value); }}>
+        <h2>{title}</h2>
+        {text && <p>{text}</p>}
+        {field != null && <input autoFocus value={value} maxLength={120} onChange={(e) => setValue(e.target.value)} aria-label="Name" />}
+        {error && <p className="lib-note" role="alert">{error}</p>}
+        <div className="lib-ask-actions">
+          <button type="button" className="lib-btn" onClick={onCancel}>Cancel</button>
+          <button type="submit" autoFocus={field == null} className={`lib-btn ${danger ? 'is-danger' : 'is-primary'}`} disabled={busy}>{busy ? 'Working…' : confirm}</button>
+        </div>
+      </form>
+    </div>, document.body);
+};
+
+const Card = ({ it, list, onOpen, menu }) => {
   const st = STATUS[it.status] || STATUS.ready;
   return (
     <article className={`lib-card${list ? ' is-row' : ''}`}>
@@ -75,13 +149,8 @@ const Card = ({ it, list, onOpen, onDetails, onPin }) => {
       <div className="lib-card-top">
         <Badge it={it} />
         <span className="lib-card-acts">
-          <button type="button" className="lib-pin" onClick={() => onDetails(it)} aria-label={`Details of ${it.title}`} title="Details">
-            <Info size={14} aria-hidden="true" />
-          </button>
-          <button type="button" className={`lib-pin${it.pinned ? ' is-on' : ''}`} onClick={() => onPin(it)}
-            aria-label={it.pinned ? 'Unpin' : 'Pin'} title={it.pinned ? 'Unpin' : 'Pin'}>
-            {it.pinned ? <PinOff size={14} aria-hidden="true" /> : <Pin size={14} aria-hidden="true" />}
-          </button>
+          {it.pinned && <Pin size={13} className="lib-pinned-mark" aria-label="Pinned" />}
+          {menu}
         </span>
       </div>
       <h3 className="lib-title">{it.title}</h3>
@@ -215,7 +284,7 @@ const Viewer = ({ it, onClose }) => {
 };
 
 /** "AI Artifacts": everything the AI made or found for this person, and the files they gave it. */
-export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
+export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox, onOpenSplit }) => {
   const [data, setData] = useState({ items: [], counts: {}, errors: [] });
   const [state, setState] = useState('loading');
   const [tab, setTab] = useState('all');
@@ -225,6 +294,7 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
   const [archived, setArchived] = useState(false);
   const [open, setOpen] = useState(null);
   const [viewing, setViewing] = useState(null);
+  const [ask, setAsk] = useState(null); // { kind: 'rename' | 'delete', it, busy, error }
 
   const load = useCallback(() => {
     setState('loading');
@@ -240,6 +310,31 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
   };
   const onPin = (it) => patch(it, { pinned: !it.pinned });
   // A card opens the artifact itself; findings and digests live in the Bots inbox.
+  // Split view: the item's chat on the left, the report or file beside it. Without its chat, the viewer here.
+  const split = (it) => {
+    if (it.type === 'finding' || it.type === 'digest') onOpenInbox();
+    else if (!it.session_id || !onOpenSplit(it)) setViewing(it);
+  };
+  const rename = async (it, title) => {
+    const clean = title.trim();
+    const back = clean === (it.original_title || it.title) ? '' : clean;
+    setAsk(null);
+    if (!clean && !it.original_title) return;
+    const next = { ...it, title: back ? clean : (it.original_title || it.title), original_title: back ? (it.original_title || it.title) : undefined };
+    setData((d) => ({ ...d, items: d.items.map((x) => (x.key === it.key ? next : x)) }));
+    try { await setLibraryPrefs(it.key, { title: back }); } catch { load(); }
+  };
+  const remove = async (it) => {
+    setAsk((a) => ({ ...a, busy: true, error: '' }));
+    try {
+      await deleteLibraryItem(it.key);
+      setData((d) => ({ ...d, items: d.items.filter((x) => x.key !== it.key) }));
+      if (open?.key === it.key) setOpen(null);
+      setAsk(null);
+    } catch (e) {
+      setAsk((a) => ({ ...a, busy: false, error: e.message }));
+    }
+  };
   const view = (it) => {
     if (it.type === 'finding' || it.type === 'digest') onOpenInbox();
     else setViewing(it);
@@ -260,7 +355,12 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
 
   const grid = (items) => (
     <div className={list ? 'lib-list' : 'lib-grid'}>
-      {items.map((it) => <Card key={it.key} it={it} list={list} onOpen={view} onDetails={setOpen} onPin={onPin} />)}
+      {items.map((it) => (
+        <Card key={it.key} it={it} list={list} onOpen={view} menu={(
+          <CardMenu it={it} onSplit={split} onPin={onPin} onDetails={setOpen} onArchive={onArchive}
+            onRename={(x) => setAsk({ kind: 'rename', it: x })} onDelete={(x) => setAsk({ kind: 'delete', it: x })} />
+        )} />
+      ))}
     </div>
   );
 
@@ -313,6 +413,17 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
         {state === 'ok' && pinned.length > 0 && <><h2 className="lib-sec-title">Pinned</h2>{grid(pinned)}</>}
         {state === 'ok' && rest.length > 0 && <>{pinned.length > 0 && <h2 className="lib-sec-title">Everything else</h2>}{grid(rest)}</>}
       </div>
+      {ask?.kind === 'rename' && (
+        <Ask title="Rename" field={ask.it.title} confirm="Save" onCancel={() => setAsk(null)} onOk={(v) => rename(ask.it, v)}
+          text={ask.it.original_title ? `Made as "${ask.it.original_title}". Leave empty to go back to it.` : ''} />
+      )}
+      {ask?.kind === 'delete' && (
+        <Ask title={`Delete "${ask.it.title}"?`} danger confirm="Delete" busy={ask.busy} error={ask.error}
+          text={ask.it.type === 'file'
+            ? 'The file is deleted for good and is no longer attached to its chat. This cannot be undone.'
+            : 'The report and all its files (PDF, Excel and others) are deleted for good. The chat answer stays, without its files. This cannot be undone.'}
+          onCancel={() => setAsk(null)} onOk={() => remove(ask.it)} />
+      )}
       {viewing && <Viewer it={viewing} onClose={() => setViewing(null)} />}
       {open && <Drawer it={open} onClose={() => setOpen(null)} onOpenChat={onOpenChat} onOpenInbox={onOpenInbox} onArchive={onArchive} onPin={onPin} />}
     </div>

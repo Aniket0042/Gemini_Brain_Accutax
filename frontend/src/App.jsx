@@ -2102,6 +2102,27 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     setCanvasArtifacts(r.artifacts);
     setCanvasOpen(true);
   };
+  // "Open in split view" from the library: the item's chat opens, then its report or file beside it once loaded.
+  const [pendingSplit, setPendingSplit] = useState(null);
+  const openSplit = (it) => {
+    const entry = chatHistory.find((e) => e.sessionId === it.session_id);
+    if (!entry) return false;
+    setPendingSplit(it);
+    handleSelectHistory(entry.id);
+    return true;
+  };
+  useEffect(() => {
+    if (!pendingSplit || page !== 'chat' || threadLoading) return;
+    const it = pendingSplit;
+    setPendingSplit(null);
+    if (it.type === 'file') {
+      handlePreviewFile({ id: it.upload_id, name: it.title, kind: it.kind, size: it.size_bytes });
+      return;
+    }
+    const ids = new Set((it.files || []).map((f) => f.id));
+    const hit = reports.find((r) => (r.artifacts || []).some((a) => ids.has(a.id)));
+    if (hit) openReport(hit);
+  }, [pendingSplit, page, threadLoading, reports]);
   const activeReportKey = reports.find((r) => (r.artifact && r.artifact === canvasArtifact) || (r.spec && r.spec === canvasSpec))?.key;
   // The strip shows in a chat with reports (beside the report panel too), or to bring back a collapsed glance panel.
   // The strip is the switch for the right-hand panel; it shows on the chat screen (home and running chats).
@@ -2270,6 +2291,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                     else setPage('chat');
                   }}
                   onOpenInbox={handleOpenBotInbox}
+                  onOpenSplit={openSplit}
                 />
               ) : page === 'usage' && usage ? (
                 <UsageModal

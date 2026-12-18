@@ -664,3 +664,25 @@
 .app-layout.is-library .main-stage { padding: 0; }
 .app-layout.is-library .main-stage > div { padding: 0 !important; -webkit-mask-image: none !important; mask-image: none !important; }
 .app-layout.is-library .lib-page { min-height: 100%; }
+
+/* Library card "…" menu and its dialogs */
+.lib-menu { position: relative; display: inline-flex; }
+.lib-dots { opacity: 1; color: var(--ink-soft); }
+.lib-dots.is-on { background: var(--surface-2); color: var(--ink); }
+.lib-pinned-mark { color: var(--accent); align-self: center; margin-right: 2px; }
+.lib-menu-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; min-width: 220px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(0,0,0,0.18); display: flex; flex-direction: column; }
+.lib-menu-item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.lib-menu-item span { flex: 1; }
+.lib-menu-item kbd { font: inherit; font-size: 11px; color: var(--ink-faint); }
+.lib-menu-item:hover, .lib-menu-item:focus-visible { background: var(--surface-2); outline: none; }
+.lib-menu-item.is-danger { color: var(--danger-ink); }
+.lib-menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+.lib-ask-wrap { justify-content: center; align-items: center; }
+.lib-ask { width: min(420px, calc(100% - 32px)); padding: 20px; border-radius: 14px; background: var(--surface); box-shadow: 0 18px 48px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 12px; }
+.lib-ask h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.lib-ask p { margin: 0; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.lib-ask input { height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+.lib-ask input:focus { border-color: var(--accent); }
+.lib-ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.lib-btn.is-danger { border-color: var(--danger-ink); background: var(--danger-ink); color: #fff; }
+.lib-card:has(.lib-menu-list) { z-index: 30; }
