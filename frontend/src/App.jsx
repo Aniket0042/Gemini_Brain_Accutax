@@ -2085,9 +2085,11 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         </div>
       )}
       <UsageBanner usage={usage} />
-      <div style={styles.composerTopMeter}>
-        <CreditStrip usage={usage} />
-      </div>
+      {!(intro && !hasStartedChat) && (
+        <div style={styles.composerTopMeter}>
+          <CreditStrip usage={usage} />
+        </div>
+      )}
       <QueryInput
         onSubmitQuery={handleSubmitQuery}
         onStop={handleStopQuery}

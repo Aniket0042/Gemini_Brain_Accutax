@@ -470,3 +470,9 @@
 .uz-page-head h1 { font-size: 28px; line-height: 35px; letter-spacing: -0.01em; }
 .uz-page-head p { font-size: 14px; line-height: 21px; }
 .uz-period-label { font-size: 12px; font-weight: 600; }
+
+/* Chat home: centred heading, and "Needs a look" cards that centre a lone last card (1, 2, 3 or 4 cards) */
+.intro-v3 .intro-hero-title, .intro-v3 .intro-hero-subtitle, .needs-title { text-align: center; }
+.needs-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.needs-grid .need-card { flex: 0 0 calc(50% - 5px); max-width: calc(50% - 5px); }
+@media (max-width: 640px) { .needs-grid .need-card { flex-basis: 100%; max-width: 100%; } }
