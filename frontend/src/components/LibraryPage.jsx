@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft, Search, LayoutGrid, List, Archive, Pin, PinOff, X, FileText, BarChart3, AlertTriangle, Bot,
   Paperclip, Download, MessageSquare, RefreshCw, ArchiveRestore, Sparkles,
@@ -101,7 +102,8 @@ const Drawer = ({ it, onClose, onOpenChat, onOpenInbox, onArchive, onPin }) => {
     setBusy('');
     if (!got) setNote('That file could not be downloaded. Ask the question again in its chat to remake it.');
   };
-  return (
+  // Rendered on the body: a parent of the page clips fixed children, which cut off the top of the panel.
+  return createPortal(
     <div className="lib-drawer-wrap" role="presentation" onClick={onClose}>
       <aside className="lib-drawer" role="dialog" aria-modal="true" aria-label={it.title} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="lib-drawer-x" onClick={onClose} aria-label="Close"><X size={16} aria-hidden="true" /></button>
@@ -151,7 +153,8 @@ const Drawer = ({ it, onClose, onOpenChat, onOpenInbox, onArchive, onPin }) => {
           </button>
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
