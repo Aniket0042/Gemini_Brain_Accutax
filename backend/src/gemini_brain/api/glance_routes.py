@@ -188,18 +188,38 @@ def _label(row: Dict[str, Any], names: bool, *parts: str) -> str:
 def _open_documents(kind: str, orgs: List[int], subject: str) -> Dict[str, Any]:
     from gemini_brain.semantic import list_documents
     ar = kind == "ar"
-    out = list_documents.run({"type": "open_receivables" if ar else "open_payables", "limit": DETAIL_LIMIT,
-                              "order": {"by": "days_overdue", "direction": "desc"}},
-                             organization_ids=orgs, subject=subject, deadline=time.monotonic() + DEADLINE_SECONDS)
+    view = "receivables" if ar else "payables"
+    params = {"type": "open_receivables" if ar else "open_payables", "limit": DETAIL_LIMIT,
+              "order": {"by": "amount", "direction": "desc"},
+              "filters": [{"member": f"{view}.days_overdue", "operator": "gt", "values": ["0"]}]}
+    try:
+        out = list_documents.run(params, organization_ids=orgs, subject=subject, deadline=time.monotonic() + DEADLINE_SECONDS)
+    except Exception as e:  # noqa: BLE001 - without the filter the overdue ones are picked out below
+        logger.info("glance overdue filter not accepted (%s); listing open documents instead", e)
+        params.pop("filters")
+        out = list_documents.run(params, organization_ids=orgs, subject=subject, deadline=time.monotonic() + DEADLINE_SECONDS)
     party = "customer_name" if ar else "vendor_name"
     rows = [r for r in out.get("rows") or [] if _dec(r.get("days_overdue")) > 0]
     names = len(orgs) > 1
     currencies = sorted({r.get("currency") for r in rows if r.get("currency")})
     total = sum((_dec(r.get("outstanding")) for r in rows), Decimal(0))
+    truncated = len(out.get("rows") or []) >= DETAIL_LIMIT
+    note = None
+    if truncated and len(currencies) <= 1:
+        # The list holds only the largest documents: the total is the whole overdue amount, as the figure above says.
+        try:
+            whole = _sum(_cash(orgs, subject), "overdue_receivables" if ar else "overdue_payables")
+            if whole is not None:
+                total = _dec(whole)
+                note = f"Showing the {len(rows)} largest. The total covers every overdue {'invoice' if ar else 'bill'}."
+        except Exception as e:  # noqa: BLE001 - the listed sum is still shown, flagged as partial
+            logger.warning("glance whole overdue total failed: %s", e)
+            note = f"Showing the {len(rows)} largest; there are more."
     return {
         "title": "Overdue invoices" if ar else "Overdue bills",
         "currency": currencies[0] if len(currencies) == 1 else None,
         "total": str(total) if len(currencies) <= 1 else None, "total_label": "Total overdue",
+        "note": note,
         "columns": [{"key": "number", "label": "Invoice" if ar else "Bill"},
                     {"key": "party", "label": "Customer" if ar else "Supplier"},
                     {"key": "amount", "label": "Amount", "align": "right"},
@@ -207,7 +227,7 @@ def _open_documents(kind: str, orgs: List[int], subject: str) -> Dict[str, Any]:
         "rows": [{"number": r.get("document_number") or "", "party": _label(r, names, party),
                   "amount": r.get("outstanding"), "currency": r.get("currency"),
                   "late": f"{int(_dec(r.get('days_overdue')))} days"} for r in rows],
-        "truncated": len(out.get("rows") or []) >= DETAIL_LIMIT,
+        "truncated": False,
     }
 
 
