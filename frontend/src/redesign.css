@@ -477,11 +477,14 @@
 .needs-grid .need-card { flex: 0 0 calc(50% - 5px); max-width: calc(50% - 5px); }
 @media (max-width: 640px) { .needs-grid .need-card { flex-basis: 100%; max-width: 100%; } }
 
-/* Suggested question: a hint after the placeholder, Tab fills it */
-.intro-composer .composer .tab-hint { display: flex; align-items: flex-start; gap: 8px; pointer-events: none; min-width: 0; overflow: hidden; font-size: 14px; line-height: 1.5; }
-.tab-hint-text { visibility: hidden; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.tab-hint kbd { flex: none; margin-top: 2px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--ink-soft); font: inherit; font-size: 11px; font-weight: 500; line-height: 20px; }
-@media (max-width: 640px) { .tab-hint kbd { display: none; } }
+/* Suggested question: rolls up and out, the next one rolls up in (Tab fills the one showing) */
+.intro-composer .composer .sug-roll { position: relative; height: 21px; overflow: hidden; pointer-events: none; align-self: start; font-size: 14px; line-height: 21px; color: var(--ink-faint); }
+.sug-roll span { position: absolute; left: 0; right: 0; top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sug-roll .sug-in { animation: sug-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sug-roll .sug-out { animation: sug-out 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes sug-in { from { transform: translateY(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sug-out { from { transform: none; opacity: 1; } to { transform: translateY(-100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sug-roll .sug-in, .sug-roll .sug-out { animation: none; } .sug-roll .sug-out { display: none; } }
 
 /* Token use under the composer */
 .tokuse { position: relative; flex-shrink: 0; }

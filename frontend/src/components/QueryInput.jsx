@@ -47,16 +47,18 @@ export const QueryInput = ({
 }) => {
   const [prompt, setPrompt] = useState('');
   // Suggested questions rotate every few seconds while the box is empty (not with reduced motion: then the first stays).
-  const [sugIndex, setSugIndex] = useState(0);
+  const [sug, setSug] = useState({ i: 0, prev: '' });
   const sugKey = suggestions.join('|');
-  useEffect(() => { setSugIndex(0); }, [sugKey]);
+  useEffect(() => { setSug({ i: 0, prev: '' }); }, [sugKey]);
   useEffect(() => {
     if (suggestions.length < 2 || prompt) return undefined;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const id = setInterval(() => { if (!document.hidden) setSugIndex((i) => (i + 1) % suggestions.length); }, 4000);
+    const id = setInterval(() => {
+      if (!document.hidden) setSug((s) => ({ i: (s.i + 1) % suggestions.length, prev: suggestions[s.i % suggestions.length] }));
+    }, 4000);
     return () => clearInterval(id);
   }, [sugKey, prompt]);
-  const suggestion = suggestions.length ? suggestions[sugIndex % suggestions.length] : '';
+  const suggestion = suggestions.length ? suggestions[sug.i % suggestions.length] : '';
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
   const attach = useAttachments({ config: uploadConfig, sessionId, orgIds, token });
@@ -199,7 +201,7 @@ export const QueryInput = ({
             ref={textareaRef}
             className="query-textarea"
             rows={1}
-            placeholder={suggestion || placeholder}
+            placeholder={suggestion ? '' : placeholder}
             value={prompt}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
@@ -225,9 +227,9 @@ export const QueryInput = ({
           />
 
           {suggestion && !prompt && (
-            <div className="tab-hint" style={{ gridArea: 'text' }} aria-hidden="true">
-              <span className="tab-hint-text">{suggestion}</span>
-              <kbd>Tab to use</kbd>
+            <div className="sug-roll" style={{ gridArea: 'text' }} aria-hidden="true">
+              {sug.prev && sug.prev !== suggestion && <span key={`p${sug.i}`} className="sug-out">{sug.prev}</span>}
+              <span key={`c${sug.i}`} className={sug.prev ? 'sug-in' : ''}>{suggestion}</span>
             </div>
           )}
 
