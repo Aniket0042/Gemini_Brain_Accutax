@@ -2,9 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, Search, LayoutGrid, List, Archive, Pin, PinOff, X, FileText, BarChart3, AlertTriangle, Bot,
-  Paperclip, Download, MessageSquare, RefreshCw, ArchiveRestore, Sparkles,
+  Paperclip, Download, MessageSquare, RefreshCw, ArchiveRestore, Sparkles, Info,
 } from 'lucide-react';
-import { fetchLibrary, setLibraryPrefs } from '../services/api';
+import { fetchLibrary, setLibraryPrefs, fetchLibraryReport } from '../services/api';
+import { AnswerCanvas } from './canvas/AnswerCanvas';
+import { FilePreviewPanel, ImageLightbox } from './FilePreview';
+import { kindGroup } from '../services/attachments';
 import { downloadArtifact } from './blocks/ReportActions';
 import { money } from './glance';
 
@@ -64,17 +67,22 @@ const Badge = ({ it }) => {
   );
 };
 
-const Card = ({ it, list, onOpen, onPin }) => {
+const Card = ({ it, list, onOpen, onDetails, onPin }) => {
   const st = STATUS[it.status] || STATUS.ready;
   return (
     <article className={`lib-card${list ? ' is-row' : ''}`}>
       <button type="button" className="lib-card-hit" onClick={() => onOpen(it)} aria-label={`Open ${it.title}`} />
       <div className="lib-card-top">
         <Badge it={it} />
-        <button type="button" className={`lib-pin${it.pinned ? ' is-on' : ''}`} onClick={() => onPin(it)}
-          aria-label={it.pinned ? 'Unpin' : 'Pin'} title={it.pinned ? 'Unpin' : 'Pin'}>
-          {it.pinned ? <PinOff size={14} aria-hidden="true" /> : <Pin size={14} aria-hidden="true" />}
-        </button>
+        <span className="lib-card-acts">
+          <button type="button" className="lib-pin" onClick={() => onDetails(it)} aria-label={`Details of ${it.title}`} title="Details">
+            <Info size={14} aria-hidden="true" />
+          </button>
+          <button type="button" className={`lib-pin${it.pinned ? ' is-on' : ''}`} onClick={() => onPin(it)}
+            aria-label={it.pinned ? 'Unpin' : 'Pin'} title={it.pinned ? 'Unpin' : 'Pin'}>
+            {it.pinned ? <PinOff size={14} aria-hidden="true" /> : <Pin size={14} aria-hidden="true" />}
+          </button>
+        </span>
       </div>
       <h3 className="lib-title">{it.title}</h3>
       {it.summary && <p className="lib-summary">{it.summary}</p>}
@@ -158,6 +166,54 @@ const Drawer = ({ it, onClose, onOpenChat, onOpenInbox, onArchive, onPin }) => {
   );
 };
 
+/** The artifact itself, full height on the right: a report in the report viewer, a file in the file viewer. */
+const Viewer = ({ it, onClose }) => {
+  const [state, setState] = useState({ spec: null, error: '' });
+  const width = Math.min(980, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 64);
+  useEffect(() => {
+    if (it.type === 'file') return undefined;
+    let cancelled = false;
+    const first = it.files?.[0];
+    if (!first) { setState({ spec: null, error: 'This report has no file to open.' }); return undefined; }
+    fetchLibraryReport(first.id)
+      .then((spec) => { if (!cancelled) setState({ spec, error: '' }); })
+      .catch((e) => { if (!cancelled) setState({ spec: null, error: e.message }); });
+    return () => { cancelled = true; };
+  }, [it.key]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  if (it.type === 'file') {
+    const item = { id: it.upload_id, name: it.title, kind: it.kind, size: it.size_bytes };
+    if (kindGroup(it.kind) === 'image') return createPortal(<ImageLightbox item={item} token onClose={onClose} />, document.body);
+    return createPortal(
+      <div className="lib-drawer-wrap" role="presentation" onClick={onClose}>
+        <div className="lib-viewer" onClick={(e) => e.stopPropagation()}>
+          <FilePreviewPanel item={item} token width={width} onClose={onClose} />
+        </div>
+      </div>, document.body);
+  }
+  // Live files open as themselves; expired ones fall back to the report's summary view (and remake on download).
+  const artifacts = (it.files || []).map((f) => ({ type: 'artifact', id: f.id, kind: f.format, filename: f.filename, title: it.title }));
+  return createPortal(
+    <div className="lib-drawer-wrap" role="presentation" onClick={onClose}>
+      <div className="lib-viewer" onClick={(e) => e.stopPropagation()}>
+        {state.spec ? (
+          <AnswerCanvas spec={state.spec} artifact={artifacts[0]} artifacts={artifacts.filter((a, i) => it.files[i].available)}
+            token width={width} onClose={onClose} />
+        ) : (
+          <aside className="answer-canvas lib-viewer-wait" style={{ width }}>
+            <button type="button" className="lib-drawer-x" onClick={onClose} aria-label="Close"><X size={16} aria-hidden="true" /></button>
+            {state.error ? <p className="lib-empty" role="alert">{state.error}</p> : <div className="glance-skeleton" aria-busy="true" style={{ height: 240, margin: 24 }} />}
+          </aside>
+        )}
+      </div>
+    </div>, document.body);
+};
+
 /** "AI Artifacts": everything the AI made or found for this person, and the files they gave it. */
 export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
   const [data, setData] = useState({ items: [], counts: {}, errors: [] });
@@ -168,6 +224,7 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
   const [list, setList] = useState(() => localStorage.getItem('accutax_lib_view') === 'list');
   const [archived, setArchived] = useState(false);
   const [open, setOpen] = useState(null);
+  const [viewing, setViewing] = useState(null);
 
   const load = useCallback(() => {
     setState('loading');
@@ -182,6 +239,11 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
     try { await setLibraryPrefs(it.key, prefs); } catch { load(); }
   };
   const onPin = (it) => patch(it, { pinned: !it.pinned });
+  // A card opens the artifact itself; findings and digests live in the Bots inbox.
+  const view = (it) => {
+    if (it.type === 'finding' || it.type === 'digest') onOpenInbox();
+    else setViewing(it);
+  };
   const onArchive = (it) => { patch(it, { archived: !it.archived }); setOpen(null); };
 
   const shown = useMemo(() => {
@@ -198,7 +260,7 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
 
   const grid = (items) => (
     <div className={list ? 'lib-list' : 'lib-grid'}>
-      {items.map((it) => <Card key={it.key} it={it} list={list} onOpen={setOpen} onPin={onPin} />)}
+      {items.map((it) => <Card key={it.key} it={it} list={list} onOpen={view} onDetails={setOpen} onPin={onPin} />)}
     </div>
   );
 
@@ -251,6 +313,7 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
         {state === 'ok' && pinned.length > 0 && <><h2 className="lib-sec-title">Pinned</h2>{grid(pinned)}</>}
         {state === 'ok' && rest.length > 0 && <>{pinned.length > 0 && <h2 className="lib-sec-title">Everything else</h2>}{grid(rest)}</>}
       </div>
+      {viewing && <Viewer it={viewing} onClose={() => setViewing(null)} />}
       {open && <Drawer it={open} onClose={() => setOpen(null)} onOpenChat={onOpenChat} onOpenInbox={onOpenInbox} onArchive={onArchive} onPin={onPin} />}
     </div>
   );

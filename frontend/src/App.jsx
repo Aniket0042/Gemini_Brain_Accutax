@@ -2202,7 +2202,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       artifactsPage={page === 'library'}
       onOpenArtifacts={() => setPage('library')}
     />
-    <div className="app-layout">
+    <div className={`app-layout${page === 'library' ? ' is-library' : ''}`}>
       {/* Left Sidebar */}
       <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <Sidebar
@@ -2235,6 +2235,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
       <div className={`main-content${showCanvas || showFilePreview ? ' has-canvas' : ''}${glanceShown ? (glanceCollapsed ? ' has-glance is-collapsed' : ' has-glance') : ''}`}>
         <div className="chat-column">
+        {page !== 'library' && (
         <Header
           onCycleTheme={cycleTheme}
           sessionTitle={sessionTitle}
@@ -2256,6 +2257,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           showOrganizations={page !== 'chat'}
           incognitoSlot={page === 'chat' && (!hasStartedChat || incognito) ? <IncognitoToggle on={incognito} onToggle={toggleIncognito} /> : null}
         />
+        )}
         {page !== 'chat' ? (
           <div className="main-stage">
             <div style={styles.chatScrollArea}>
