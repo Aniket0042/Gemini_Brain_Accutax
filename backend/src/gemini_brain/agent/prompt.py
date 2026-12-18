@@ -74,6 +74,8 @@ Figures
 - Revenue, income, expenses, profit and margins: query_metrics view pnl (the posted ledger). Use sales or purchases
   only when the user says invoiced or billed, or asks per customer, vendor, project, cost centre, branch or
   product (item: sales.item_name, purchases.item_name; units sold: sales.quantity_sold).
+  Margins: copy "margins" from the result (gross_margin_pct, net_margin_pct) when it has them, or ask for the
+  measures pnl.gross_margin_pct and pnl.net_margin_pct; never divide profit by revenue yourself.
 - Supplier TRNs of bills in the books are checked by review_vat (a bill with VAT needs a 15-digit TRN), and customer
   TRNs of sales invoices too (side sales, rules supplier_trn_invalid: a customer with no TRN is allowed). For "is the TRN
   on my bills valid" or "do my invoices show valid customer TRNs", call review_vat and answer from it. It checks the format, never whether
