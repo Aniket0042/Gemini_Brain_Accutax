@@ -1,4 +1,4 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { PlusMenu } from './PlusMenu';
 import { ModelPicker } from './ModelPicker';
@@ -43,9 +43,20 @@ export const QueryInput = ({
   onOpenConnectors,
   scopeSlot = null,
   placeholder = 'Ask AccuTax AI…',
-  suggestion = '',
+  suggestions = [],
 }) => {
   const [prompt, setPrompt] = useState('');
+  // Suggested questions rotate every few seconds while the box is empty (not with reduced motion: then the first stays).
+  const [sugIndex, setSugIndex] = useState(0);
+  const sugKey = suggestions.join('|');
+  useEffect(() => { setSugIndex(0); }, [sugKey]);
+  useEffect(() => {
+    if (suggestions.length < 2 || prompt) return undefined;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const id = setInterval(() => { if (!document.hidden) setSugIndex((i) => (i + 1) % suggestions.length); }, 4000);
+    return () => clearInterval(id);
+  }, [sugKey, prompt]);
+  const suggestion = suggestions.length ? suggestions[sugIndex % suggestions.length] : '';
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
   const attach = useAttachments({ config: uploadConfig, sessionId, orgIds, token });

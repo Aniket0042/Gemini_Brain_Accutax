@@ -277,6 +277,14 @@ function stripSessionIdFromUrl() {
   sanitizeSensitiveQueryParams({ includeHandoff: true });
 }
 
+// Questions that name no figure, so they are always true to offer; the person's own data-driven ones come first.
+const GENERIC_SUGGESTIONS = [
+  'How much VAT do I owe this quarter?',
+  'Who owes me money right now?',
+  'What were my biggest expenses last month?',
+  'Show my profit and loss for this quarter',
+];
+
 export default function App({sessionProfile,onSessionLogout,initialHandoff=null}) {
   // Current Authenticated User & Token State
   const [currentUser] = useState(()=>({user_id:sessionProfile.user.id,email:sessionProfile.user.email,name:sessionProfile.user.name,authenticated:true}));
@@ -2130,7 +2138,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         onOpenConnectors={connectorList.length ? openConnectors : undefined}
         scopeSlot={scopeSlot}
         placeholder={placeholder}
-        suggestion={intro && !hasStartedChat ? (glanceList.find((r) => r.suggest)?.suggest || '') : ''}
+        suggestions={intro && !hasStartedChat ? [...glanceList.filter((r) => r.suggest).map((r) => r.suggest), ...GENERIC_SUGGESTIONS] : []}
       />
       {intro ? (
         <div className="intro-composer-foot">
