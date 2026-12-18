@@ -36,7 +36,7 @@ const STATUS = {
   ready: { text: 'Ready', tone: 'ok' },
   needs_decision: { text: 'Needs a decision', tone: 'warn' },
   needs_review: { text: 'Needs review', tone: 'warn' },
-  expired: { text: 'File expired, can be remade', tone: 'plain' },
+  expired: { text: 'Opens from saved data · file remade on download', tone: 'plain' },
   reading: { text: 'Reading', tone: 'plain' },
   failed: { text: 'Could not read', tone: 'danger' },
   dismissed: { text: 'Dismissed', tone: 'plain' },
