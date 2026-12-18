@@ -530,3 +530,7 @@
 .glance-evidence { min-height: 0; }
 .glance-evidence .glance-foot { margin: 0; padding-top: 0; }
 .glance-evidence .glance-ask { margin-top: 4px; position: sticky; bottom: 0; box-shadow: 0 -14px 14px var(--surface); }
+
+.glance-table .col-number, .glance-table .col-late, .glance-table .is-right { white-space: nowrap; }
+.glance-table .col-number { font-size: 11px; color: var(--ink-soft); }
+.glance-table .col-party { overflow-wrap: anywhere; }
