@@ -2450,7 +2450,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             reports={reports}
             activeKey={showCanvas ? activeReportKey : null}
             onOpen={openReport}
-            onOpenLatest={() => openReport(reports[reports.length - 1])}
+            panelOpen={Boolean(showCanvas)}
+            onTogglePanel={() => (showCanvas ? setCanvasOpen(false) : openReport(reports.find((r) => r.key === activeReportKey) || reports[reports.length - 1]))}
             glanceButton={glanceShown && glanceCollapsed ? (
               <button type="button" className="report-rail-btn" onClick={toggleGlance} aria-label="Show books at a glance" title="Show books at a glance">
                 <BookOpen size={16} aria-hidden="true" />

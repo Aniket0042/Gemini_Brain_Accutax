@@ -563,3 +563,9 @@
 .report-rail-item:hover { filter: brightness(0.96); }
 .report-rail-item.is-active { box-shadow: 0 0 0 2px var(--accent); }
 @media (max-width: 760px) { .report-rail { display: none; } }
+
+/* Report panel header: a long title ends in "…" instead of running under the buttons */
+.answer-canvas-toolbar-title { flex: 1 1 auto; overflow: hidden; }
+.answer-canvas-toolbar-title > svg { flex: none; }
+.answer-canvas-toolbar-title > div { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.report-rail-btn.is-on { background: var(--accent-soft); color: var(--accent-ink); }
