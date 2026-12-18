@@ -12,7 +12,7 @@ import { IntroSuggestions } from './components/IntroSuggestions';
 import { ModelHealthModal } from './components/ModelHealthModal';
 import { AnswerCanvas } from './components/canvas/AnswerCanvas';
 import { applySessionOrgNames } from './auth/org-names.mjs';
-import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus, fetchFileStatus, fetchGlance } from './services/api';
+import { fetchQueryResponse, streamQueryResponse, fetchTenants, fetchModelCatalog, fetchSessionMessages, createChatSession, deleteChatSession, listChatSessions, renameChatSession, fetchUploadConfig, fetchPrivacyAccess, fetchUsage, fetchAgents, fetchGmailStatus, fetchOutlookStatus, fetchFileStatus, fetchGlance, fetchMyUsage } from './services/api';
 import { parseMention } from './components/AgentsPanel';
 import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
@@ -22,6 +22,7 @@ import { worstOwner, CreditStrip, creditsLeftToday } from './components/UsageMet
 import { BotsMenu } from './components/BotsMenu';
 import { IncognitoToggle } from './components/IncognitoToggle';
 import { GlancePanel } from './components/GlancePanel';
+import { TokenUse } from './components/TokenUse';
 import { glanceRows, needsLook } from './components/glance';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
 import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
@@ -1559,6 +1560,18 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   useEffect(() => loadGlance(false), [loadGlance]);
   const glanceList = useMemo(() => glanceRows(glance, botInbox), [glance, botInbox]);
 
+  // This month's tokens (the person's own), for the "n tokens · x this month" line under the composer.
+  const [monthTokens, setMonthTokens] = useState(null);
+  useEffect(() => {
+    const token = currentUser?.authenticated;
+    if (!token || isLoading) return undefined;
+    let cancelled = false;
+    fetchMyUsage(token).then((d) => {
+      if (!cancelled && d?.totals) setMonthTokens({ input: d.totals.input_tokens || 0, output: d.totals.output_tokens || 0 });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [currentUser?.authenticated, isLoading]);
+
   // A different chat: its files are not this chat's. Close any preview and forget the files fetched for it.
   useEffect(() => {
     setPreviewFile(null);
@@ -2053,6 +2066,12 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
 
 
 
+  // Tokens the answers in this chat used (input and output), from each answer's own token_usage.
+  const chatTokens = conversation.reduce((acc, m) => {
+    const u = m?.responseData?.token_usage;
+    return u ? { input: acc.input + (u.input_tokens || 0), output: acc.output + (u.output_tokens || 0) } : acc;
+  }, { input: 0, output: 0 });
+
   // The chips in the composer's bottom row. Incognito can only be switched on before a chat starts; inside one it
   // shows only while on, so the person can see it and leave.
   const composerChips = (chatStarted) => (
@@ -2111,6 +2130,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         onOpenConnectors={connectorList.length ? openConnectors : undefined}
         scopeSlot={scopeSlot}
         placeholder={placeholder}
+        suggestion={intro && !hasStartedChat ? (glanceList.find((r) => r.suggest)?.suggest || '') : ''}
       />
       {intro ? (
         <div className="intro-composer-foot">
@@ -2118,7 +2138,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
             {creditsLeftToday(usage) != null && <>{Math.round(creditsLeftToday(usage)).toLocaleString()} credits left today · </>}
             Enter to send · Shift + Enter for new line
           </p>
-          <ContextWindowButton contextWindow={latestContextWindow} />
+          <TokenUse chat={chatTokens} month={monthTokens} contextWindow={latestContextWindow} />
         </div>
       ) : (
       <div style={styles.composerFooter}>
