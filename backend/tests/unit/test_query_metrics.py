@@ -248,3 +248,20 @@ def test_grouped_result_counts_rows_above_zero():
     assert out["rows_not_zero"] == {"receivables.overdue_amount": 2}
     rows.pop()
     assert "rows_not_zero" not in query_metrics.summarize(rows, {"measures": ["receivables.overdue_amount"]}, view, None)
+
+
+def test_pnl_totals_carry_margins_worked_out_in_code():
+    view = CATALOG.view("pnl")
+    rows = [{"pnl.currency": "AED", "pnl.revenue": "4798545.31", "pnl.gross_profit": "1251033.24",
+             "pnl.net_profit": "819119.40"}]
+    out = query_metrics.summarize(rows, {"measures": ["pnl.revenue", "pnl.gross_profit", "pnl.net_profit"]}, view, None)
+    assert out["margins"] == {"gross_margin_pct": "26.07", "net_margin_pct": "17.07"}
+
+
+def test_no_margins_without_revenue_or_for_other_views():
+    view = CATALOG.view("pnl")
+    rows = [{"pnl.currency": "AED", "pnl.revenue": "0", "pnl.net_profit": "-5"}]
+    assert "margins" not in query_metrics.summarize(rows, {"measures": ["pnl.revenue", "pnl.net_profit"]}, view, None)
+    recv = CATALOG.view("receivables")
+    rows = [{"receivables.currency": "AED", "receivables.overdue_amount": "5"}]
+    assert "margins" not in query_metrics.summarize(rows, {"measures": ["receivables.overdue_amount"]}, recv, None)

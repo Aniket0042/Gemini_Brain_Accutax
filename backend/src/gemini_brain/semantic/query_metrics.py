@@ -182,6 +182,21 @@ def _additive(member: str) -> bool:
     return not member.endswith(("_pct", "_ratio", "_date"))
 
 
+def _margins(totals: Optional[Dict[str, Any]], view_name: str) -> Dict[str, str]:
+    """Gross and net margin of a P&L total, in percent to two decimals, so the model copies them and never divides."""
+    if not totals or view_name != "pnl":
+        return {}
+    revenue = _dec(totals.get("pnl.revenue"))
+    if not revenue:
+        return {}
+    out: Dict[str, str] = {}
+    for label, member in (("gross_margin_pct", "pnl.gross_profit"), ("net_margin_pct", "pnl.net_profit")):
+        profit = _dec(totals.get(member))
+        if profit is not None:
+            out[label] = str((profit / revenue * 100).quantize(Decimal("0.01")))
+    return out
+
+
 def _dec(value: Any) -> Optional[Decimal]:
     try:
         return None if value is None else Decimal(str(value))
@@ -279,6 +294,9 @@ def summarize(rows: Sequence[Dict[str, Any]], query: Dict[str, Any], view: View,
             "currency": next(iter(currencies)),
             **{m: str(sum((_dec(r.get(m)) or Decimal(0)) for r in rows)) for m in measures},
         }
+    margins = _margins(out.get("totals"), view.name)
+    if margins:
+        out["margins"] = margins
     if not granularity and len(rows) > 1:
         # "34 suppliers owe us" from 35 rows, one of them 0: give that count so the model never works it out.
         nonzero = {m: sum(1 for r in rows if (_dec(r.get(m)) or Decimal(0)) != 0) for m in measures}
