@@ -212,7 +212,7 @@ export const LibraryPage = ({ onBack, onOpenChat, onOpenInbox }) => {
         <div className="lib-bar">
           <div className="uz-ptabs" role="tablist" aria-label="Show">
             {TABS.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'is-on' : ''} onClick={() => setTab(t.key)}>
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`uz-ptab${tab === t.key ? ' is-on' : ''}`} onClick={() => setTab(t.key)}>
                 {t.label} <span className="lib-count">{count(t.key)}</span>
               </button>
             ))}
