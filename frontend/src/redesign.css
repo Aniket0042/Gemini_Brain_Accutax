@@ -525,3 +525,8 @@
 .glance-head-actions { display: inline-flex; gap: 6px; }
 .glance-rail { width: 48px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 16px 0; background: var(--surface); border-left: 1px solid var(--border); }
 @media (max-width: 1180px) { .glance-rail { display: none; } }
+
+/* "Ask about this": right under the records when they are short, pinned to the panel's bottom when they scroll */
+.glance-evidence { min-height: 0; }
+.glance-evidence .glance-foot { margin: 0; padding-top: 0; }
+.glance-evidence .glance-ask { margin-top: 4px; position: sticky; bottom: 0; box-shadow: 0 -14px 14px var(--surface); }
