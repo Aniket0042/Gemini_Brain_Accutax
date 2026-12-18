@@ -42,7 +42,25 @@ const Evidence = ({ row, orgIds, onBack, onAsk }) => {
       {loading && <div className="glance-skeleton" aria-busy="true" style={{ height: 120 }} />}
       {error && <p className="glance-empty" role="alert">{error}</p>}
       {data && !data.rows.length && <p className="glance-empty">No records behind this figure.</p>}
-      {data && data.rows.length > 0 && (
+      {data && data.rows.length > 0 && data.columns.some((c) => c.key === 'party') && (
+        // Invoices and bills: two lines a row (who, then number and days late) so it fits the narrow panel.
+        <ul className="glance-docs">
+          <li className="glance-docs-head" aria-hidden="true">
+            <span>{data.columns.find((c) => c.key === 'party').label}</span>
+            <span>{data.currency ? `Amount (${data.currency})` : 'Amount'}</span>
+          </li>
+          {data.rows.map((r, i) => (
+            <li key={i}>
+              <span className="glance-doc-main">
+                <span className="glance-doc-party">{r.party || '—'}</span>
+                <span className="glance-doc-meta">{[r.number, r.late && `${r.late} late`].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className="glance-doc-amount">{data.currency ? plain(r.amount) : money(r.amount, r.currency)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && data.rows.length > 0 && !data.columns.some((c) => c.key === 'party') && (
         <div className="glance-table-wrap">
           <table className="glance-table">
             <thead>
