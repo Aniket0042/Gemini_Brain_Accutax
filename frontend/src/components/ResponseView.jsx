@@ -11,7 +11,7 @@ import { allBotAgents } from './bots/botText';
 import { AgentRunCard } from './AgentRun';
 import { ThinkingSteps, ThinkingDots } from './ThinkingSteps';
 import { citationSources, linkCitations, citationLinkRenderer } from './citations';
-import { MarkdownLink } from './markdownLinks';
+import { MarkdownImage, MarkdownLink } from './markdownLinks';
 import { SortableMarkdownTable } from './SortableMarkdownTable';
 import { ReportActions } from './blocks/ReportActions';
 import { PrivacyBadge } from './PrivacyBadge';
@@ -65,6 +65,8 @@ const customMarkdownComponents = {
   table: SortableMarkdownTable,
   // Links in an answer (an invoice, bill or journal in Accutax) open in a new tab, like table links.
   a: MarkdownLink,
+  // Images only from this site (KAN-171): an outside image URL can carry figures out.
+  img: MarkdownImage,
 };
 
 /**

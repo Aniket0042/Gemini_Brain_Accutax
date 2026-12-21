@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Archive, Check, Download, ExternalLink, FileArchive, FolderUp, Loader2, Mail, X } from 'lucide-react';
 import { discardDraft, fetchDraft, saveDraft } from '../../services/salesDrafts';
+import { safeHref } from '../../services/safeUrl';
 
 /**
  * MailActionBlock — a Gmail or Outlook action the assistant prepared (backend gmail/actions.py, outlook/actions.py):
@@ -162,7 +163,7 @@ export function MailActionBlock({ block, token }) {
 
       {kind !== 'export' && status === 'done' && result.open_url && (
         <div className="report-actions sd-actions">
-          <a className="report-action" href={result.open_url} target="_blank" rel="noreferrer">
+          <a className="report-action" href={safeHref(result.open_url)} target="_blank" rel="noreferrer">
             <ExternalLink size={14} aria-hidden="true" />{kind === 'save' ? `Open in ${v.store_label}` : kind === 'draft' ? `Open ${M} Drafts` : `Open in ${M}`}
           </a>
         </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, ExternalLink, FileText, Loader2, X } from 'lucide-react';
 import { formatDay } from './VatReviewBlock';
 import { discardDraft, fetchDraft, saveDraft } from '../../services/salesDrafts';
+import { safeHref } from '../../services/safeUrl';
 
 /**
  * SalesDocumentDraftBlock — a sales invoice or quote the assistant prepared (backend invoicing/blocks.py).
@@ -129,7 +130,7 @@ export function SalesDocumentDraftBlock({ block, token }) {
         )}
         {status === 'done' && card.result?.url && (
           <button type="button" className="report-action"
-            onClick={() => window.open(card.result.url, '_blank', 'noopener,noreferrer')}>
+            onClick={() => safeHref(card.result.url) && window.open(safeHref(card.result.url), '_blank', 'noopener,noreferrer')}>
             <ExternalLink size={14} aria-hidden="true" />Open in Accutax
           </button>
         )}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { linkComponents } from './markdownLinks';
 import { ShieldCheck, X, RefreshCw, Download, Play } from 'lucide-react';
 import { fetchPrivacySnapshots, fetchPrivacySnapshot, downloadPrivacySnapshot, runPrivacyDemo } from '../services/api';
 
@@ -29,6 +30,7 @@ const MarkedMarkdown = ({ text, rx, color }) => {
   return (
     <div style={styles.md} className="markdown-body">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+        ...linkComponents,
         code: ({ inline, children, ...props }) => {
           const value = String(children);
           const marked = rx && new RegExp(`^(?:${rx.source})$`, rx.flags.replace('g', '')).test(value);

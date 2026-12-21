@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { copyText } from '../../services/clipboard';
 import { FileText, Copy, Check, ChevronDown, ChevronRight, ExternalLink, Info } from 'lucide-react';
 import { formatAmount, formatDay } from './VatReviewBlock';
+import { safeHref } from '../../services/safeUrl';
 
 const STATUS_TAGS = {
   from_books: { text: 'From books', level: 'good' },
@@ -147,7 +148,7 @@ function ReverseChargeSection({ rc, currency }) {
               {candidates.map((b, i) => (
                 <li key={i} className="vr-bill" style={{ borderBottom: '1px solid var(--border-soft)', paddingBottom: '4px' }}>
                   {b.url ? (
-                    <a href={b.url} target="_blank" rel="noreferrer" className="vr-bill-number">
+                    <a href={safeHref(b.url)} target="_blank" rel="noreferrer" className="vr-bill-number">
                       {b.document_number || 'Bill'}
                       <ExternalLink size={11} aria-hidden="true" />
                     </a>

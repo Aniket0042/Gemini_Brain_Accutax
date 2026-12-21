@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import { MarkdownLink } from './markdownLinks';
+import { safeHref } from '../services/safeUrl';
 
 /**
  * Inline citations for answers backed by the UAE VAT knowledge base.
@@ -82,7 +83,7 @@ export function CitationChip({ source }) {
     <span ref={ref} className={`fta-cite ${place}`} onMouseEnter={position} onFocus={position}>
       <a
         className="fta-cite-chip"
-        href={source.url}
+        href={safeHref(source.url)}
         target="_blank"
         rel="noopener noreferrer"
         aria-describedby={cardId}
@@ -99,7 +100,7 @@ export function CitationChip({ source }) {
           {dateLine(source) ? ` · ${dateLine(source)}` : ''}
         </span>
         {source.excerpt && <span className="fta-cite-card-excerpt">{source.excerpt}</span>}
-        <a className="fta-cite-card-link" href={source.url} target="_blank" rel="noopener noreferrer">
+        <a className="fta-cite-card-link" href={safeHref(source.url)} target="_blank" rel="noopener noreferrer">
           Open source document <ExternalLink size={12} aria-hidden="true" />
         </a>
       </span>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, BookCheck, Check, ExternalLink, Loader2, X } from 'lucide-react';
 import { formatDay } from './VatReviewBlock';
 import { discardDraft, fetchDraft, saveDraft } from '../../services/salesDrafts';
+import { safeHref } from '../../services/safeUrl';
 
 /**
  * FinaliseDraftBlock — the finalising of a draft invoice the assistant prepared (backend invoicing/finalise.py).
@@ -81,7 +82,7 @@ export function FinaliseDraftBlock({ block, token }) {
         )}
         {(status === 'done' || status === 'failed') && card.result?.url && (
           <button type="button" className="report-action"
-            onClick={() => window.open(card.result.url, '_blank', 'noopener,noreferrer')}>
+            onClick={() => safeHref(card.result.url) && window.open(safeHref(card.result.url), '_blank', 'noopener,noreferrer')}>
             <ExternalLink size={14} aria-hidden="true" />Open in Accutax
           </button>
         )}

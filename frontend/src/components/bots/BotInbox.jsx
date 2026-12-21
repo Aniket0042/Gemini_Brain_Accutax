@@ -8,6 +8,7 @@ import './bots.css';
 import './bots-pages.css';
 import './bots-builder.css';
 import './bots-inbox.css';
+import { safeHref } from '../../services/safeUrl';
 
 const FILTERS = [['all', 'All'], ['new', 'New'], ['seen', 'Seen'], ['fixed', 'Fixed'], ['dismissed', 'Not a problem']];
 const DUPLICATE_RULES = new Set(['same_number', 'same_total_near_date', 'similar_vendor_same_day']);
@@ -75,7 +76,7 @@ function openLabel(f) {
 
 /** One bill's cell: its number links to the bill; dates and amounts are formatted; the rest as stored. */
 function cell(b, c) {
-  if (c.key === 'number') return b.url ? <a href={b.url} target="_blank" rel="noreferrer">{b.number || b.id}</a> : (b.number || b.id);
+  if (c.key === 'number') return b.url ? <a href={safeHref(b.url)} target="_blank" rel="noreferrer">{b.number || b.id}</a> : (b.number || b.id);
   if (c.key === 'date' || c.key === 'due_date') return b[c.key] ? shortDay(b[c.key]) : '';
   if (c.num) return plain(b[c.key]);
   return b[c.key] || '';
@@ -169,7 +170,7 @@ function FindingCard({ f, onDismiss, onRestore, onAsk, onEditBot }) {
       <AgingTable f={f} />
       <div className="bi-actions">
         {urls.length > 0 && (
-          <button type="button" className="bh-btn is-primary" onClick={() => urls.forEach((u) => window.open(u, '_blank', 'noopener'))}>
+          <button type="button" className="bh-btn is-primary" onClick={() => urls.map(safeHref).filter(Boolean).forEach((u) => window.open(u, '_blank', 'noopener'))}>
             <ExternalLink size={13} /> {openLabel(f)}
           </button>
         )}

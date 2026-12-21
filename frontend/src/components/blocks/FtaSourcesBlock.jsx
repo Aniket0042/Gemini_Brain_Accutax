@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BadgeCheck, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { safeHref } from '../../services/safeUrl';
 
 /**
  * FtaSourcesBlock — the official Federal Tax Authority documents a UAE VAT answer cites
@@ -39,7 +40,7 @@ export function FtaSourcesBlock({ block }) {
             <li key={s.n} className="fta-source-card">
               <div className="fta-source-head">
                 <span className="fta-source-n">[{s.n}]</span>
-                <a className="fta-source-title" href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>
+                <a className="fta-source-title" href={safeHref(s.url)} target="_blank" rel="noopener noreferrer">{s.title}</a>
               </div>
               <div className="fta-source-meta">
                 <span className="fta-badge">{s.kind}</span>
@@ -47,7 +48,7 @@ export function FtaSourcesBlock({ block }) {
                 {s.effective && <span>Effective {s.effective}</span>}
               </div>
               {s.excerpt && <p className="fta-source-excerpt">{s.excerpt}</p>}
-              <a className="fta-source-link" href={s.url} target="_blank" rel="noopener noreferrer">
+              <a className="fta-source-link" href={safeHref(s.url)} target="_blank" rel="noopener noreferrer">
                 Open source document <ExternalLink size={12} aria-hidden="true" />
               </a>
             </li>

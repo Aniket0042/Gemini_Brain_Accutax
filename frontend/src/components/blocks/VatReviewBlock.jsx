@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ExternalLink, Info, Check, Undo2, MessageCircleQuestion } from 'lucide-react';
 import { dismissFinding, isDismissed, restoreFinding } from '../../services/findings';
+import { safeHref } from '../../services/safeUrl';
 
 /** A number as people write it: 1,293.48. Text from the server (a Decimal as a string) is read as a number. */
 export function formatAmount(value) {
@@ -36,7 +37,7 @@ function BillRow({ bill, currency }) {
   return (
     <li className="vr-bill">
       {bill.url
-        ? <a href={bill.url} target="_blank" rel="noreferrer" className="vr-bill-number">{bill.number}<ExternalLink size={11} aria-hidden="true" /></a>
+        ? <a href={safeHref(bill.url)} target="_blank" rel="noreferrer" className="vr-bill-number">{bill.number}<ExternalLink size={11} aria-hidden="true" /></a>
         : <span className="vr-bill-number">{bill.number}</span>}
       <span className="vr-bill-date">{formatDay(bill.date)}</span>
       <span className="vr-bill-supplier" title={bill.supplier || ''}>{bill.supplier}</span>
@@ -61,7 +62,7 @@ function OpenBills({ bills }) {
   const label = !many ? 'Open bill' : next === 0 ? `Open bills (${linked.length})` : `Open next (${next + 1} of ${linked.length})`;
   return (
     <button type="button" className="vr-action" onClick={() => {
-      window.open(linked[next].url, '_blank', 'noopener');
+      safeHref(linked[next].url) && window.open(safeHref(linked[next].url), '_blank', 'noopener');
       setNext((next + 1) % linked.length);
     }}>
       <ExternalLink size={12} aria-hidden="true" />{label}

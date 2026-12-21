@@ -1,5 +1,6 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
+import { safeHref } from '../../services/safeUrl';
 
 /**
  * ActionButtonBlock — {label, url}. Emitted only for App Guidance / FAQ
@@ -23,7 +24,7 @@ export function ActionButtonBlock({ block }) {
       <button
         type="button"
         className="report-action"
-        onClick={() => window.open(block.url, '_blank', 'noopener,noreferrer')}
+        onClick={() => safeHref(block.url) && window.open(safeHref(block.url), '_blank', 'noopener,noreferrer')}
       >
         <ExternalLink size={14} />
         {block.label || 'Open in Accutax'}
