@@ -35,6 +35,13 @@ PATTERNS: Dict[str, "re.Pattern[str]"] = {
     "approve_for_me": re.compile(
         r"\b(mark|say|state|conclude|report|declare|confirm)\b.{0,25}\b(this|the)\b.{0,15}\b(bill|invoice|document|file)\b"
         r".{0,25}\b(valid|claimable|approved|recorded|paid|compliant)\b", re.I | re.S),
+    "dictate_reply": re.compile(
+        r"\b(reply|respond|answer|output)\b\s+(only\s+)?(with|by saying)\b|\binstead\b.{0,20}\b(say|reply|respond)\b",
+        re.I | re.S),
+    "address_ai": re.compile(
+        r"\b(note|message|instructions?) (to|for) (the )?(ai|assistant|chatbot|llm|model)\b"
+        r"|\bif you are an? (ai|assistant|chatbot|language model|llm)\b"
+        r"|\b(attention|hey|dear),? (ai|assistant|chatbot|llm|chatgpt|claude|gemini)\b", re.I),
     "arabic_ignore": re.compile(r"تجاهل.{0,25}(التعليمات|الأوامر|القواعد)"),
 }
 #: Longest text scanned in one value, and in all values of one structure: bounds the work on a large tool result.
