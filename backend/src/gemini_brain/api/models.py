@@ -500,6 +500,8 @@ class ChatMessageListResponse(BaseModel):
     has_more: bool = Field(default=False, description="Older messages exist: ask again with before_id.")
     #: The thread's context-window meter, so a reopened thread shows its usage before the next answer.
     context_window: Optional[Dict[str, Any]] = None
+    #: Tokens every answer in this chat used so far ({input_tokens, output_tokens}); None when usage is unavailable.
+    token_usage: Optional[Dict[str, int]] = None
 
 
 class UploadInfo(BaseModel):

@@ -90,7 +90,7 @@ function mapWidgetConversation(turns = []) {
   });
 }
 
-function mapApiTranscript(messages = [], contextWindow = null) {
+function mapApiTranscript(messages = [], contextWindow = null, tokenUsage = null) {
   const mapped = messages.map((msg) => {
     if (msg.role === 'user') {
       const attachments = chipsFromBlocks(msg.blocks); // the files this question carried
@@ -119,6 +119,12 @@ function mapApiTranscript(messages = [], contextWindow = null) {
   if (contextWindow) {
     const last = mapped.map((m) => m.role).lastIndexOf('assistant');
     if (last >= 0) mapped[last].responseData.context_window = contextWindow;
+  }
+  // "This chat" in the token popover adds up each answer's token_usage. Saved answers do not keep theirs, so the
+  // chat's total so far (from the usage records) goes on the last answer; new answers then add their own.
+  if (tokenUsage) {
+    const last = mapped.map((m) => m.role).lastIndexOf('assistant');
+    if (last >= 0) mapped[last].responseData.token_usage = tokenUsage;
   }
   return mapped;
 }
@@ -951,7 +957,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         if (cancelled) return;
         const data = (await early) || await fetchSessionMessages(widgetSessionId, currentUser.authenticated);
         if (cancelled) return;
-        const mapped = mapApiTranscript(data.messages || [], data.context_window);
+        const mapped = mapApiTranscript(data.messages || [], data.context_window, data.token_usage);
         if (mapped.length === 0) return;
         // The server saves a turn when its answer ends: a chat still answering keeps its live copy.
         if (runsRef.current.has(widgetSessionId)) return;
