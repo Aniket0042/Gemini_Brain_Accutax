@@ -31,6 +31,7 @@ export const Header = ({
   onOpenUsage,
   showOrganizations = true,
   incognitoSlot = null,
+  showNewChat = true,
 }) => {
   const { icon: ThemeIcon, label: themeLabel } = THEME_META[theme] || THEME_META.system;
 
@@ -116,10 +117,12 @@ export const Header = ({
           maxOrgs={maxOrgs}
         />
         )}
+        {showNewChat && (
         <button className="control-btn" style={styles.newBtn} onClick={onNewSession} title="Start a new chat">
           <Plus size={14} color="var(--ink-soft)" />
           <span>New chat</span>
         </button>
+        )}
       </div>
     </header>
   );

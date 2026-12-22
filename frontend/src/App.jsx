@@ -18,7 +18,7 @@ import { newAgentRun, applyAgentStep } from './components/AgentRun';
 import { readAgentRuns, recordAgentRun } from './services/agentRuns';
 import { dismissedKeys } from './services/findings';
 import { UsageModal } from './components/UsageModal';
-import { worstOwner, CreditStrip, leftTodayText } from './components/UsageMeter';
+import { worstOwner, leftTodayText } from './components/UsageMeter';
 import { BotsMenu } from './components/BotsMenu';
 import { IncognitoToggle } from './components/IncognitoToggle';
 import { LibraryPage } from './components/LibraryPage';
@@ -2171,11 +2171,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         </div>
       )}
       <UsageBanner usage={usage} />
-      {!(intro && !hasStartedChat) && (
-        <div style={styles.composerTopMeter}>
-          <CreditStrip usage={usage} />
-        </div>
-      )}
       <QueryInput
         onSubmitQuery={handleSubmitQuery}
         onStop={handleStopQuery}
@@ -2196,16 +2191,13 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         connectors={connectorList}
         onOpenConnectors={connectorList.length ? openConnectors : undefined}
         scopeSlot={scopeSlot}
+        actionsSlot={intro ? <TokenUse dial chat={chatTokens} month={monthTokens} contextWindow={latestContextWindow} /> : null}
         placeholder={placeholder}
         suggestions={intro && !hasStartedChat ? [...glanceList.filter((r) => r.suggest).map((r) => r.suggest), ...GENERIC_SUGGESTIONS] : []}
       />
       {intro ? (
         <div className="intro-composer-foot">
-          <p className="intro-composer-hint">
-            {leftTodayText(usage) && <>{leftTodayText(usage)} · </>}
-            Enter to send · Shift + Enter for new line
-          </p>
-          <TokenUse chat={chatTokens} month={monthTokens} contextWindow={latestContextWindow} />
+          {leftTodayText(usage) && <p className="intro-composer-hint">{leftTodayText(usage)}</p>}
         </div>
       ) : (
       <div style={styles.composerFooter}>
@@ -2224,9 +2216,6 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       usagePage={page === 'usage'}
       showUsage={!!usage}
       usage={usage}
-      artifactCount={libraryCount}
-      artifactsPage={page === 'library'}
-      onOpenArtifacts={() => setPage('library')}
     />
     <div className={`app-layout${page === 'library' ? ' is-library' : ''}`}>
       {/* Left Sidebar */}
@@ -2255,6 +2244,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenBots={handleOpenBots}
           onOpenBot={handleOpenBot}
           onOpenConnectors={() => openConnectors()}
+          onOpenArtifacts={() => setPage('library')}
+          artifactCount={libraryCount}
           botsUnread={botInbox.unread_count || 0}
         />
       </div>
@@ -2281,7 +2272,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
           onOpenUsage={() => setPage('usage')}
           botsUnreadCount={botInbox.unread_count || 0}
           showOrganizations={false}
-          incognitoSlot={page === 'chat' && (!hasStartedChat || incognito) ? <IncognitoToggle on={incognito} onToggle={toggleIncognito} /> : null}
+          incognitoSlot={page === 'chat' ? <IncognitoToggle on={incognito} onToggle={toggleIncognito} /> : null}
+          showNewChat={false}
         />
         )}
         {page !== 'chat' ? (
