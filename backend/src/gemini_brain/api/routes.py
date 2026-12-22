@@ -646,7 +646,19 @@ def get_chat_session_messages(
         messages=[ChatMessageSchema(**m) for m in messages],
         has_more=has_more,
         context_window=get_context_window_usage(session_id),
+        token_usage=_session_tokens(session_id, current_user.user_id) if before_id is None else None,
     )
+
+
+def _session_tokens(session_id: str, user_id: Any) -> Optional[dict]:
+    """The chat's token total for the token popover; None if the usage tables cannot be read."""
+    try:
+        from gemini_brain.usage import store as usage_store
+
+        return usage_store.session_tokens(session_id, int(user_id))
+    except Exception as e:  # noqa: BLE001 - the transcript must load even when usage is down
+        logger.warning("session token total failed for %s: %s", session_id, e)
+        return None
 
 
 @router.patch(

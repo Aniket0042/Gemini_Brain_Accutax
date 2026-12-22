@@ -460,6 +460,15 @@ def overview(month_start: datetime.datetime, days_since: datetime.datetime, time
     }
 
 
+def session_tokens(session_id: str, user_id: int) -> Dict[str, int]:
+    """Input and output tokens this person's questions in one chat used, from the usage events (every answer, including
+    ones made before the chat was reopened)."""
+    row = _run(f"""SELECT COALESCE(SUM(e.input_tokens), 0), COALESCE(SUM(e.output_tokens), 0)
+                   FROM public.ai_usage_events e
+                   WHERE e.session_id = %s AND e.user_id = %s AND {_COUNTED}""", (session_id, user_id), fetch="one")
+    return {"input_tokens": int(row[0]) if row else 0, "output_tokens": int(row[1]) if row else 0}
+
+
 def user_events(user_id: int, since: datetime.datetime, limit: int = 50) -> Dict[str, Any]:
     """A person's own use since `since`, across every owner who paid for it: totals, credits per owner and the newest
     events (no question text: the usage tables never hold it)."""
