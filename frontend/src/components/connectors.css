@@ -181,3 +181,5 @@
 .cxd-danger { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 8px 4px; color: var(--danger-ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .cxd-danger:hover:not(:disabled) { text-decoration: underline; }
 .cxd-danger:disabled { opacity: .6; cursor: default; }
+/* Included permission: a ticked box, the size of a checkbox */
+.cxd-always { width: 20px; height: 20px; justify-content: center; gap: 0; border-radius: 6px; background: var(--accent); color: #fff; }
