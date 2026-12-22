@@ -183,7 +183,7 @@ const PermList = ({ perms, write, onWrite, name }) => (
           <span className="cxd-always" role="img"
             aria-label={p.kind === 'Read' ? `Included: needed to use ${name}` : 'Included with the sign-in. Each save waits for your click'}
             title={p.kind === 'Read' ? `Included: needed to use ${name}` : 'Included with the sign-in. Each save waits for your click'}>
-            <Check size={13} strokeWidth={3} aria-hidden="true" />
+            <Check size={18} strokeWidth={2.5} aria-hidden="true" />
           </span>
         )}
       </li>

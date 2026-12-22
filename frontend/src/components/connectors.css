@@ -183,3 +183,7 @@
 .cxd-danger:disabled { opacity: .6; cursor: default; }
 /* Included permission: a ticked box, the size of a checkbox */
 .cxd-always { width: 20px; height: 20px; justify-content: center; gap: 0; border-radius: 6px; background: var(--accent); color: #fff; }
+/* Included permission: a plain tick, not a box */
+.cxd-always { width: auto; height: auto; background: none; color: var(--accent); border-radius: 0; }
+/* Cards in a row are the same height, so their dividers line up */
+.cx-tile-top { flex: 1; }
