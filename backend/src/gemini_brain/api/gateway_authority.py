@@ -4,7 +4,9 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import logging
 import re
+import time
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -13,6 +15,13 @@ import httpx
 from fastapi import HTTPException, Request
 
 from gemini_brain.config.settings import settings
+
+logger = logging.getLogger(__name__)
+
+RESOLVE_ATTEMPTS = 2
+RESOLVE_RETRY_DELAY = 0.25
+RESOLVE_READ_TIMEOUT = 6.0
+RESOLVE_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 
 @lru_cache(maxsize=4)
@@ -61,14 +70,33 @@ class GatewayAuthority:
         self.method, self.path = request.method, request.url.path
         self.user_id = None
 
+    def _post_resolve(self):
+        """One call to the gateway. A slow or briefly unavailable gateway is tried twice: a finished
+        answer was once lost, and its credits charged, because one read timed out at the last check.
+        A refusal (401/403) is final and is never retried; access still fails closed when both tries fail."""
+        last_error: Exception | None = None
+        for attempt in range(RESOLVE_ATTEMPTS):
+            if attempt:
+                time.sleep(RESOLVE_RETRY_DELAY)
+            try:
+                response = httpx.post(self.config["resolveUrl"],
+                                      headers={"Authorization": f"Bearer {self.config['aiToGatewayKey']}"},
+                                      json={"delegation": self.delegation, "method": self.method, "path": self.path},
+                                      timeout=httpx.Timeout(RESOLVE_READ_TIMEOUT, connect=2.0), follow_redirects=False)
+            except Exception as error:  # noqa: BLE001 - timeout, refused connection, reset: all transient
+                last_error = error
+                logger.warning("AI gateway access check failed (try %d of %d): %s",
+                               attempt + 1, RESOLVE_ATTEMPTS, type(error).__name__)
+                continue
+            if response.status_code in RESOLVE_RETRY_STATUSES and attempt + 1 < RESOLVE_ATTEMPTS:
+                logger.warning("AI gateway access check returned HTTP %d (try %d of %d)",
+                               response.status_code, attempt + 1, RESOLVE_ATTEMPTS)
+                continue
+            return response
+        raise HTTPException(503, "Current AI access could not be verified") from last_error
+
     def resolve(self) -> dict:
-        try:
-            response = httpx.post(self.config["resolveUrl"],
-                                  headers={"Authorization": f"Bearer {self.config['aiToGatewayKey']}"},
-                                  json={"delegation": self.delegation, "method": self.method, "path": self.path},
-                                  timeout=httpx.Timeout(8.0, connect=2.0), follow_redirects=False)
-        except Exception as error:
-            raise HTTPException(503, "Current AI access could not be verified") from error
+        response = self._post_resolve()
         if response.status_code in (401, 403):
             raise HTTPException(response.status_code, "AI session or company permission is no longer available")
         if response.status_code != 201 and response.status_code != 200:

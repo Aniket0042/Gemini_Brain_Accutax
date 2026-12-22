@@ -124,6 +124,64 @@ def test_resolver_failure_or_wrong_identity_fails_closed(gateway):
     assert switched.value.status_code == 503
 
 
+def _authority():
+    from gemini_brain.api.gateway_authority import GatewayAuthority
+    from starlette.requests import Request
+
+    return GatewayAuthority(Request({
+        "type": "http", "method": "POST", "scheme": "http", "server": ("127.0.0.1", 8000),
+        "path": "/api/v1/query/stream", "query_string": b"", "headers": [
+            (b"authorization", f"Bearer {TO_AI}".encode()),
+            (b"x-accutax-delegation", DELEGATION.encode()),
+        ]}))
+
+
+def test_a_slow_gateway_is_tried_again_once_before_access_is_refused(gateway):
+    """A read timeout at the last access check threw away a finished answer (21 Dec)."""
+    import httpx
+
+    authority = _authority()
+    calls = []
+
+    def flaky(url, **kwargs):
+        calls.append(kwargs["timeout"])
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("The read operation timed out")
+        return Response()
+
+    with patch("httpx.post", flaky), patch("time.sleep") as pause:
+        assert authority.resolve()["user_id"] == 5
+    assert len(calls) == 2
+    pause.assert_called_once()
+
+
+def test_a_gateway_error_status_is_tried_again_but_a_refusal_never_is(gateway):
+    authority = _authority()
+    with patch("httpx.post", side_effect=[Response(status=502), Response()]) as post, patch("time.sleep"):
+        assert authority.resolve()["user_id"] == 5
+    assert post.call_count == 2
+    for refusal in (401, 403):
+        with patch("httpx.post", side_effect=[Response(status=refusal), Response()]) as post, patch("time.sleep"):
+            with pytest.raises(HTTPException) as denied:
+                authority.resolve()
+        assert denied.value.status_code == refusal
+        assert post.call_count == 1
+
+
+def test_access_still_fails_closed_when_both_tries_fail(gateway):
+    import httpx
+
+    authority = _authority()
+    with patch("httpx.post", side_effect=httpx.ReadTimeout("slow")) as post, patch("time.sleep"):
+        with pytest.raises(HTTPException) as outage:
+            authority.resolve()
+    assert outage.value.status_code == 503 and post.call_count == 2
+    with patch("httpx.post", side_effect=[Response(status=503), Response(status=503)]) as post, patch("time.sleep"):
+        with pytest.raises(HTTPException) as down:
+            authority.resolve()
+    assert down.value.status_code == 503 and post.call_count == 2
+
+
 def test_company_revocation_stops_a_tool_before_it_runs(gateway):
     class Revoked:
         def resolve(self):
