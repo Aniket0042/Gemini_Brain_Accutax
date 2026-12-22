@@ -709,3 +709,8 @@
 .tokuse-dial-hub { fill: var(--ink); }
 .tokuse-dial.is-high .tokuse-dial-needle line, .tokuse-dial.is-high .tokuse-dial-hub { stroke: var(--danger-ink); fill: var(--danger-ink); }
 @media (prefers-reduced-motion: reduce) { .tokuse-dial-needle { transition: none; } }
+
+/* Both side panels closed: a wider chat column and chat box (home and running chats) */
+.app-layout.is-wide { --content-width: 960px; }
+.intro-v3, .intro-v2 { transition: max-width 200ms ease; }
+@media (prefers-reduced-motion: reduce) { .intro-v3, .intro-v2 { transition: none; } }

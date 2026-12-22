@@ -2260,7 +2260,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
       showUsage={!!usage}
       usage={usage}
     />
-    <div className={`app-layout${page === 'library' ? ' is-library' : ''}`}>
+    {/* Both side panels closed on the chat screen: the chat column and chat box get wider. */}
+    <div className={`app-layout${page === 'library' ? ' is-library' : ''}${page === 'chat' && sidebarCollapsed && (!glanceShown || glanceCollapsed) && !showCanvas && !showFilePreview ? ' is-wide' : ''}`}>
       {/* Left Sidebar */}
       <div className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <Sidebar
