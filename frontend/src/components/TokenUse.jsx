@@ -7,6 +7,8 @@ const fmt = (n) => {
   if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`;
   return String(Math.round(v));
 };
+// A 270-degree arc open at the bottom, like a speedometer (centre 12,13.5, radius 9).
+const ARC = 'M 5.64 19.86 A 9 9 0 1 1 18.36 19.86';
 const full = (n) => (Number(n) || 0).toLocaleString();
 
 /**
@@ -29,18 +31,21 @@ export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, context
   const monthTotal = month ? month.input + month.output : null;
   // The dial fills with how much of the model's context window this chat has used.
   const pct = contextWindow ? Math.max(0, Math.min(100, Number(contextWindow.percent) || 0)) : 0;
-  const R = 7;
-  const C = 2 * Math.PI * R;
   return (
     <div className="tokuse" ref={ref}>
       {dial ? (
         <button type="button" className={`tokuse-dial${pct >= 80 ? ' is-high' : ''}`} aria-haspopup="dialog" aria-expanded={open}
           aria-label={`Token use: ${full(chatTotal)} in this chat, ${pct}% of the context window`}
           title={`${fmt(chatTotal)} tokens in this chat · ${pct}% of context used`} onClick={() => setOpen((v) => !v)}>
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-            <circle cx="9" cy="9" r={R} className="tokuse-dial-track" />
-            <circle cx="9" cy="9" r={R} className="tokuse-dial-fill" strokeDasharray={C}
-              strokeDashoffset={C * (1 - Math.max(pct, chatTotal > 0 ? 3 : 0) / 100)} transform="rotate(-90 9 9)" />
+          {/* A speedometer: the arc fills and the needle turns with this chat's share of the context window. */}
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={ARC} className="tokuse-dial-track" pathLength="100" />
+            <path d={ARC} className="tokuse-dial-fill" pathLength="100" strokeDasharray="100"
+              strokeDashoffset={100 - Math.max(pct, chatTotal > 0 ? 3 : 0)} />
+            <g className="tokuse-dial-needle" style={{ transform: `rotate(${-135 + 2.7 * pct}deg)` }}>
+              <line x1="12" y1="13.5" x2="12" y2="7" />
+            </g>
+            <circle cx="12" cy="13.5" r="1.8" className="tokuse-dial-hub" />
           </svg>
         </button>
       ) : (

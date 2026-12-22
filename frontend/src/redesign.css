@@ -702,3 +702,10 @@
 .tokuse-dial-fill { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 300ms ease; }
 .tokuse-dial.is-high .tokuse-dial-fill { stroke: var(--danger-ink); }
 @media (prefers-reduced-motion: reduce) { .tokuse-dial-fill { transition: none; } }
+
+.tokuse-dial-track, .tokuse-dial-fill { stroke-width: 2.2; }
+.tokuse-dial-needle { transform-origin: 12px 13.5px; transition: transform 300ms ease; }
+.tokuse-dial-needle line { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+.tokuse-dial-hub { fill: var(--ink); }
+.tokuse-dial.is-high .tokuse-dial-needle line, .tokuse-dial.is-high .tokuse-dial-hub { stroke: var(--danger-ink); fill: var(--danger-ink); }
+@media (prefers-reduced-motion: reduce) { .tokuse-dial-needle { transition: none; } }
