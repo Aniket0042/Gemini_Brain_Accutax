@@ -13,7 +13,7 @@ const full = (n) => (Number(n) || 0).toLocaleString();
  * "0 tokens · 417.1k this month" under the composer. Click for the split (in / out), this chat and this month, plus
  * how full the model's context window is. Month figures are the person's own, from /usage/me; null while loading.
  */
-export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, contextWindow = null }) => {
+export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, contextWindow = null, dial = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -27,15 +27,30 @@ export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, context
 
   const chatTotal = chat.input + chat.output;
   const monthTotal = month ? month.input + month.output : null;
-  void contextWindow;
+  // The dial fills with how much of the model's context window this chat has used.
+  const pct = contextWindow ? Math.max(0, Math.min(100, Number(contextWindow.percent) || 0)) : 0;
+  const R = 7;
+  const C = 2 * Math.PI * R;
   return (
     <div className="tokuse" ref={ref}>
-      <button type="button" className="tokuse-btn" aria-haspopup="dialog" aria-expanded={open}
-        aria-label={`Token use: ${full(chatTotal)} in this chat`} onClick={() => setOpen((v) => !v)}>
-        <Gauge size={13} aria-hidden="true" />
-        <b>{fmt(chatTotal)}</b> tokens
-        {monthTotal != null && <span className="tokuse-month">· {fmt(monthTotal)} this month</span>}
-      </button>
+      {dial ? (
+        <button type="button" className={`tokuse-dial${pct >= 80 ? ' is-high' : ''}`} aria-haspopup="dialog" aria-expanded={open}
+          aria-label={`Token use: ${full(chatTotal)} in this chat, ${pct}% of the context window`}
+          title={`${fmt(chatTotal)} tokens in this chat · ${pct}% of context used`} onClick={() => setOpen((v) => !v)}>
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="9" r={R} className="tokuse-dial-track" />
+            <circle cx="9" cy="9" r={R} className="tokuse-dial-fill" strokeDasharray={C}
+              strokeDashoffset={C * (1 - Math.max(pct, chatTotal > 0 ? 3 : 0) / 100)} transform="rotate(-90 9 9)" />
+          </svg>
+        </button>
+      ) : (
+        <button type="button" className="tokuse-btn" aria-haspopup="dialog" aria-expanded={open}
+          aria-label={`Token use: ${full(chatTotal)} in this chat`} onClick={() => setOpen((v) => !v)}>
+          <Gauge size={13} aria-hidden="true" />
+          <b>{fmt(chatTotal)}</b> tokens
+          {monthTotal != null && <span className="tokuse-month">· {fmt(monthTotal)} this month</span>}
+        </button>
+      )}
       {open && (
         <div className="tokuse-pop" role="dialog" aria-label="Token use">
           <table className="tokuse-table">

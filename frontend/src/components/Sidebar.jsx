@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Sparkles, Zap, Check, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, Bot, Search, Plug } from 'lucide-react';
+import { Sparkles, Zap, Check, Plus, ArrowLeft, Trash2, ChevronDown, MoreVertical, Pin, PinOff, Pencil, Building2, Lock, Bot, Search, Plug, Layers } from 'lucide-react';
 import { initials } from './bots/botText';
 import './bots/bots-pages.css';
 
@@ -91,6 +91,8 @@ export const Sidebar = ({
   onOpenChats,
   onOpenBots,
   onOpenConnectors,
+  onOpenArtifacts,
+  artifactCount = 0,
   botsUnread = 0,
   onOpenBot,
   // Which model answers: the server's catalog (GET /models) and the current pick.
@@ -400,6 +402,19 @@ export const Sidebar = ({
             >
               <Plug size={16} aria-hidden="true" />
               <span>Connectors</span>
+            </button>
+          )}
+          {onOpenArtifacts && (
+            <button
+              type="button"
+              className={`sb-nav-item${page === 'library' ? ' active' : ''}`}
+              onClick={onOpenArtifacts}
+              aria-current={page === 'library' ? 'page' : undefined}
+              title="Everything AI made or found for you, and the files you gave it"
+            >
+              <Layers size={16} aria-hidden="true" />
+              <span>Artifacts</span>
+              {artifactCount > 0 && <span className="sb-nav-count">{artifactCount > 99 ? '99+' : artifactCount}</span>}
             </button>
           )}
           {bots.length > 0 && (

@@ -42,6 +42,7 @@ export const QueryInput = ({
   connectors = [],
   onOpenConnectors,
   scopeSlot = null,
+  actionsSlot = null,
   placeholder = 'Ask AccuTax AI…',
   suggestions = [],
 }) => {
@@ -236,6 +237,7 @@ export const QueryInput = ({
           {/* Effort is not user-selectable: every query runs at the highest
               tier its model supports. */}
           <div className="pp-inline" style={{ ...styles.rightActions, gridArea: 'actions' }}>
+            {actionsSlot}
             <ModelPicker catalog={catalog} model={model} onModelChange={onModelChange} disabled={isLoading} />
             <button
               type="button"
