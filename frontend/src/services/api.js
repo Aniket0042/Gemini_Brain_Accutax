@@ -451,11 +451,11 @@ export const fetchGmailStatus = async (token = '') => {
   }
 };
 
-export const startGmailConnect = async (returnTo = '/', token = '') => {
+export const startGmailConnect = async (returnTo = '/', token = '', write = true) => {
   const response = await fetch('/api/v1/gmail/connect', {
     method: 'POST',
     headers: gmailHeaders(token, true),
-    body: JSON.stringify({ return_to: returnTo }),
+    body: JSON.stringify({ return_to: returnTo, write }),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || !body?.url) throw new Error((body && body.detail) || 'Gmail could not be connected');
@@ -478,11 +478,11 @@ export const fetchOutlookStatus = async (token = '') => {
   }
 };
 
-export const startOutlookConnect = async (returnTo = '/', token = '') => {
+export const startOutlookConnect = async (returnTo = '/', token = '', write = true) => {
   const response = await fetch('/api/v1/outlook/connect', {
     method: 'POST',
     headers: gmailHeaders(token, true),
-    body: JSON.stringify({ return_to: returnTo }),
+    body: JSON.stringify({ return_to: returnTo, write }),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || !body?.url) throw new Error((body && body.detail) || 'Outlook could not be connected');

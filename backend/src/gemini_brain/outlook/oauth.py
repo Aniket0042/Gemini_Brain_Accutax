@@ -57,7 +57,7 @@ def _safe_return(path: Any) -> str:
     return p if p.startswith("/") and not p.startswith("//") else "/"
 
 
-def auth_url(user_id: int, return_to: str = "/") -> str:
+def auth_url(user_id: int, return_to: str = "/", write: bool = True) -> str:
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = store.encrypt({"u": int(user_id), "r": _safe_return(return_to), "v": verifier, "n": secrets.token_hex(8)})
@@ -66,7 +66,7 @@ def auth_url(user_id: int, return_to: str = "/") -> str:
         "redirect_uri": settings.outlook_redirect_uri,
         "response_type": "code",
         "response_mode": "query",
-        "scope": " ".join(outlook.requested_scopes()),
+        "scope": " ".join(outlook.requested_scopes(write)),
         "prompt": "select_account",
         "state": state,
         "code_challenge": challenge,

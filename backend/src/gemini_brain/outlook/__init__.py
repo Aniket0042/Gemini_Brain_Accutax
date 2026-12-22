@@ -25,8 +25,9 @@ MODIFY_SCOPE = "Mail.ReadWrite"
 PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad"
 
 
-def requested_scopes() -> List[str]:
-    return [*BASE_SCOPES, MODIFY_SCOPE if settings.outlook_actions_enabled else READ_SCOPE]
+def requested_scopes(write: bool = True) -> List[str]:
+    """Mail.ReadWrite when drafts and categories are on for this server and the person allowed them, else Mail.Read."""
+    return [*BASE_SCOPES, MODIFY_SCOPE if settings.outlook_actions_enabled and write else READ_SCOPE]
 
 
 def normalize_scopes(raw: Iterable[str] | str | None) -> List[str]:

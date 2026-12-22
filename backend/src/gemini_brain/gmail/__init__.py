@@ -19,8 +19,9 @@ MODIFY_SCOPE = "https://www.googleapis.com/auth/gmail.modify"
 SCOPE = READ_SCOPE  # kept for older imports
 
 
-def requested_scope() -> str:
-    return MODIFY_SCOPE if settings.gmail_actions_enabled else READ_SCOPE
+def requested_scope(write: bool = True) -> str:
+    """gmail.modify when drafts and labels are on for this server and the person allowed them, else read only."""
+    return MODIFY_SCOPE if settings.gmail_actions_enabled and write else READ_SCOPE
 
 
 def can_modify(record) -> bool:
