@@ -41,6 +41,7 @@ export const AiTopBar = ({
             <span>Usage</span>
           </button>
         ))}
+        {onOpenArtifacts && (
         <button
           type="button"
           className={`ai-artifacts-btn${artifactsPage ? ' is-current' : ''}`}
@@ -52,6 +53,7 @@ export const AiTopBar = ({
           <span>Artifacts</span>
           {artifactCount > 0 && <span className="ai-artifacts-count">{artifactCount}</span>}
         </button>
+        )}
       </div>
     </div>
   );
