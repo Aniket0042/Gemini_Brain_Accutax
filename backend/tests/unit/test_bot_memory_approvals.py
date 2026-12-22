@@ -105,7 +105,7 @@ def test_draft_notes_synced_to_memory(fake_conn):
 # Prompt Instructions & Approvals in Run Tests (Task 4.2 & 4.3)
 # =========================================================================
 
-@patch("gemini_brain.bots.run.get_user_allowed_orgs", return_value=[101])
+@patch("gemini_brain.bots.run.check_user_org_access", return_value=[101])
 @patch("gemini_brain.bots.preview.try_period")
 def test_run_bot_incorporates_instructions_and_sends_no_email(
     mock_try_period,

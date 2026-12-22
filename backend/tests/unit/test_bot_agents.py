@@ -128,7 +128,7 @@ def test_the_monitor_skips_state_watches(test_agent):
            "draft": BotDraft(agent="test", org_ids=[101], watches=["doc_check", "late_check"]).model_dump()}
     with patch.object(store, "list_active_bots_for_org", return_value=[bot]), \
          patch.object(store, "get_findings", return_value=[]), \
-         patch.object(monitor, "get_user_allowed_orgs", return_value=[101]):
+         patch.object(monitor, "check_user_org_access", return_value=[101]):
         monitor.handle_document_event("bill.saved", 101, [5])
     test_agent.engine.calls.assert_called_once_with(["doc_check"], "balanced")
     assert test_agent.engine.run.call_count == 1

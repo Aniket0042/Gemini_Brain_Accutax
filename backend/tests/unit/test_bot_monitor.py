@@ -220,7 +220,7 @@ def test_handle_document_event_no_bots(mock_list):
 
 
 @patch("gemini_brain.bots.store.list_active_bots_for_org")
-@patch("gemini_brain.bots.monitor.get_user_allowed_orgs", return_value=[101])
+@patch("gemini_brain.bots.monitor.check_user_org_access", return_value=[101])
 @patch("gemini_brain.vat_review.tool.run")
 @patch("gemini_brain.bots.store.get_findings", return_value=[])
 @patch("gemini_brain.bots.store.upsert_findings")

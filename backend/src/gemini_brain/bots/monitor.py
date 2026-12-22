@@ -13,7 +13,7 @@ import time
 from typing import Any, Dict, List, Optional, Sequence, Set
 from zoneinfo import ZoneInfo
 
-from gemini_brain.api.auth import get_user_allowed_orgs
+from gemini_brain.api.auth import check_user_org_access
 from gemini_brain.bots import agents, store, watches
 from gemini_brain.bots.schema import BotDraft
 from gemini_brain.config.settings import settings
@@ -178,7 +178,10 @@ def handle_document_event(
         owner_id = bot["owner_user_id"]
 
         # 1. Dynamic permission verification
-        allowed = get_user_allowed_orgs(owner_id)
+        allowed = check_user_org_access(owner_id, [org_id])
+        if allowed is None:
+            logger.warning("Bot %s: could not check owner %s's access to org %s", bot_id, owner_id, org_id)
+            continue
         if org_id not in allowed:
             logger.warning("Bot %s owner %s no longer has access to org %s", bot_id, owner_id, org_id)
             continue

@@ -178,7 +178,22 @@ export function botStatus(bot) {
   return { label: 'Active', tone: 'active' };
 }
 
-function parts(iso) {
+/** Bots are scheduled in Dubai time (the API's REPORT_TIMEZONE), so their times are shown in it. */
+const BOT_TIME_ZONE = 'Asia/Dubai';
+
+/** A timestamp with an offset ("...T05:00:00+00:00") as Dubai wall time; anything else unchanged. */
+function toBotTime(iso) {
+  if (!/T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(iso || '')) return iso;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  // sv-SE writes "2026-12-28 09:00"
+  return at.toLocaleString('sv-SE', {
+    timeZone: BOT_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).replace(' ', 'T');
+}
+
+function parts(value) {
+  const iso = toBotTime(value);
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(iso || '');
   if (!m) return null;
   return { date: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), time: m[4] ? `${m[4]}:${m[5]}` : '' };

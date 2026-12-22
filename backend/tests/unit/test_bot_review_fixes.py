@@ -39,7 +39,7 @@ def stores():
          patch.object(store, "update_finding_state") as upd, \
          patch.object(store, "upsert_findings") as ups, \
          patch.object(store, "list_memory", return_value=[]), \
-         patch.object(run_mod, "get_user_allowed_orgs", return_value=[101, 102]):
+         patch.object(run_mod, "check_user_org_access", return_value=[101, 102]):
         yield {"record": rec, "finish": fin, "get_findings": get_f, "update_state": upd, "upsert": ups}
 
 

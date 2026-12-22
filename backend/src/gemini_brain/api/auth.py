@@ -678,6 +678,45 @@ def _query_user_allowed_orgs(user_id: int, db_name: str = "", *, local_grants: b
         return None
 
 
+def check_user_org_access(user_id: int, org_ids: list[int], db_name: str = "") -> list[int] | None:
+    """Which of `org_ids` the user may access now, or None when the database could not answer.
+
+    For work with no signed-in request (bot runs). public.organizations and public.collaborators have row-level
+    security: a row shows only once app.current_org names its company, so each company is checked on its own, as in
+    fetch_organizations_from_db. The rule is Accutax's (owner or collaborator); the AI's local test grants count
+    only where local logins exist, never behind the gateway.
+    """
+    local_grants = settings.ai_auth_mode != "gateway"
+    sql = (f"SELECT id FROM ({_ACCUTAX_ACCESS_SQL}{_LOCAL_GRANTS_SQL if local_grants else ''}) AS access(id) "
+           "WHERE id = %(oid)s;")
+    try:
+        conn = get_connection(db_name)
+        previous_autocommit = getattr(conn, "autocommit", False)
+        cur = conn.cursor()
+        try:
+            conn.autocommit = False
+            allowed: list[int] = []
+            for oid in sorted({int(x) for x in org_ids}):
+                # SET LOCAL lasts until the end of this transaction only, so one company never leaks into the next.
+                cur.execute("SET LOCAL app.current_org = %s;", (str(oid),))
+                cur.execute(sql, {"uid": user_id, "oid": oid})
+                if cur.fetchall():
+                    allowed.append(oid)
+                conn.commit()
+            return allowed
+        finally:
+            try:
+                conn.rollback()  # after an error; nothing to undo otherwise
+                conn.autocommit = previous_autocommit
+            except Exception:
+                pass
+            cur.close()
+            conn.close()
+    except Exception as e:
+        logger.warning("Failed to check organization access of user %s: %s", user_id, e)
+        return None
+
+
 def _live_allowed_org_ids(user_id: int, accutax_token: str = "") -> list[int] | None:
     """Current organization access from the source of truth, or None if unreachable.
 

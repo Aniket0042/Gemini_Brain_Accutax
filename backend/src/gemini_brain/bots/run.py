@@ -1,7 +1,8 @@
 """run.py — One run of a bot (docs/VAT_BOT_IMPLEMENTATION_PLAN.md, task 2.4).
 
 1. Load the bot; run only when it is active.
-2. Re-check the owner's organization access now; drop organizations the owner lost.
+2. Re-check the owner's organization access now; drop organizations the owner lost. With none left the run is
+   saved as failed and the bot stays active, so its next scheduled run checks again.
 3. Leave out findings the owner dismissed.
 4. Check the right period: the VAT period that is due for return reminders, the current quarter otherwise.
 5. Compare with the last run: new findings, findings still there, findings that went away (fixed).
@@ -15,7 +16,7 @@ import logging
 import time
 from typing import Any, Dict, List, Optional
 
-from gemini_brain.api.auth import get_user_allowed_orgs
+from gemini_brain.api.auth import check_user_org_access
 from gemini_brain.bots import agents, preview, store
 from gemini_brain.bots.schema import BotDraft
 # Kept so tests and callers that patch these through run.py reach the same modules the VAT agent uses.
@@ -95,12 +96,14 @@ def run_bot(
         return {"status": "skipped", "reason": "not_active", "bot_id": bot_id, "current_status": bot["status"]}
 
     owner_user_id = bot["owner_user_id"]
-    allowed_orgs = set(get_user_allowed_orgs(owner_user_id) or [])
-    bot_org_ids = [oid for oid in bot["org_ids"] if oid in allowed_orgs]
+    allowed_orgs = check_user_org_access(owner_user_id, bot["org_ids"])
+    bot_org_ids = [oid for oid in bot["org_ids"] if oid in (allowed_orgs or [])]
 
     if not bot_org_ids:
-        msg = "No access to the bot's organizations"
-        store.set_status(bot_id, owner_user_id, status="error", status_note=msg)
+        # None: the check itself failed, which says nothing about the owner's access.
+        msg = ("Could not check access to the bot's organizations" if allowed_orgs is None
+               else "No access to the bot's organizations")
+        logger.warning("Bot %s owner %s: %s %s", bot_id, owner_user_id, msg, bot["org_ids"])
         run_rec = store.record_run(bot_id, trigger=trigger, status="failed", error=msg)
         store.finish_run(run_rec["id"], status="failed", error=msg)
         return {"status": "error", "error": msg, "bot_id": bot_id}

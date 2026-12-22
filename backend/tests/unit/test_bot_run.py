@@ -44,7 +44,7 @@ def test_run_bot_not_active(mock_get, sample_bot):
 
 
 @patch("gemini_brain.bots.store.get")
-@patch("gemini_brain.bots.run.get_user_allowed_orgs", return_value=[999])
+@patch("gemini_brain.bots.run.check_user_org_access", return_value=[])
 @patch("gemini_brain.bots.store.set_status")
 @patch("gemini_brain.bots.store.record_run", return_value={"id": "run-fail"})
 @patch("gemini_brain.bots.store.finish_run")
@@ -54,11 +54,30 @@ def test_run_bot_no_org_access(mock_fin, mock_rec, mock_status, mock_orgs, mock_
     res = run_bot(sample_bot["id"])
     assert res["status"] == "error"
     assert "No access" in res["error"]
-    mock_status.assert_called_once_with(sample_bot["id"], 7, status="error", status_note="No access to the bot's organizations")
+    mock_orgs.assert_called_once_with(7, [101])
+    mock_fin.assert_called_once_with("run-fail", status="failed", error="No access to the bot's organizations")
+    mock_status.assert_not_called()  # stays active: the scheduler only runs active bots, so it can try again
 
 
 @patch("gemini_brain.bots.store.get")
-@patch("gemini_brain.bots.run.get_user_allowed_orgs", return_value=[101])
+@patch("gemini_brain.bots.run.check_user_org_access", return_value=None)
+@patch("gemini_brain.bots.store.update")
+@patch("gemini_brain.bots.store.set_status")
+@patch("gemini_brain.bots.store.record_run", return_value={"id": "run-fail"})
+@patch("gemini_brain.bots.store.finish_run")
+def test_run_bot_access_check_unavailable(mock_fin, mock_rec, mock_status, mock_update, mock_orgs, mock_get, sample_bot):
+    """A database that cannot answer is not a lost permission: no organization is dropped, no data is read."""
+    mock_get.return_value = sample_bot
+    with patch("gemini_brain.bots.preview.try_period") as mock_try:
+        res = run_bot(sample_bot["id"])
+    assert res["status"] == "error" and "Could not check access" in res["error"]
+    mock_try.assert_not_called()
+    mock_status.assert_not_called()
+    mock_update.assert_not_called()
+
+
+@patch("gemini_brain.bots.store.get")
+@patch("gemini_brain.bots.run.check_user_org_access", return_value=[101])
 @patch("gemini_brain.bots.store.get_findings")
 @patch("gemini_brain.bots.preview.try_period")
 @patch("gemini_brain.bots.store.record_run", return_value={"id": "run-ok-1"})

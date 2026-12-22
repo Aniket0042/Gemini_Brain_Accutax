@@ -264,7 +264,7 @@ def run_twice(cube, first, second):
          patch.object(store, "update_finding_state",
                       side_effect=lambda b, k, s: (fixed.append(k), saved[k].update(state=s))), \
          patch.object(store, "list_memory", return_value=[]), \
-         patch.object(run_mod, "get_user_allowed_orgs", return_value=[1]):
+         patch.object(run_mod, "check_user_org_access", return_value=[1]):
         for rows in (first, second):
             cube.open = rows
             results.append(run_mod.run_bot("b1"))
@@ -310,7 +310,7 @@ def test_monitor_runs_only_document_watches_on_invoice_saved():
     bot = ar_bot(("invoice_overdue", "customer_overdue", "duplicate_invoice"))
     with patch.object(store, "list_active_bots_for_org", return_value=[bot]), \
          patch.object(store, "get_findings", return_value=[]), \
-         patch.object(monitor, "get_user_allowed_orgs", return_value=[1]), \
+         patch.object(monitor, "check_user_org_access", return_value=[1]), \
          patch.object(ar_engine.vat_review_tool, "run", return_value={"groups": [], "findings": []}) as review, \
          patch.object(open_docs_scan, "due_items") as due, \
          patch.object(open_docs_scan, "customer_items") as customers:

@@ -218,7 +218,7 @@ def test_a_paid_bill_is_marked_fixed_on_the_next_run(cube):
          patch.object(store, "upsert_findings", side_effect=upsert), \
          patch.object(store, "update_finding_state", side_effect=lambda b, k, s: fixed.append(k)), \
          patch.object(store, "list_memory", return_value=[]), \
-         patch.object(run_mod, "get_user_allowed_orgs", return_value=[1]):
+         patch.object(run_mod, "check_user_org_access", return_value=[1]):
         first = run_mod.run_bot("ap-1")
         assert first["summary"]["new_findings"] == 2 and first["summary"]["position"]["kind"] == "payables"
         assert first["summary"]["return_position"] is None
@@ -233,7 +233,7 @@ def test_the_monitor_runs_only_document_watches_for_an_ap_bot(cube):
     bot = ap_bot(watches=("bill_overdue", "duplicate_bill"))
     with patch.object(store, "list_active_bots_for_org", return_value=[bot]), \
          patch.object(store, "get_findings", return_value=[]), \
-         patch.object(monitor, "get_user_allowed_orgs", return_value=[1]), \
+         patch.object(monitor, "check_user_org_access", return_value=[1]), \
          patch.object(ap_engine.vat_review_tool, "run", return_value={"groups": [], "findings": []}) as review, \
          patch.object(payables_scan, "due_items") as due:
         monitor.handle_document_event("bill.saved", 1, [5])
