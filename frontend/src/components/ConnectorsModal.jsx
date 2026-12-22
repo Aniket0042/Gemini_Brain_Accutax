@@ -23,6 +23,7 @@ export const CONNECTORS = {
     can: 'Search and read mail and attachments. With the extra permission it also prepares drafts, applies labels, archives and zips receipts: each waits for your click on a card.',
     never: 'It never sends or deletes mail.',
     labels: 'labels',
+    writeLabel: 'Create drafts and labels',
     status: fetchGmailStatus, start: startGmailConnect, disconnect: disconnectGmail, complete: completeGmailConnect,
     callback: 'http://localhost:3535/api/v1/gmail/callback?state=…&code=…',
   },
@@ -34,6 +35,7 @@ export const CONNECTORS = {
     can: 'Search and read mail and attachments. With the extra permission it also prepares drafts, applies categories, moves mail and zips receipts: each waits for your click on a card.',
     never: 'It never sends or deletes mail.',
     labels: 'categories, folders',
+    writeLabel: 'Create drafts and sort mail',
     status: fetchOutlookStatus, start: startOutlookConnect, disconnect: disconnectOutlook, complete: completeOutlookConnect,
     callback: 'http://localhost:3535/api/v1/outlook/callback?code=…&state=…',
   },
@@ -68,7 +70,7 @@ const PERMS = {
   mail: (C) => [
     { key: 'search', label: 'Search emails', hint: 'Find messages by sender, subject or date', kind: 'Read' },
     { key: 'read', label: 'Read messages and attachments', hint: 'Open invoices, bills and receipts you received', kind: 'Read' },
-    { key: 'write', label: `Create drafts and ${C.labels}`, hint: 'Write a draft for you to review. Nothing is sent', kind: 'Write', optional: true },
+    { key: 'write', label: C.writeLabel, hint: 'Write a draft for you to review. Nothing is sent', kind: 'Write', optional: true },
   ],
   files: () => [
     { key: 'search', label: 'Search files', hint: 'Find files by name or what is in them', kind: 'Read' },
@@ -188,7 +190,9 @@ const PermList = ({ perms, write, onWrite, name }) => (
 );
 
 const fmtDate = (v) => {
-  const d = v ? new Date(v) : null;
+  // The server sends seconds since 1970 (or an ISO date).
+  const n = typeof v === 'number' || /^\d+(\.\d+)?$/.test(String(v || '')) ? Number(v) : null;
+  const d = v ? new Date(n != null ? (n < 1e12 ? n * 1000 : n) : v) : null;
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 };
 
@@ -263,7 +267,7 @@ const ManageDialog = ({ id, token, status: given, onChange, onClose }) => {
               {changed && (
                 <div className="cxd-change">
                   <p>{write
-                    ? `To let the assistant prepare drafts and ${C.labels}, sign in again with ${C.company} and allow the extra permission.`
+                    ? `To let the assistant prepare drafts and sort mail (${C.labels}), sign in again with ${C.company} and allow the extra permission.`
                     : `To make ${C.name} read only, sign in again with ${C.company}.`}</p>
                   {started && !sameOrigin ? (
                     <>
