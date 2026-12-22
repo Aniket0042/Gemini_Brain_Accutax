@@ -45,7 +45,7 @@ def _safe_return(path: Any) -> str:
     return p if p.startswith("/") and not p.startswith("//") else "/"
 
 
-def auth_url(user_id: int, return_to: str = "/") -> str:
+def auth_url(user_id: int, return_to: str = "/", write: bool = True) -> str:
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = store.encrypt({"u": int(user_id), "r": _safe_return(return_to), "v": verifier, "n": secrets.token_hex(8)})
@@ -53,7 +53,7 @@ def auth_url(user_id: int, return_to: str = "/") -> str:
         "client_id": settings.gmail_client_id,
         "redirect_uri": settings.gmail_redirect_uri,
         "response_type": "code",
-        "scope": gmail.requested_scope(),
+        "scope": gmail.requested_scope(write),
         "access_type": "offline",
         "prompt": "consent",
         "include_granted_scopes": "false",

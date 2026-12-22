@@ -69,6 +69,8 @@ def outlook_status(current_user: CurrentUser = Depends(get_current_user)) -> Dic
 
 class ConnectBody(BaseModel):
     return_to: str = "/"
+    #: Ask for the write permission (drafts and labels or categories) too. Off: read only, whatever the server allows.
+    write: bool = True
 
 
 @router.post("/connect", summary="The Microsoft sign-in link that connects this person's Outlook")
@@ -76,7 +78,7 @@ def outlook_connect(body: ConnectBody, current_user: CurrentUser = Depends(get_c
     if not outlook.enabled():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Outlook is not set up on this server")
     _audit("outlook_connect_started", user_id=current_user.user_id)
-    return {"url": oauth.auth_url(current_user.user_id, body.return_to)}
+    return {"url": oauth.auth_url(current_user.user_id, body.return_to, write=body.write)}
 
 
 def _return_base() -> str:

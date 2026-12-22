@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  X, Search, ArrowLeft, CheckCircle2, Loader2, Unplug, ExternalLink, ShieldCheck, ChevronDown,
+  X, ArrowLeft, CheckCircle2, Loader2, Unplug, ExternalLink, ShieldCheck, ChevronDown, Check, Settings2,
 } from 'lucide-react';
 import { GmailIcon, OutlookIcon, SharePointIcon, DriveIcon } from './MailIcons';
 import {
@@ -67,35 +68,42 @@ export const CONNECTORS = {
   },
 };
 
-const FILTERS = [['all', 'All'], ['connected', 'Connected'], ['files', 'Files'], ['mail', 'Email']];
+// What the Connect dialog's first step lists. Read rows are needed to use the connector, so they stay on. The mail
+// write row is a real switch: off asks Google or Microsoft for read-only access (POST /connect {write:false}).
+const PERMS = {
+  mail: (C) => [
+    { key: 'search', label: 'Search emails', hint: 'Find messages by sender, subject or date', kind: 'Read' },
+    { key: 'read', label: 'Read messages and attachments', hint: 'Open invoices, bills and receipts you received', kind: 'Read' },
+    { key: 'write', label: `Create drafts and ${C.labels}`, hint: 'Write a draft for you to review. Nothing is sent', kind: 'Write', optional: true },
+  ],
+  files: () => [
+    { key: 'search', label: 'Search files', hint: 'Find files by name or what is in them', kind: 'Read' },
+    { key: 'read', label: 'Read files', hint: 'Open statements, contracts and spreadsheets', kind: 'Read' },
+    { key: 'save', label: 'Save reports', hint: 'Into a folder named Accutax AI Reports, only when you click', kind: 'Write' },
+  ],
+};
+const STEPS = ['Access', 'Account', 'Done'];
 
 // `statuses`: { gmail, outlook, sharepoint, gdrive } each { available, connected, ... } held by the page.
 // `onChange(key, status)` reports a fresh status. `open` is the connector to show first (after a sign-in
 // returned), or '' for the list. `notice` is the sign-in result text for that connector.
 export const ConnectorsModal = ({ onClose, token = '', statuses = {}, onChange, open = '', notice = '', asPage = false }) => {
-  const [view, setView] = useState(open && CONNECTORS[open] ? open : '');
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [view, setView] = useState(open && CONNECTORS[open] && !notice ? open : '');
+  // The Connect dialog: { id, step }. A sign-in that came back reopens it on Done (or on Account with the error).
+  const [dialog, setDialog] = useState(() => (open && CONNECTORS[open] && notice ? { id: open, step: 2, back: true } : null));
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || dialog) return;
       if (view) setView('');
       else if (!asPage) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, view, asPage]);
+  }, [onClose, view, asPage, dialog]);
 
-  const visible = useMemo(() => Object.entries(CONNECTORS).filter(([key, c]) => {
-    if (statuses[key]?.available === false) return false;
-    if (filter === 'connected' && !statuses[key]?.connected) return false;
-    if ((filter === 'files' || filter === 'mail') && c.group !== filter) return false;
-    const q = query.trim().toLowerCase();
-    return !q || `${c.name} ${c.company} ${c.category} ${c.tagline}`.toLowerCase().includes(q);
-  }), [statuses, filter, query]);
-
-  const connectedCount = Object.keys(CONNECTORS).filter((k) => statuses[k]?.connected).length;
+  const visible = Object.entries(CONNECTORS).filter(([key]) => statuses[key]?.available !== false);
+  const connectedCount = visible.filter(([k]) => statuses[k]?.connected).length;
 
   return (
     <div className={asPage ? 'cx-page' : 'modal-overlay'} onClick={asPage ? undefined : onClose}>
@@ -105,58 +113,196 @@ export const ConnectorsModal = ({ onClose, token = '', statuses = {}, onChange, 
           ? !view && <button type="button" className="cx-back cx-pageback" onClick={onClose}><ArrowLeft size={15} /> Back to chat</button>
           : <button className="icon-btn cx-close" onClick={onClose} aria-label="Close"><X size={16} /></button>}
         {view ? (
-          <Detail
-            id={view} token={token} status={statuses[view]} notice={view === open ? notice : ''}
-            onBack={() => setView('')} onChange={onChange}
-          />
+          <Detail id={view} token={token} status={statuses[view]} notice="" onBack={() => setView('')} onChange={onChange} />
         ) : (
           <>
             <div className="cx-head">
               <h2 className="cx-title">Connectors</h2>
               <p className="cx-sub">
-                Let the assistant read the places where your bills and statements live.
-                {connectedCount > 0 && <> {connectedCount} connected.</>}
+                Let the assistant look through your email and files when you ask · {connectedCount} of {visible.length} connected
               </p>
             </div>
-            <div className="cx-tools">
-              <label className="cx-search">
-                <Search size={15} />
-                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search connectors" />
-              </label>
-              <div className="cx-filters" role="tablist">
-                {FILTERS.map(([key, label]) => (
-                  <button key={key} type="button" role="tab" aria-selected={filter === key}
-                    className={`cx-filter${filter === key ? ' on' : ''}`} onClick={() => setFilter(key)}>{label}</button>
-                ))}
-              </div>
-            </div>
             {visible.length === 0 ? (
-              <p className="cx-empty">{filter === 'connected' ? 'Nothing is connected yet.' : 'No connector matches.'}</p>
+              <p className="cx-empty">No connectors are set up on this server.</p>
             ) : (
-              <ul className="cx-list">
+              <ul className="cx-grid">
                 {visible.map(([key, c]) => {
                   const st = statuses[key] || {};
                   return (
-                    <li key={key}>
-                      <button type="button" className="cx-row" onClick={() => setView(key)}>
-                        <span className="cx-logo"><c.Logo size={26} /></span>
+                    <li key={key} className="cx-tile">
+                      <div className="cx-tile-top">
+                        <span className="cx-logo"><c.Logo size={24} /></span>
                         <span className="cx-text">
-                          <span className="cx-name">{c.name}{st.connected && <span className="cx-pill ok"><span className="cx-dot" />Connected</span>}</span>
+                          <span className="cx-name">{c.name}</span>
                           <span className="cx-line">{c.tagline}</span>
-                          <span className="cx-by">{c.category} · By {c.company}</span>
                         </span>
-                        <span className={`cx-act${st.connected ? ' ghost' : ''}`}>{st.connected ? 'Manage' : 'Connect'}</span>
-                      </button>
+                      </div>
+                      <div className="cx-tile-foot">
+                        <span className={`cx-status${st.connected ? ' ok' : ''}`}>
+                          <span className="cx-dot" />{st.connected ? `Connected${st.email ? ` · ${st.email}` : ''}` : 'Not connected'}
+                        </span>
+                        {st.connected ? (
+                          <button type="button" className="cx-btn ghost sm" onClick={() => setView(key)}><Settings2 size={14} /> Manage</button>
+                        ) : (
+                          <button type="button" className="cx-btn sm" onClick={() => setDialog({ id: key, step: 0 })}>Connect</button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
               </ul>
             )}
-            <p className="cx-foot"><ShieldCheck size={13} /> Read access by default. Anything that writes waits for your click on a card. Disconnect at any time.</p>
+            <p className="cx-foot"><ShieldCheck size={13} /> The assistant only looks things up when you ask. Anything that writes waits for your click. Disconnect at any time.</p>
           </>
         )}
       </div>
+      {dialog && (
+        <ConnectDialog
+          id={dialog.id} first={dialog.step} returned={dialog.back} token={token} status={statuses[dialog.id]}
+          notice={dialog.back ? notice : ''} onChange={onChange}
+          onClose={() => setDialog(null)} onManage={() => { setView(dialog.id); setDialog(null); }}
+        />
+      )}
     </div>
+  );
+};
+
+/** "Connect Gmail": Access (what it may do) → Account (sign in with the provider) → Done. */
+const ConnectDialog = ({ id, first = 0, returned = false, token, status: given, notice, onChange, onClose, onManage }) => {
+  const C = CONNECTORS[id];
+  const [status, setStatus] = useState(given || null);
+  const [step, setStep] = useState(first);
+  const [write, setWrite] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(returned && notice && !given?.connected ? notice : '');
+  const [started, setStarted] = useState(false);
+  const [pasted, setPasted] = useState('');
+
+  const load = useCallback(async () => {
+    const s = await C.status(token);
+    setStatus(s);
+    if (onChange) onChange(id, s);
+    return s;
+  }, [C, token, onChange, id]);
+
+  // Back from the provider: Done when it is connected, else the Account step with what went wrong.
+  useEffect(() => {
+    load().then((s) => { if (returned) setStep(s?.connected ? 2 : 1); }).catch((e) => setError(e.message));
+  }, [load, returned]);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const perms = PERMS[C.group](C).filter((p) => !p.optional || (id === 'gmail' || id === 'outlook') && status?.actions_available);
+  const sameOrigin = !status?.connect_origin || status.direct || status.connect_origin === window.location.origin;
+  const run = async (fn) => {
+    setBusy(true);
+    setError('');
+    try { await fn(); } catch (e) { setError(e.message); setBusy(false); return; }
+    setBusy(false);
+  };
+  const start = (rt) => (C.group === 'mail' ? C.start(rt, token, write) : C.start(rt, token));
+  const signIn = () => run(async () => {
+    if (sameOrigin) { window.location.assign(await start('/')); return; }
+    window.open(await start('/'), '_blank', 'noopener');
+    setStarted(true);
+  });
+  const finish = () => run(async () => {
+    await C.complete(pasted, token);
+    setPasted('');
+    const s = await load();
+    if (s?.connected) setStep(2);
+  });
+
+  return createPortal(
+    <div className="cxd-wrap" role="presentation" onClick={onClose}>
+      <div className="cxd" role="dialog" aria-modal="true" aria-label={`Connect ${C.name}`} onClick={(e) => e.stopPropagation()}>
+        <div className="cxd-head">
+          <span className="cx-logo"><C.Logo size={24} /></span>
+          <div className="cxd-title"><h2>Connect {C.name}</h2><p>{C.company} · {C.category}</p></div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        <ol className="cxd-steps" aria-label="Steps">
+          {STEPS.map((label, i) => (
+            <li key={label} className={i < step ? 'is-done' : i === step ? 'is-on' : ''} aria-current={i === step ? 'step' : undefined}>
+              <span className="cxd-bar" /><span>{label}</span>
+            </li>
+          ))}
+        </ol>
+
+        {step === 0 && (
+          <div className="cxd-body">
+            <p className="cxd-lead">Choose what the assistant may do. Writing is off to start.</p>
+            <ul className="cxd-perms">
+              {perms.map((p) => {
+                const on = p.kind === 'Read' || !p.optional || write;
+                const locked = !p.optional;
+                return (
+                  <li key={p.key}>
+                    <span className="cxd-perm">
+                      <span className="cxd-perm-name">{p.label} <span className={`cxd-tag${p.kind === 'Write' ? ' is-write' : ''}`}>{p.kind}</span></span>
+                      <span className="cxd-perm-hint">{p.hint}</span>
+                    </span>
+                    <button type="button" role="switch" aria-checked={on} disabled={locked}
+                      aria-label={p.label} title={locked ? (p.kind === 'Read' ? `Needed to use ${C.name}` : 'Part of the sign-in. Each save waits for your click') : undefined}
+                      className={`cxd-switch${on ? ' is-on' : ''}`} onClick={() => setWrite((v) => !v)}>
+                      <span />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="cxd-note"><ShieldCheck size={13} /> The assistant only looks things up when you ask. {C.never} You can disconnect at any time.</p>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="cxd-body">
+            <p className="cxd-lead">Sign in with the {C.company} account you want to use.</p>
+            <button type="button" className="cxd-account" onClick={signIn} disabled={busy}>
+              <span className="cx-logo"><C.Logo size={20} /></span>
+              <span>Sign in with {C.company}</span>
+              {busy ? <Loader2 size={15} className="spin" /> : <ExternalLink size={15} />}
+            </button>
+            {C.note && <p className="cxd-note">{C.note}</p>}
+            {started && !sameOrigin && (
+              <div className="cxd-paste">
+                <p>In the {C.company} tab, choose your account and allow access. {C.company} then opens a page that does not load. Copy its full address and paste it here.</p>
+                <input type="text" className="cx-input" value={pasted} onChange={(e) => setPasted(e.target.value)}
+                  placeholder={C.callback} aria-label={`Address of the page ${C.company} opened`} />
+              </div>
+            )}
+            <p className="cxd-note"><ShieldCheck size={13} /> You sign in on {C.company}&apos;s own page, so Accutax never sees your password.</p>
+            {error && <p className="cx-error" role="alert">{error}</p>}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="cxd-body cxd-done">
+            <span className="cxd-done-icon"><Check size={22} /></span>
+            <h3>{C.name} is connected</h3>
+            {status?.email && <p className="cxd-lead">{status.email}</p>}
+            <p className="cxd-lead">Try asking:</p>
+            <ul className="cxd-tries">{C.tries.map((t) => <li key={t}>“{t}”</li>)}</ul>
+          </div>
+        )}
+
+        <div className="cxd-foot">
+          {step === 0 && <><button type="button" className="cx-btn ghost" onClick={onClose}>Cancel</button>
+            <button type="button" className="cx-btn" onClick={() => setStep(1)}>Continue</button></>}
+          {step === 1 && <><button type="button" className="cx-btn ghost" onClick={() => setStep(0)} disabled={busy}>Back</button>
+            {started && !sameOrigin
+              ? <button type="button" className="cx-btn" onClick={finish} disabled={busy || !pasted.includes('code=')}>Finish connecting</button>
+              : <button type="button" className="cx-btn" onClick={signIn} disabled={busy}>Connect</button>}</>}
+          {step === 2 && <><button type="button" className="cx-btn ghost" onClick={onManage}>Manage</button>
+            <button type="button" className="cx-btn" onClick={onClose}>Done</button></>}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 };
 
