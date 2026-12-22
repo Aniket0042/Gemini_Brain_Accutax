@@ -174,3 +174,10 @@
 .cxd-tries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink); }
 .cxd-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
 @media (prefers-reduced-motion: reduce) { .cxd-switch, .cxd-switch span { transition: none; } }
+.cxd-always { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--accent-ink); white-space: nowrap; }
+.cxd-change { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
+.cxd-change p { margin: 0; font-size: 12px; line-height: 17px; color: var(--ink-soft); }
+.cxd-foot.is-split { justify-content: space-between; }
+.cxd-danger { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 8px 4px; color: var(--danger-ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.cxd-danger:hover:not(:disabled) { text-decoration: underline; }
+.cxd-danger:disabled { opacity: .6; cursor: default; }
