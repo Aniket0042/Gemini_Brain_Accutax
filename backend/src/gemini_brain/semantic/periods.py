@@ -31,8 +31,8 @@ def parse_date(value: Any) -> Optional[dt.date]:
 
 
 def last_days(days: int, today: dt.date) -> Tuple[dt.date, dt.date]:
-    """Today and the `days` days before it: the window of the Accutax Taxes page and dashboard, so figures match."""
-    return today - dt.timedelta(days=days), today
+    """`days` days, today included: 24 Nov to 23 Dec for 30 days, as the Accutax Taxes page counts, so figures match."""
+    return today - dt.timedelta(days=days - 1), today
 
 
 def _month_start(d: dt.date, back: int = 0) -> dt.date:
