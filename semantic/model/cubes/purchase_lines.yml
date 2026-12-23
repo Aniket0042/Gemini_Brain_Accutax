@@ -4,6 +4,7 @@
 # Excluded: purchase orders, drafts, voided and cancelled documents. The document
 # date is reception_date (text), falling back to created_date, as Accutax does.
 # Every join also matches on organization.
+# A posted document without a status counts, as on the Accutax Taxes page; its status reads NO_STATUS.
 #
 # No curly braces in SQL literals: Cube's YAML reads {...} as a member reference.
 cubes:
@@ -16,7 +17,7 @@ cubes:
              e.organization_id                             AS organization_id,
              e.expense_type                                AS document_type,
              e.receipt_number                              AS document_number,
-             st.value                                      AS status,
+             COALESCE(st.value, 'NO_STATUS')               AS status,
              COALESCE(
                CASE WHEN CAST(e.reception_date AS TEXT) ~ '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
                     THEN CAST(LEFT(CAST(e.reception_date AS TEXT), 10) AS DATE) END,
@@ -40,7 +41,7 @@ cubes:
                   THEN 1 ELSE 0 END                         AS reverse_charge_coded
       FROM   public.expense e
       JOIN   public.expense_items ei ON ei.expense_id = e.id
-      JOIN   public.status_type   st ON st.id = e.status_type_id
+      LEFT   JOIN public.status_type st ON st.id = e.status_type_id
       LEFT   JOIN public.contacts              c   ON c.id   = e.contact_id      AND c.organization_id  = e.organization_id
       LEFT   JOIN public.country_type          ctry ON ctry.id = c.country_id
       LEFT   JOIN public.expense_category_type ect ON ect.id = e.expense_category_type_id
@@ -51,7 +52,7 @@ cubes:
       WHERE  e.expense_type IN ('BILL', 'EXPENSE', 'CASH_EXPENSE', 'VENDOR_CREDIT')
         AND  e.is_draft = false
         AND  e.voided_at IS NULL
-        AND  st.value NOT IN ('CANCELLED', 'VOIDED')
+        AND  COALESCE(st.value, 'NO_STATUS') NOT IN ('CANCELLED', 'VOIDED')
 
     joins:
       - name: organizations

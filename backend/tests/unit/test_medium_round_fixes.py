@@ -4,6 +4,7 @@ import datetime as dt
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 import yaml
 
 from gemini_brain.artifacts.report_spec import build_report_spec
@@ -89,6 +90,14 @@ def test_purchases_give_the_self_assessed_reverse_charge_vat():
     assert "0.05" in measures["reverse_charge_vat"]["sql"]
     assert "NOT the self-assessed" in measures["reverse_charge_vat_recorded"]["description"]
     assert {"reverse_charge_vat", "reverse_charge_net"} <= _view_members("purchases")
+
+
+@pytest.mark.parametrize("name", ["sales_lines", "purchase_lines"])
+def test_a_posted_document_without_a_status_still_counts(name):
+    """KAN-38: a vendor credit with no status was dropped, so input VAT was 40.00 above the Taxes page."""
+    sql = " ".join(_cube(name)["sql"].split())
+    assert "LEFT JOIN public.status_type" in sql
+    assert "COALESCE(st.value, 'NO_STATUS') NOT IN ('CANCELLED', 'VOIDED')" in sql
 
 
 def test_vat_settings_give_the_quarter_group():
