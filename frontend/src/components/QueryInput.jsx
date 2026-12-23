@@ -86,24 +86,20 @@ export const QueryInput = ({
     if (!textarea) return;
     const lineHeight = parseFloat(window.getComputedStyle(textarea).lineHeight) || 24;
 
-    if (!expanded) {
-      rowWidthRef.current = textarea.clientWidth;
-      textarea.style.height = `${lineHeight}px`;
-      textarea.style.overflowY = 'hidden';
-      // Expand on a line break, or once the text no longer fits the row.
-      if (prompt && (prompt.includes('\n') || textarea.scrollHeight > lineHeight + 2)) {
-        setExpanded(true);
-      }
+    if (!expanded) rowWidthRef.current = textarea.clientWidth;
+
+    // One test decides both directions. It must not read scrollHeight: a CSS min-height (the tall composer)
+    // makes that look like wrapped text, and two tests that disagree flip the shape forever (React error #185).
+    const needsExpanded = prompt.includes('\n')
+      || (Boolean(prompt) && measureText(prompt, textarea) > rowWidthRef.current - 6);
+    if (needsExpanded !== expanded) {
+      setExpanded(needsExpanded);
       return;
     }
 
-    const fitsRow = !prompt.includes('\n') && measureText(prompt, textarea) <= rowWidthRef.current - 6;
-    if (!prompt || fitsRow) {
-      setExpanded(false);
-      return;
-    }
-    textarea.style.height = 'auto';
-    const scrollHeight = textarea.scrollHeight;
+    // An empty box stays one line high: a long placeholder also counts in scrollHeight.
+    textarea.style.height = prompt ? 'auto' : `${lineHeight}px`;
+    const scrollHeight = prompt ? textarea.scrollHeight : lineHeight;
     textarea.style.height = `${Math.max(lineHeight, Math.min(scrollHeight, maxHeight))}px`;
     textarea.style.overflowY = scrollHeight > maxHeight ? 'auto' : 'hidden';
   }, [prompt, expanded, maxHeight]);
