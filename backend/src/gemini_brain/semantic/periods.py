@@ -7,11 +7,16 @@ so "this year" never reaches into future-dated documents.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import Any, Dict, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 PRESETS = ("today", "this_month", "last_month", "this_quarter", "last_quarter",
-           "ytd", "last_year", "last_12_months")
+           "ytd", "last_year", "last_12_months",
+           "last_7_days", "last_30_days", "last_60_days", "last_90_days")
+
+#: "last_30_days" and the like, for any number of days: the window ends today, never at a month's end (KAN-38).
+_LAST_DAYS = re.compile(r"last_(\d{1,4})_days")
 
 
 def today_in(tz: str) -> dt.date:
@@ -23,6 +28,11 @@ def parse_date(value: Any) -> Optional[dt.date]:
     if not value:
         return None
     return dt.date.fromisoformat(str(value).strip()[:10])
+
+
+def last_days(days: int, today: dt.date) -> Tuple[dt.date, dt.date]:
+    """Today and the `days` days before it: the window of the Accutax Taxes page and dashboard, so figures match."""
+    return today - dt.timedelta(days=days), today
 
 
 def _month_start(d: dt.date, back: int = 0) -> dt.date:
@@ -51,6 +61,9 @@ def resolve(period: Optional[Dict[str, Any]], today: dt.date) -> Tuple[dt.date, 
         return dt.date(today.year - 1, 1, 1), dt.date(today.year - 1, 12, 31)
     if preset == "last_12_months":
         return _month_start(today, 11), today
+    rolling = _LAST_DAYS.fullmatch(preset) if isinstance(preset, str) else None
+    if rolling and int(rolling.group(1)) > 0:
+        return last_days(int(rolling.group(1)), today)
     if preset is None:
         start, end = parse_date(period.get("start")), parse_date(period.get("end"))
         if start and end:

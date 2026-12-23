@@ -78,7 +78,8 @@ _DOC_WORDS = {
 _PERIOD_WORDS = {
     "today": "today", "this_month": "this month", "last_month": "last month", "this_quarter": "this quarter",
     "last_quarter": "last quarter", "ytd": "the year to date", "last_year": "last year",
-    "last_12_months": "the last 12 months",
+    "last_12_months": "the last 12 months", "last_7_days": "the last 7 days", "last_30_days": "the last 30 days",
+    "last_60_days": "the last 60 days", "last_90_days": "the last 90 days",
 }
 _GRANULARITY_WORDS = {"day": "day by day", "week": "week by week", "month": "month by month",
                       "quarter": "quarter by quarter", "year": "year by year"}

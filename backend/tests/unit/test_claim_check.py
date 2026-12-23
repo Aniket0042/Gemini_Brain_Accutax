@@ -1,4 +1,6 @@
 """KAN-38: the 'figures verified' badge approved a ranking built from single bills (KAN-37)."""
+import datetime as dt
+
 import pytest
 
 from gemini_brain.policy.claim_check import claim_issues, is_party_ranking
@@ -177,3 +179,54 @@ def test_an_invented_cause_for_a_bank_gap_is_flagged():
               "or timing differences.")
     issues = claim_issues("cash and bank balance", [PNL], answer)
     assert any("not yet cleared" in i or "timing difference" in i for i in issues)
+
+# ── "Last N days" answered for another period (KAN-38 retest, 17 Dec 2026) ──────────────────────
+
+TODAY = dt.date(2026, 12, 17)
+LAST_30 = "What is my total output VAT and net VAT payable for the last 30 days?"
+
+
+def _vat(period=None, note=None):
+    return {"tool": "query_metrics", "input": {"view": "vat", **({"period": period} if period else {})},
+            "result": {"rows": [{"output_vat": "57584.42"}], "notes": [note] if note else []}}
+
+
+def test_last_30_days_answered_for_last_month_is_flagged():
+    data = [_vat({"preset": "last_month"}, "Period: 2026-11-01 to 2026-11-30.")]
+    issues = claim_issues(LAST_30, data, "Output VAT 57,584.42", today=TODAY)
+    assert issues == ["You asked about the last 30 days (2026-11-17 to 2026-12-17), but the figures cover "
+                      "2026-11-01 to 2026-11-30."]
+
+
+def test_no_period_given_means_year_to_date_and_is_flagged():
+    assert claim_issues(LAST_30, [_vat(None, "Period: 2026-01-01 to 2026-12-17.")], "", today=TODAY)
+
+
+@pytest.mark.parametrize("period", [
+    {"preset": "last_30_days"}, {"start": "2026-11-17", "end": "2026-12-17"},
+    {"start": "2026-11-18", "end": "2026-12-17"}, {"start": "2026-11-17", "end": "2026-12-16"}])
+def test_the_window_asked_is_not_flagged(period):
+    assert claim_issues(LAST_30, [_vat(period)], "", today=TODAY) == []
+
+
+def test_a_comparison_with_the_days_before_is_not_flagged():
+    data = [_vat({"start": "2026-10-18", "end": "2026-11-16"}), _vat({"preset": "last_30_days"})]
+    assert claim_issues("sales in the last 30 days against the 30 days before", data, "", today=TODAY) == []
+
+
+@pytest.mark.parametrize("question", [
+    "output VAT last month", "VAT for the last 3 months", "bills due in the next 30 days", "bills 30 days overdue"])
+def test_other_periods_are_left_alone(question):
+    assert claim_issues(question, [_vat({"preset": "last_month"})], "", today=TODAY) == []
+
+
+def test_weeks_count_as_seven_days():
+    assert claim_issues("sales in the past 2 weeks", [_vat({"preset": "last_month"})], "", today=TODAY)
+    assert claim_issues("sales in the past 2 weeks", [_vat({"start": "2026-12-03", "end": "2026-12-17"})], "",
+                        today=TODAY) == []
+
+
+def test_current_status_views_and_mail_searches_have_no_period():
+    data = [{"tool": "outlook_search_mail", "input": {"newer_than_days": 7}, "result": {"messages": []}},
+            {"tool": "query_metrics", "input": {"view": "receivables"}, "result": {"notes": ["Current status."]}}]
+    assert claim_issues("Which bills came in the last 7 days?", data, "", today=TODAY) == []
