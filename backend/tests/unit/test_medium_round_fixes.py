@@ -100,6 +100,15 @@ def test_a_posted_document_without_a_status_still_counts(name):
     assert "COALESCE(st.value, 'NO_STATUS') NOT IN ('CANCELLED', 'VOIDED')" in sql
 
 
+@pytest.mark.parametrize("name", ["open_receivables", "open_payables"])
+def test_a_document_without_a_status_is_open_while_money_is_owed(name):
+    """As in the Accutax bill list and dashboard; a fully paid one without a status stays out."""
+    sql = " ".join((MODEL / "cubes" / f"{name}.yml").read_text(encoding="utf-8").split())
+    assert "LEFT JOIN public.status_type" in sql
+    assert sql.count("OR (st.value IS NULL AND t.total_incl_vat - ") == 2  # one for each database schema
+    assert sql.count("> 0.005))") == 2
+
+
 def test_vat_settings_give_the_quarter_group():
     assert "quarter_group" in {d["name"] for d in _cube("vat_config_rows")["dimensions"]}
     assert "quarter_group" in _view_members("vat_settings")
