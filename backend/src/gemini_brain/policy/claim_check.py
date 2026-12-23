@@ -10,13 +10,19 @@ This module adds deterministic checks at the level of the claim. No model is ask
   returned individual documents, the answer is flagged (KAN-37/38).
 - A question about the position now ("current cash") must be answered from a lookup made in this turn; an answer
   with no lookup repeated figures from earlier in the chat and is flagged (KAN-41).
+- A question about the "last N days" must be answered for a window that ends today; an answer for another period,
+  such as the previous calendar month, is flagged (KAN-38).
 """
 from __future__ import annotations
 
 import json
 import re
+import datetime as dt
 from decimal import Decimal, InvalidOperation
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from gemini_brain.config.settings import settings
+from gemini_brain.semantic import periods
 
 #: "top 3 suppliers we owe", "biggest customers by balance", "who do we owe the most", "who owes us most".
 _RANKING = re.compile(
@@ -219,7 +225,65 @@ def _wrong_name_issue(question: str, entries: List[Dict[str, Any]]) -> Optional[
         " and ".join(repr(a) for a in asked[:2]), " and ".join(repr(s) for s in searched[:2]))
 
 
-def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = "") -> List[str]:
+#: "last 30 days", "past 2 weeks". Months and quarters are left out: they often mean calendar months.
+_ROLLING = re.compile(r"\b(?:last|past|previous)\s+(\d{1,3})\s*[- ]?(days?|weeks?)\b", re.I)
+#: The tools whose figures cover a period the model chose.
+_PERIOD_TOOLS = ("query_metrics", "list_documents", "review_vat", "vat_return", "vat_201_draft")
+
+
+#: The period query_metrics and list_documents say they used, also when the model gave none (year to date).
+_PERIOD_NOTE = re.compile(r"Period: (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})")
+
+
+def _periods_used(entry: Dict[str, Any], today: dt.date) -> List[Tuple[dt.date, dt.date]]:
+    """The periods a tool's figures cover: from its result, else from its input. Empty for a current-status view."""
+    if entry.get("tool") not in _PERIOD_TOOLS:
+        return []
+    result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
+    noted = _PERIOD_NOTE.search(" ".join(str(n) for n in result.get("notes") or []))
+    if noted:
+        found = [{"start": noted.group(1), "end": noted.group(2)}]
+    else:
+        orgs = result.get("organizations")
+        found = [o.get("period") for o in (orgs if isinstance(orgs, list) else []) if isinstance(o, dict)]
+        found.append(result.get("period"))
+        found = [p for p in found if isinstance(p, dict)]
+        if not found and isinstance(entry.get("input"), dict):
+            found = [entry["input"].get("period")]
+    out = []
+    for period in found:
+        try:
+            if isinstance(period, dict) and period:
+                out.append(periods.resolve(period, today))
+        except ValueError:
+            continue
+    return out
+
+
+def _rolling_window_issue(question: str, entries: List[Dict[str, Any]], today: dt.date) -> Optional[str]:
+    """KAN-38: "last 30 days" answered with 1-30 November. Fine when any call used the window asked, or a period that
+    meets its first day (the days before it, for a comparison or "not since"). One day of slack at each end."""
+    asked = {int(m.group(1)) * (7 if m.group(2).lower().startswith("week") else 1)
+             for m in _ROLLING.finditer(question or "")}
+    used = [p for e in entries for p in _periods_used(e, today)]
+    if not asked or not used:
+        return None
+
+    def near(a: dt.date, b: dt.date) -> bool:
+        return abs((a - b).days) <= 1
+
+    for days in asked:
+        start, end = periods.last_days(days, today)
+        if any((near(s, start) and near(e, end)) or near(e, start) for s, e in used):
+            return None
+    days = max(asked)
+    start, end = periods.last_days(days, today)
+    return ("You asked about the last %d days (%s to %s), but the figures cover %s to %s."
+            % (days, start.isoformat(), end.isoformat(), used[0][0].isoformat(), used[0][1].isoformat()))
+
+
+def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = "",
+                 today: Optional[dt.date] = None) -> List[str]:
     """Plain-words problems with the answer's claim, empty when none is found.
 
     `data` is the turn's tool entries ({"tool", "input", "result"}). A party ranking is fine when at least one call
@@ -229,6 +293,9 @@ def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = ""
     if is_position_now(question) and not entries:
         return ["This answer was not looked up again: it repeats figures from earlier in the chat, which may be out of "
                 "date. Ask again, or say \"check again\", to get the figure as of now."]
+    window = _rolling_window_issue(question, entries, today or periods.today_in(settings.report_timezone))
+    if window:
+        issues.append(window)
     capped = _capped_total_issue(entries, answer)
     if capped:
         issues.append(capped)

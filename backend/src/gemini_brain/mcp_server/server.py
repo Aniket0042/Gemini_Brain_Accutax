@@ -285,7 +285,7 @@ REPORT_NAMES = Literal["profit_and_loss", "profit_and_loss_by_account", "monthly
                        "receivables_aging", "payables_aging", "top_customers", "top_suppliers", "sales_by_month",
                        "purchases_by_month", "expenses_by_category"]
 PeriodPreset = Literal["this_month", "last_month", "this_quarter", "last_quarter", "ytd", "last_year",
-                       "last_12_months"]
+                       "last_12_months", "last_7_days", "last_30_days", "last_60_days", "last_90_days"]
 
 
 def _period(start: Optional[str], end: Optional[str]) -> Optional[dict[str, str]]:

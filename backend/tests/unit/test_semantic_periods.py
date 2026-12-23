@@ -21,6 +21,9 @@ D = dt.date
     (D(2026, 10, 6), "last_year", (D(2025, 1, 1), D(2025, 12, 31))),
     (D(2026, 10, 6), "last_12_months", (D(2025, 11, 1), D(2026, 10, 6))),
     (D(2026, 1, 1), "ytd", (D(2026, 1, 1), D(2026, 1, 1))),
+    (D(2026, 12, 17), "last_30_days", (D(2026, 11, 17), D(2026, 12, 17))),  # KAN-38: the Taxes page's window
+    (D(2026, 3, 1), "last_7_days", (D(2026, 2, 22), D(2026, 3, 1))),
+    (D(2026, 1, 10), "last_45_days", (D(2025, 11, 26), D(2026, 1, 10))),
 ])
 def test_presets(today, preset, expected):
     assert periods.resolve({"preset": preset}, today) == expected
@@ -37,6 +40,7 @@ def test_custom_range():
 
 @pytest.mark.parametrize("period", [
     {"preset": "fiscal_year"},
+    {"preset": "last_0_days"},
     {"start": "2025-12-31", "end": "2025-01-01"},
     {"start": "2025-01-01"},
     {"start": "not a date", "end": "2025-01-01"},
