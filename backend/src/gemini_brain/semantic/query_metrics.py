@@ -482,7 +482,7 @@ def tool_spec(catalog: Catalog) -> Dict[str, Any]:
                 }},
                 "period": {"type": "object", "properties": {
                     "preset": {"type": "string", "enum": list(periods.PRESETS),
-                               "description": "last_30_days is the 30 days up to today; last_month is the previous "
+                               "description": "last_30_days is 30 days, today included; last_month is the previous "
                                               "calendar month. They are never the same period."},
                     "start": {"type": "string", "description": "YYYY-MM-DD, with end, instead of a preset"},
                     "end": {"type": "string"},

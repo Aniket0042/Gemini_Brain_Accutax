@@ -194,7 +194,7 @@ def _vat(period=None, note=None):
 def test_last_30_days_answered_for_last_month_is_flagged():
     data = [_vat({"preset": "last_month"}, "Period: 2026-11-01 to 2026-11-30.")]
     issues = claim_issues(LAST_30, data, "Output VAT 57,584.42", today=TODAY)
-    assert issues == ["You asked about the last 30 days (2026-11-17 to 2026-12-17), but the figures cover "
+    assert issues == ["You asked about the last 30 days (2026-11-18 to 2026-12-17), but the figures cover "
                       "2026-11-01 to 2026-11-30."]
 
 

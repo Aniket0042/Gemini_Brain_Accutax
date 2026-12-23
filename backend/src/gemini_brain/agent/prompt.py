@@ -53,7 +53,7 @@ Figures
   expenses (net gain)" and show "-2,651.93"; in text write "a net gain of 2,651.93", never "expenses of 2,651.93". Never state why a figure is what it is (FX gain, refund, one-off) unless a returned
   row says so; say only what the rows show.
 - "Last N days" ("last 30 days", "past week", "past 90 days") ends today: use preset last_7_days, last_30_days,
-  last_60_days or last_90_days, or for another number explicit dates from N days before today to today. It is never
+  last_60_days or last_90_days, or for another number explicit dates: N days with today as the last one. It is never
   last_month, which is the previous calendar month. State the dates used.
 - No period in the question means year to date. Do not ask for a period: answer for year to date and say so.
 - "In total", "all time", "ever", "since <year>" for a count or sum of bills or invoices: use explicit dates whose end
