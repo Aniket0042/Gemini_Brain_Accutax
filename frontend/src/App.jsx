@@ -24,7 +24,7 @@ import { IncognitoToggle } from './components/IncognitoToggle';
 import { LibraryPage } from './components/LibraryPage';
 import { ReportRail, sessionReports } from './components/ReportRail';
 import { GlancePanel } from './components/GlancePanel';
-import { TokenUse } from './components/TokenUse';
+import { TokenUse, addTokens, readTokens } from './components/TokenUse';
 import { glanceRows, needsLook } from './components/glance';
 import { PrivacySnapshotsModal } from './components/PrivacySnapshotsModal';
 import { ConnectorsModal, CONNECTORS } from './components/ConnectorsModal';
@@ -1601,10 +1601,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
     let cancelled = false;
     fetchMyUsage(token).then((d) => {
       if (!cancelled && d?.totals) {
-        setMonthTokens({
-          input: d.totals.input_tokens || 0, output: d.totals.output_tokens || 0,
-          today: d.today ? { input: d.today.input_tokens || 0, output: d.today.output_tokens || 0 } : null,
-        });
+        setMonthTokens({ ...readTokens(d.totals), today: d.today ? readTokens(d.today) : null });
       }
     }).catch(() => {});
     return () => { cancelled = true; };
@@ -2139,11 +2136,8 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // The strip is the switch for the right-hand panel; it shows on the chat screen (home and running chats).
   const railShown = page === 'chat' && !threadLoading;
 
-  // Tokens the answers in this chat used (input and output), from each answer's own token_usage.
-  const chatTokens = conversation.reduce((acc, m) => {
-    const u = m?.responseData?.token_usage;
-    return u ? { input: acc.input + (u.input_tokens || 0), output: acc.output + (u.output_tokens || 0) } : acc;
-  }, { input: 0, output: 0 });
+  // Tokens the answers in this chat used (input, cached and output), from each answer's own token_usage.
+  const chatTokens = conversation.reduce((acc, m) => addTokens(acc, readTokens(m?.responseData?.token_usage)), readTokens(null));
 
   // The chips in the composer's bottom row. Incognito can only be switched on before a chat starts; inside one it
   // shows only while on, so the person can see it and leave.

@@ -11,11 +11,21 @@ const fmt = (n) => {
 const ARC = 'M 5.64 19.86 A 9 9 0 1 1 18.36 19.86';
 const full = (n) => (Number(n) || 0).toLocaleString();
 
+const EMPTY = { input: 0, cached: 0, output: 0 };
+/** The model's own counts from an API usage object. Its input count leaves out cached prompt tokens, so they are apart. */
+export const readTokens = (u) => (u ? {
+  input: u.input_tokens || 0,
+  cached: u.cached_tokens ?? ((u.cache_read_tokens || 0) + (u.cache_write_tokens || 0)),
+  output: u.output_tokens || 0,
+} : EMPTY);
+export const addTokens = (a, b) => ({ input: a.input + b.input, cached: a.cached + b.cached, output: a.output + b.output });
+const sum = (v) => v.input + v.cached + v.output;
+
 /**
- * "0 tokens · 417.1k this month" under the composer. Click for the split (in / out), this chat and this month, plus
+ * "0 tokens · 417.1k this month" under the composer. Click for the split (input / cached / output), this chat and this month, plus
  * how full the model's context window is. Month figures are the person's own, from /usage/me; null while loading.
  */
-export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, contextWindow = null, dial = false }) => {
+export const TokenUse = ({ chat = EMPTY, month = null, contextWindow = null, dial = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -27,8 +37,8 @@ export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, context
     return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', esc); };
   }, [open]);
 
-  const chatTotal = chat.input + chat.output;
-  const monthTotal = month ? month.input + month.output : null;
+  const chatTotal = sum(chat);
+  const monthTotal = month ? sum(month) : null;
   // The dial fills with how much of the model's context window this chat has used.
   const pct = contextWindow ? Math.max(0, Math.min(100, Number(contextWindow.percent) || 0)) : 0;
   return (
@@ -59,19 +69,20 @@ export const TokenUse = ({ chat = { input: 0, output: 0 }, month = null, context
       {open && (
         <div className="tokuse-pop" role="dialog" aria-label="Token use">
           <table className="tokuse-table">
-            <thead><tr><th><span className="sr-only">Period</span></th><th>Input</th><th>Output</th><th>Total</th></tr></thead>
+            <thead><tr><th><span className="sr-only">Period</span></th><th>Input</th><th>Cached</th><th>Output</th><th>Total</th></tr></thead>
             <tbody>
               {[['This chat', chat], ['Today', month?.today], ['This month', month]].filter(([, v]) => v).map(([label, v]) => (
                 <tr key={label}>
                   <td>{label}</td>
                   <td title={full(v.input)}>{fmt(v.input)}</td>
+                  <td title={full(v.cached)}>{fmt(v.cached)}</td>
                   <td title={full(v.output)}>{fmt(v.output)}</td>
-                  <td title={full(v.input + v.output)}>{fmt(v.input + v.output)}</td>
+                  <td title={full(sum(v))}>{fmt(sum(v))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="tokuse-note">Estimated. Incognito chats count towards usage.</p>
+          <p className="tokuse-note">Counts reported by the AI model. Cached is text it keeps for reuse, such as its instructions. Incognito chats count too.</p>
         </div>
       )}
     </div>

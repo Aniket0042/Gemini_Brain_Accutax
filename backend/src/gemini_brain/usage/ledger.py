@@ -141,6 +141,19 @@ def add_call(model_id: str, label: str, purpose: str, usage: Dict[str, Any]) -> 
         logger.warning("usage ledger: call not recorded: %s", e)
 
 
+def tokens_so_far(s: Optional[Scope]) -> Dict[str, Any]:
+    """Tokens, calls and cost of every model call in `s` so far, as the models reported them. {} when none is recorded."""
+    if s is None:
+        return {}
+    with s.lock:
+        calls = list(s.calls)
+    if not calls:
+        return {}
+    names = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
+    return {**{n: sum(c[n] for c in calls) for n in names}, "llm_calls": len(calls),
+            "cost_usd": round(sum(c["cost_usd"] for c in calls), 6)}
+
+
 def call_cost_usd(model_id: str, input_tokens: int, output_tokens: int, cache_read: int = 0, cache_write: int = 0) -> float:
     """The same price rule as BedrockAdapter.get_token_usage: cache writes at 1.25 times input, reads at a tenth."""
     from gemini_brain.reasoning.bedrock_client import bedrock_price_for_model

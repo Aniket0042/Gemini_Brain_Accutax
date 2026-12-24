@@ -202,6 +202,11 @@ def answer(question: str, organization_ids: Sequence[int], org_meta: Callable[[]
                                accutax_token=accutax_token, user_email=user_email, channel=channel,
                                incognito=incognito)
             spend.status = str(response.get("status") or "ok")
+            # Every model call of this answer (also the ones outside the agent's own models), so the count on screen is
+            # the one the usage records keep and a reopened chat shows the same total.
+            counted = ledger.tokens_so_far(spend)
+            if counted:
+                response["token_usage"] = {**(response.get("token_usage") or {}), **counted}
         response["usage"] = limits.public(decision)
         return response
     finally:
