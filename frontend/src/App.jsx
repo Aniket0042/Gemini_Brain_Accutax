@@ -19,7 +19,6 @@ import { readAgentRuns, recordAgentRun } from './services/agentRuns';
 import { dismissedKeys } from './services/findings';
 import { UsageModal } from './components/UsageModal';
 import { worstOwner, leftTodayText } from './components/UsageMeter';
-import { BotsMenu } from './components/BotsMenu';
 import { IncognitoToggle } from './components/IncognitoToggle';
 import { LibraryPage } from './components/LibraryPage';
 import { ReportRail, sessionReports } from './components/ReportRail';
@@ -2180,9 +2179,9 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
   // shows only while on, so the person can see it and leave.
   const composerChips = (chatStarted) => (
     <>
-      <TenantSwitcher
+      {/* The organization picker shows only when there is a choice to make (two or more organizations). */}
+      {availableTenants.length > 1 && <TenantSwitcher
         placement="up"
-        alwaysShow
         tenant={activeTenant}
         availableTenants={availableTenants}
         onSelectTenant={handleSelectTenant}
@@ -2190,13 +2189,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
         onSelectOrgs={handleSelectOrgs}
         multiOrgEnabled={multiOrg.enabled}
         maxOrgs={multiOrg.max}
-      />
-      <BotsMenu
-        bots={bots}
-        onOpenBot={handleOpenBot}
-        onNewBot={() => handleStartNewBot({ mode: 'blank' })}
-        onManage={handleOpenBots}
-      />
+      />}
     </>
   );
 
