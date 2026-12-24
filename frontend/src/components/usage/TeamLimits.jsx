@@ -22,7 +22,7 @@ export const PersonActivity = ({ userId, ownerId = null, token, colSpan }) => {
           <div className="uz-stack" style={{ gap: 10 }}>
             <div className="uz-legend" style={{ fontSize: 12.5 }}>
               <span><b style={{ color: 'var(--ink)' }}>{num(data.totals.events)}</b>&nbsp;questions and files</span>
-              <span><b style={{ color: 'var(--ink)' }}>{num(data.totals.input_tokens)} / {num(data.totals.output_tokens)}</b>&nbsp;tokens in / out</span>
+              <span><b style={{ color: 'var(--ink)' }}>{num(data.totals.input_tokens)} / {num(data.totals.output_tokens)}</b>&nbsp;tokens in / out{!!data.totals.cached_tokens && ` · ${num(data.totals.cached_tokens)} cached`}</span>
               <span><b style={{ color: 'var(--ink)' }}>{num(data.totals.credits, 1)}</b>&nbsp;credits (${num(data.totals.cost_usd, 3)})</span>
               {!!data.totals.lite_events && <span>{data.totals.lite_events} on the lite model</span>}
               {!!data.totals.not_ok && <span style={{ color: 'var(--danger-ink)' }}>{data.totals.not_ok} not fully answered</span>}
@@ -37,7 +37,8 @@ export const PersonActivity = ({ userId, ownerId = null, token, colSpan }) => {
                         <td style={{ whiteSpace: 'nowrap' }}>{whenLabel(e.at)}</td>
                         <td>{KIND[e.kind] || e.kind}<span className="uz-muted"> · {e.organization_ids.length === 1 ? '1 org' : `${e.organization_ids.length} orgs`}</span></td>
                         <td>{modelsLabel(e)}{e.mode === 'lite' && <span className="uz-muted"> · lite</span>}</td>
-                        <td className="is-right uz-mono">{num(e.input_tokens)} / {num(e.output_tokens)}</td>
+                        <td className="is-right uz-mono"><div>{num(e.input_tokens)} / {num(e.output_tokens)}</div>
+                          {!!e.cached_tokens && <div className="uz-muted" style={{ fontSize: 11 }}>+{num(e.cached_tokens)} cached</div>}</td>
                         <td className="is-right">{num(e.credits, 1)}</td>
                         <td style={{ color: notOk(e.status) ? 'var(--danger-ink)' : 'var(--success-ink)' }}>{(RESULT[e.status] || {}).label || e.status}</td>
                       </tr>

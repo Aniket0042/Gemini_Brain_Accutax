@@ -461,23 +461,29 @@ def overview(month_start: datetime.datetime, days_since: datetime.datetime, time
 
 
 def session_tokens(session_id: str, user_id: int) -> Dict[str, int]:
-    """Input and output tokens this person's questions in one chat used, from the usage events (every answer, including
-    ones made before the chat was reopened)."""
-    row = _run(f"""SELECT COALESCE(SUM(e.input_tokens), 0), COALESCE(SUM(e.output_tokens), 0)
+    """Tokens this person's questions in one chat used, from the usage events (every answer, including ones made before
+    the chat was reopened). Cached tokens are apart: the model's input count leaves them out."""
+    row = _run(f"""SELECT COALESCE(SUM(e.input_tokens), 0), COALESCE(SUM(e.output_tokens), 0),
+                          COALESCE(SUM(e.cache_read_tokens), 0), COALESCE(SUM(e.cache_write_tokens), 0)
                    FROM public.ai_usage_events e
                    WHERE e.session_id = %s AND e.user_id = %s AND {_COUNTED}""", (session_id, user_id), fetch="one")
-    return {"input_tokens": int(row[0]) if row else 0, "output_tokens": int(row[1]) if row else 0}
+    names = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
+    return {name: int(row[i]) if row else 0 for i, name in enumerate(names)}
 
 
 def user_events(user_id: int, since: datetime.datetime, limit: int = 50) -> Dict[str, Any]:
     """A person's own use since `since`, across every owner who paid for it: totals, credits per owner and the newest
     events (no question text: the usage tables never hold it)."""
-    total = _run(f"""SELECT COUNT(DISTINCT e.id), COALESCE(SUM(e.input_tokens), 0), COALESCE(SUM(e.output_tokens), 0),
-                            COALESCE(SUM(e.cache_read_tokens + e.cache_write_tokens), 0), COALESCE(SUM(c.credits), 0),
-                            COUNT(DISTINCT e.id) FILTER (WHERE e.model_mode = 'lite'),
-                            COUNT(DISTINCT e.id) FILTER (WHERE e.status NOT IN ('ok', 'ready'))
-                     FROM public.ai_usage_charges c JOIN public.ai_usage_events e ON e.id = c.event_id
-                     WHERE c.user_id = %s AND c.created_at >= %s AND {_COUNTED}""", (user_id, since), fetch="one")
+    # One row per event first: an event several owners pay for has several charges, and its tokens count once.
+    total = _run(f"""SELECT COUNT(*), COALESCE(SUM(x.input_tokens), 0), COALESCE(SUM(x.output_tokens), 0),
+                            COALESCE(SUM(x.cached_tokens), 0), COALESCE(SUM(x.credits), 0),
+                            COUNT(*) FILTER (WHERE x.model_mode = 'lite'),
+                            COUNT(*) FILTER (WHERE x.status NOT IN ('ok', 'ready'))
+                     FROM (SELECT e.id, e.input_tokens, e.output_tokens, e.model_mode, e.status,
+                                  e.cache_read_tokens + e.cache_write_tokens AS cached_tokens, SUM(c.credits) AS credits
+                           FROM public.ai_usage_charges c JOIN public.ai_usage_events e ON e.id = c.event_id
+                           WHERE c.user_id = %s AND c.created_at >= %s AND {_COUNTED}
+                           GROUP BY e.id) x""", (user_id, since), fetch="one")
     per_owner = _run(f"""SELECT c.owner_user_id, SUM(c.credits), COUNT(DISTINCT c.event_id)
                          FROM public.ai_usage_charges c JOIN public.ai_usage_events e ON e.id = c.event_id
                          WHERE c.user_id = %s AND c.created_at >= %s AND {_COUNTED} GROUP BY 1""",

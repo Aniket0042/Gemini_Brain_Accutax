@@ -164,6 +164,9 @@ class QueryRequest(BaseModel):
 class TokenUsageSchema(BaseModel):
     input_tokens: int = Field(default=0)
     output_tokens: int = Field(default=0)
+    #: Prompt tokens the model read from, or stored in, its cache. Not part of input_tokens.
+    cache_read_tokens: int = Field(default=0)
+    cache_write_tokens: int = Field(default=0)
     llm_calls: int = Field(default=0)
     cost_usd: float = Field(default=0.0)
     elapsed_seconds: float = Field(default=0.0)
@@ -500,7 +503,7 @@ class ChatMessageListResponse(BaseModel):
     has_more: bool = Field(default=False, description="Older messages exist: ask again with before_id.")
     #: The thread's context-window meter, so a reopened thread shows its usage before the next answer.
     context_window: Optional[Dict[str, Any]] = None
-    #: Tokens every answer in this chat used so far ({input_tokens, output_tokens}); None when usage is unavailable.
+    #: Tokens every answer in this chat used so far (input, output, cache read and write); None when usage is unavailable.
     token_usage: Optional[Dict[str, int]] = None
 
 
