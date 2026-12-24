@@ -62,8 +62,8 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def _fernet() -> Fernet:
-    key = hashlib.sha256(b"accutax-mcp-state:" + get_jwt_secret().encode("utf-8")).digest()
+def _fernet(secret: str) -> Fernet:
+    key = hashlib.sha256(b"accutax-mcp-state:" + secret.encode("utf-8")).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 
 
@@ -143,11 +143,11 @@ class AccutaxOAuthProvider:
     """OAuthAuthorizationServerProvider (mcp.server.auth.provider) over the Accutax login."""
 
     def __init__(self, upstream: Upstream, *, issuer_url: str, state_dir: Path | str | None = None,
-                 clock: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.time, state_secret: str | None = None):
         directory = Path(state_dir or settings.mcp_state_dir)
         if not directory.is_absolute():
             directory = _BACKEND / directory
-        fernet = _fernet()
+        fernet = _fernet(state_secret or get_jwt_secret())
         self._clients = _Store(directory / "clients.enc", fernet)
         self._tokens = _Store(directory / "tokens.enc", fernet)
         self._pending: dict[str, _Pending] = {}
@@ -209,6 +209,10 @@ class AccutaxOAuthProvider:
             "allowed_org_ids": [int(o) for o in (claims.get("allowed_org_ids") or body.get("allowed_org_ids") or [])],
             "accutax_token": claims.get("accutax_token") or "",
         }
+        return self._grant(txn, p, identity)
+
+    def _grant(self, txn: str, p: _Pending, identity: dict[str, Any]) -> str:
+        """The sign-in succeeded: the client's redirect with a fresh code that stands for this identity."""
         self._pending.pop(txn, None)
         code = secrets.token_urlsafe(32)
         self._codes[code] = _Code(AuthorizationCode(
@@ -292,21 +296,33 @@ class AccutaxOAuthProvider:
         """A new access + refresh pair, and a fresh Accutax AI token behind the access token."""
         now = self._now()
         self._tokens.prune(lambda r: r["exp"] < now)
-        access_seconds = settings.mcp_access_token_minutes * 60
-        refresh_seconds = settings.mcp_refresh_token_days * 86400
-        upstream_jwt = create_access_token(
-            identity["user_id"], identity["email"], identity["allowed_org_ids"],
-            expires_delta=timedelta(seconds=access_seconds + 300), accutax_token=identity.get("accutax_token", ""),
-        )
+        longest = self._longest_seconds(identity)
+        access_seconds = min(settings.mcp_access_token_minutes * 60, longest)
+        refresh_seconds = min(settings.mcp_refresh_token_days * 86400, longest)
+        upstream_token = self._upstream_token(identity, access_seconds)
         access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
         a_key, r_key = _hash(access), _hash(refresh)
         self._tokens.put(a_key, {"kind": "access", "client_id": client_id, "scopes": scopes, "resource": resource,
                                  "exp": now + access_seconds, "user_id": identity["user_id"],
-                                 "upstream": upstream_jwt, "pair": r_key})
+                                 "upstream": upstream_token, "pair": r_key})
         self._tokens.put(r_key, {"kind": "refresh", "client_id": client_id, "scopes": scopes, "resource": resource,
                                  "exp": now + refresh_seconds, "identity": identity, "pair": a_key})
         return OAuthToken(access_token=access, expires_in=access_seconds, scope=" ".join(scopes),
                           refresh_token=refresh)
+
+    def _upstream_token(self, identity: dict[str, Any], access_seconds: int) -> str:
+        """What the tools present to the API for this user."""
+        return create_access_token(
+            identity["user_id"], identity["email"], identity["allowed_org_ids"],
+            expires_delta=timedelta(seconds=access_seconds + 300), accutax_token=identity.get("accutax_token", ""),
+        )
+
+    def _longest_seconds(self, identity: dict[str, Any]) -> int:
+        """No token outlives this. The password sign-in has no limit of its own."""
+        return settings.mcp_refresh_token_days * 86400
+
+    def register_routes(self, server) -> None:
+        register_login_routes(server, self)
 
 
 # ── The sign-in page ────────────────────────────────────────────────────────

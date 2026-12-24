@@ -56,8 +56,11 @@ class Upstream:
         )
 
     async def _call(self, method: str, path: str, token: str, **kwargs: Any) -> Any:
+        return await self._send(method, path, {"Authorization": f"Bearer {token}"}, **kwargs)
+
+    async def _send(self, method: str, path: str, headers: dict[str, str], **kwargs: Any) -> Any:
         try:
-            resp = await self._client.request(method, path, headers={"Authorization": f"Bearer {token}"}, **kwargs)
+            resp = await self._client.request(method, path, headers=headers, **kwargs)
         except httpx.TimeoutException:
             raise UpstreamError(_FIXED[504]) from None
         except httpx.HTTPError as e:

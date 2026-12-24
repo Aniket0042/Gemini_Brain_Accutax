@@ -89,6 +89,25 @@ PAGE = _HEAD.replace("{title}", "Sign in to Accutax") + """
 </form>
 <p class="foot">Same email and password as the Accutax app.</p>""" + _TAIL
 
+# Behind the Accutax gateway: consent here, the password only ever on the Accutax sign-in page.
+CONSENT_PAGE = _HEAD.replace("{title}", "Connect to Accutax") + """
+<h1>Connect {client} to Accutax</h1>
+<p class="lead">Let {client} read your Accutax data and ask Accutax AI questions, in every company where you can
+see all finance data.</p>
+<div class="consent"><div><b>Read only.</b> {client} cannot change, file or pay anything.</div>
+<div>Returns to: <b>{host}</b></div></div>
+<form method="post" action="login">
+<input type="hidden" name="txn" value="{txn}">
+<div class="row"><button class="ok" name="action" value="allow">Continue to sign in</button>
+<button class="no" name="action" value="deny">Cancel</button></div>
+</form>
+<p class="foot">You sign in on the Accutax sign-in page with your usual account.</p>""" + _TAIL
+
+FAILED_PAGE = _HEAD.replace("{title}", "Accutax") + """
+<h1>Sign-in did not finish</h1>
+<p class="lead">{message}</p>
+<p class="foot">Then open your AI app's connector settings and choose Connect again.</p>""" + _TAIL
+
 GONE = (_HEAD.replace("{title}", "Accutax") + """
 <h1>Sign-in link expired</h1>
 <p class="lead">This sign-in link has expired. Start the connection again from your AI app.</p>

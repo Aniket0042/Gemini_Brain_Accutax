@@ -24,7 +24,8 @@ from starlette.responses import Response
 
 from gemini_brain.config.settings import settings
 from gemini_brain.mcp_server import audit, icons
-from gemini_brain.mcp_server.oauth import AccutaxOAuthProvider, register_login_routes
+from gemini_brain.mcp_server.gateway import GatewayOAuthProvider, GatewayUpstream
+from gemini_brain.mcp_server.oauth import AccutaxOAuthProvider
 from gemini_brain.mcp_server.upstream import Upstream, UpstreamError
 from gemini_brain.mcp_server.verifier import SCOPE
 from gemini_brain.policy import injection
@@ -358,8 +359,10 @@ def transport_security() -> TransportSecuritySettings:
 
 def build_server(upstream: Upstream | None = None, provider: AccutaxOAuthProvider | None = None,
                  speed_limit: audit.SpeedLimit | None = None) -> MCPServer:
-    api = upstream or Upstream()
-    oauth = provider or AccutaxOAuthProvider(api, issuer_url=_issuer_url())
+    # Behind the Accutax gateway (EC2) people sign in on the Accutax sign-in page; elsewhere (VM) on our own.
+    gateway = settings.ai_auth_mode == "gateway"
+    api = upstream or (GatewayUpstream() if gateway else Upstream())
+    oauth = provider or (GatewayOAuthProvider if gateway else AccutaxOAuthProvider)(api, issuer_url=_issuer_url())
     server = MCPServer(
         name="accutax",
         title="Accutax",
@@ -378,7 +381,7 @@ def build_server(upstream: Upstream | None = None, provider: AccutaxOAuthProvide
             validate_token_resource=False,
         ),
     )
-    register_login_routes(server, oauth)
+    oauth.register_routes(server)
     register_icon_routes(server)
     limit = speed_limit or audit.SpeedLimit()
 
