@@ -69,6 +69,8 @@ accutax-ai/
 
 ## Run it locally
 
+**New here? Follow [docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md):** the shortest full setup, on Windows, macOS or Linux, with checks at the end. The notes below are the reference.
+
 You need Python 3.10+, Node, a PostgreSQL database, a running Cube instance (`semantic/`) for figures, and AWS credentials that can call Bedrock in the configured region.
 
 ### Backend
