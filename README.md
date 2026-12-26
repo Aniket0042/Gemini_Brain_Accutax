@@ -2,7 +2,7 @@
 
 The AI assistant for Accutax (UAE bookkeeping and VAT). A tool-using agent on **AWS Bedrock (Claude)** answers questions about an organization's books from **Cube** figures, about UAE VAT law from a **knowledge base of Federal Tax Authority documents**, and about the app from the **user guide**. It also builds report files, reads attached documents and runs scheduled "bots".
 
-> Historical note: earlier versions routed questions through a Google Gemini 7-intent router with REST endpoint selection and NL-to-SQL. That design was removed. Gemini is not used anywhere in the code. The Python package is still called `gemini_brain` for that reason. `docs/product/GEMINI_BRAIN_COMPLETE_DOCUMENTATION.md` and `END_TO_END_FLOW_BY_INTENT.md` describe the removed design.
+> Historical note: earlier versions routed questions through a Google Gemini 7-intent router with REST endpoint selection and NL-to-SQL. That design was removed. The Python package is still called `gemini_brain` for that reason. Adapters for the Gemini API and OpenRouter remain in the code as optional picker models; they are off unless you add a key and list the model in `AGENT_MODELS`. `docs/product/GEMINI_BRAIN_COMPLETE_DOCUMENTATION.md` and `END_TO_END_FLOW_BY_INTENT.md` describe the removed design.
 
 ## How it answers
 
@@ -36,7 +36,7 @@ Key properties, all enforced in code:
 
 ### Authentication
 
-`AI_AUTH_MODE=gateway` is the production mode (`NODE_ENV=production` refuses to start otherwise). Browser cookies and product JWTs terminate at the Nest API. This service accepts only requests carrying the private `gatewayToAiKey` plus a one-time delegation, rejects any request with a cookie or `Origin` header, and asks the API (`resolveUrl`) who the user is and which companies they may use on every call. CORS is closed in this mode. The keys live in a private JSON file (`AI_GATEWAY_CONFIG_FILE`, mode 0600); see `docs/AI_SERVER_SETUP.md` in the workspace.
+`AI_AUTH_MODE=gateway` is the production mode (`NODE_ENV=production` refuses to start otherwise). Browser cookies and product JWTs terminate at the Nest API. This service accepts only requests carrying the private `gatewayToAiKey` plus a one-time delegation, rejects any request with a cookie or `Origin` header, and asks the API (`resolveUrl`) who the user is and which companies they may use on every call. CORS is closed in this mode. The keys live in a private JSON file (`AI_GATEWAY_CONFIG_FILE`, mode 0600); `docs/AI_SERVER_SETUP.md` describes it (shared team workspace, not in this repository).
 
 `AI_AUTH_MODE=legacy` (the default when unset) keeps the old own-login, JWT and handoff routes. It exists for isolated local work only.
 
@@ -75,7 +75,7 @@ You need Python 3.10+, Node, a PostgreSQL database, a running Cube instance (`se
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate              # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e "backend[dev]"          # add ,vat_kb for the VAT knowledge base: pip install -e "backend[dev,vat_kb]"
 cp .env.example .env                   # then fill it in; the settings file reads accutax-ai/.env, not backend/.env
 python backend/server.py --reload      # http://localhost:8000
@@ -166,14 +166,14 @@ Production needs a public HTTPS domain: see `backend/deploy/accutax-mcp.service`
 
 ```bash
 cd backend
-../.venv/bin/python -m pytest tests/unit
+JWT_SECRET=any-local-test-value ../.venv/bin/python -m pytest tests/unit
 ```
 
-`tests/integration/test_cube_isolation.py` needs a running Cube. Some tests in the suite already fail independently of any change; compare against a baseline before blaming a change. Frontend: `node --test src/auth/*.test.mjs` from `frontend/`.
+`tests/integration/test_cube_isolation.py` needs a running Cube. Install the `vat_kb` and `mcp` extras to run every test. `test_gateway_authority.py` needs Linux or macOS: it checks the key file's 0600 mode, which Windows does not have. Frontend: `node --test` from `frontend/`.
 
 ## Deploy
 
-Production runs on ECS (see `accutax-infra` and `docs/OPERATIONS.md` in the workspace); the dev AI server is described in `docs/AI_SERVER_SETUP.md`. The files in `backend/deploy/` describe an old shared VM and are legacy. The frontend is a static build (`npm run build`; a production build requires `VITE_BFF_API_URL` to be an HTTPS origin).
+Production runs on ECS (see `accutax-infra` and `docs/OPERATIONS.md` in the workspace); the dev AI server is described in `docs/AI_SERVER_SETUP.md` there. To run it with Docker, see `docker/DEPLOY.md`. The files in `backend/deploy/` describe an old shared VM and are legacy. The frontend is a static build (`npm run build`; a production build requires `VITE_BFF_API_URL` to be an HTTPS origin).
 
 ## Docs
 
