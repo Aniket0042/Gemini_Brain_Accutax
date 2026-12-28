@@ -206,6 +206,20 @@ def _prefer_queried(keys: List[str], query: str) -> List[str]:
     return named + [k for k in keys if k not in named]
 
 
+_PNL_QUERY = re.compile(r"\b(?:profit\s*(?:and|&|/)\s*loss|p\s*(?:&|and)\s*l|income statement)\b", re.IGNORECASE)
+
+
+def _statement_keys(columns: List[str], query: str) -> List[str]:
+    """Revenue and net profit, when the rows are a profit and loss over time and the question names the statement
+    and no single line of it. Otherwise []: the usual ranking put minor lines (operating expenses) first."""
+    if not _PNL_QUERY.search(query or "") or not {"revenue", "net_profit"} <= set(columns):
+        return []
+    words = set(re.findall(r"[a-z]+", _PNL_QUERY.sub(" ", query.lower())))
+    if words & {"cost", "costs", "expense", "expenses", "gross", "margin", "cogs"}:
+        return []
+    return ["revenue", "net_profit"]
+
+
 def _same_unit(keys: List[str]) -> List[str]:
     """Keep only measures in the primary measure's unit (count vs money) — a
     count bar beside an AED 100k bar on one axis is invisible and misleading."""
@@ -994,6 +1008,7 @@ def _chart_from_rows(
     numeric_keys = _same_unit(_prefer_queried(_pick_numeric_keys(columns, rows, label_key), query))
     if not label_key or not numeric_keys:
         return None
+    numeric_keys = _statement_keys(columns, query) or numeric_keys
 
     samples = [str(r.get(label_key) or "") for r in rows[:8]]
     # Substring month checks ("mar" in "Marketing") used to flag plain
