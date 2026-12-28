@@ -85,9 +85,14 @@ def _is_days_key(key: str) -> bool:
     return "days" in _norm_key(key)
 
 
+def _is_percent_key(key: str) -> bool:
+    """gross_margin_pct, growth_percent: a share in percent, never an amount."""
+    return _norm_key(key).split("_")[-1] in ("pct", "percent", "percentage")
+
+
 def _is_money_key(key: str) -> bool:
     n = _norm_key(key)
-    if _is_id_key(key) or _is_days_key(key):
+    if _is_id_key(key) or _is_days_key(key) or _is_percent_key(key):
         return False
     if n == "count" or n.endswith("_count") or "quantity" in n or n.endswith("_qty"):
         return False
@@ -140,6 +145,8 @@ def _format_cell_value(key: str, val: Any) -> str:
         return _int_display(val)
     if _is_money_key(key):
         return format_aed(val)
+    if _is_percent_key(key) and _looks_numeric(val):
+        return f"{str(val).strip()}%"
     return _clean_str(val)
 
 
@@ -982,7 +989,7 @@ def render_table_block(data: Any, max_rows: int = 50) -> Dict[str, Any]:
         columns.append({
             "key": k,
             "label": _column_label(k),
-            "align": "right" if _is_money_key(k) or _is_days_key(k) else "left",
+            "align": "right" if _is_money_key(k) or _is_days_key(k) or _is_percent_key(k) else "left",
         })
 
     # Row primary key, e.g. "id"/"invoice_id" — dropped from `selected_keys`

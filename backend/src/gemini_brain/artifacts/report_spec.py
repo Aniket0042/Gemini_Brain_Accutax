@@ -12,6 +12,7 @@ from gemini_brain.tools.formatters import (
     format_aed,
     _format_metric_display,
     _is_count_key,
+    _is_percent_key,
     _format_period,
     _get_any,
     _is_display_noise_key,
@@ -225,8 +226,9 @@ def _same_unit(keys: List[str]) -> List[str]:
     count bar beside an AED 100k bar on one axis is invisible and misleading."""
     if not keys:
         return keys
-    primary_is_count = _is_count_key(keys[0])
-    return [k for k in keys if _is_count_key(k) == primary_is_count]
+    def unit(key: str) -> tuple:
+        return _is_count_key(key), _is_percent_key(key)
+    return [k for k in keys if unit(k) == unit(keys[0])]
 
 
 _EXPLICIT_COUNT_PATTERNS = (
@@ -1053,7 +1055,7 @@ def _chart_from_rows(
         "chart_type": chart_type,
         "title": f"{measure} by {dimension}",
         "x_label": dimension,
-        "y_label": "Count" if _is_count_key(numeric_keys[0]) else "AED",
+        "y_label": "Count" if _is_count_key(numeric_keys[0]) else "%" if _is_percent_key(numeric_keys[0]) else "AED",
         "categories": categories,
         "series": series,
     }

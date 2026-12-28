@@ -645,10 +645,23 @@ def _from_view(item: Dict[str, Any], view: str) -> bool:
     return bool(rows) and isinstance(rows[0], dict) and any(str(key).startswith(view + ".") for key in rows[0])
 
 
+def _without_margin_twin(items: List[Dict[str, Any]], question: str) -> List[Dict[str, Any]]:
+    """The agent may read the statement and its margins in two calls over the same months. The file is the
+    statement, unless the question is about margins."""
+    if re.search(r"\bmargins?\b", question or "", re.IGNORECASE):
+        return items
+
+    def size(item: Dict[str, Any], *keys: str) -> int:
+        rows = (item.get("result") or {}).get("rows") or []
+        return len(rows) if _from_view(item, "pnl") and all(any(k in r for r in rows) for k in keys) else 0
+    statement = max((size(i, "pnl.revenue", "pnl.net_profit") for i in items), default=0)
+    return [i for i in items if not (0 < size(i) <= statement and not size(i, "pnl.net_profit"))]
+
+
 def _without_ledger_check(data: Sequence[Dict[str, Any]], question: str) -> List[Dict[str, Any]]:
     """A profit and loss answer also reads the ledger by account and source type, to check for posting errors
     (agent/prompt.py). That check has more rows than the statement, but the file is about the statement."""
-    items = list(data or [])
+    items = _without_margin_twin(list(data or []), question)
     if _LEDGER_ASKED.search(question or "") or not any(_from_view(i, "pnl") for i in items):
         return items
     return [i for i in items if not _from_view(i, "ledger")]

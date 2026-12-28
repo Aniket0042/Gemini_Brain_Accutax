@@ -267,3 +267,14 @@ def test_a_profit_and_loss_chart_leads_with_revenue_and_net_profit():
     document = add_takeaways(ReportDocument.from_spec(build_report_spec(rows, query, chart_hint="line"), query=query))
     text = str(document.to_spec())
     assert "Revenue fell 50" in text and "Net Profit rose 75" in text and "was above" not in text
+
+
+def test_percent_columns_are_never_shown_as_money():
+    from gemini_brain.artifacts.report_spec import _chart_from_rows
+    from gemini_brain.tools.formatters import render_table_block
+    rows = [{"month": "Oct 2026", "net_margin_pct": "11.81", "revenue": "10"},
+            {"month": "Nov 2026", "net_margin_pct": None, "revenue": "20"}]
+    table = render_table_block(rows)
+    assert table["rows"][0]["net_margin_pct"] == "11.81%" and "AED" not in str(table["rows"][1]["net_margin_pct"])
+    chart = _chart_from_rows([{"month": r["month"], "net_margin_pct": v} for r, v in zip(rows, ("11.8", "21.4"))], "margins", None)
+    assert chart["y_label"] == "%"
