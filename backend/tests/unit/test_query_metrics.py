@@ -87,7 +87,7 @@ def test_current_view_refuses_a_past_date():
      "needs values"),
     ({"view": "pnl", "measures": ["pnl.revenue"], "period": {"preset": "fiscal_year"}}, "unknown period"),
     ({"view": "pnl", "measures": ["pnl.revenue"], "order": {"member": "pnl.account_name"}}, "order.member"),
-    ({"view": "pnl", "measures": "pnl.revenue"}, "must be a list"),
+    ({"view": "pnl", "measures": {"pnl.revenue": 1}}, "must be a list"),
 ])
 def test_bad_tool_input_is_returned_to_the_model(params, message):
     with pytest.raises(ToolInputError, match=message):

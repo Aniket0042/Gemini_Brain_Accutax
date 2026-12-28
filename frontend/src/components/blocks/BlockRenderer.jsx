@@ -50,7 +50,9 @@ const BLOCK_REGISTRY = {
  */
 function UnknownBlock({ block }) {
   console.warn(`BlockRenderer: unrecognised block type "${block.type}"`, block);
-  const fallbackText = block.text || block.answer || JSON.stringify(block);
+  // Never print a block's raw JSON: a block type this build does not know is data, not words for the reader.
+  const fallbackText = [block.text, block.answer].find((v) => typeof v === 'string' && v.trim());
+  if (!fallbackText) return null;
   return <p style={{ fontSize: 'var(--text-sm)', color: 'var(--ink-soft)' }}>{fallbackText}</p>;
 }
 

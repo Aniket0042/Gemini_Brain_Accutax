@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence
@@ -635,8 +636,41 @@ _STATUS_WORDS = {"from_books": "From books", "approximate": "Approximate", "not_
                  "unavailable": "Not available"}
 
 
-def export_rows(data: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """The rows a file or chart is built from: the figure-tool result with the most rows, with plain column names."""
+#: The person asked about the ledger itself, so its rows are the answer and not a check behind it.
+_LEDGER_ASKED = re.compile(r"\b(?:ledgers?|journals?|postings?|debits?|credits?|accounts?|source types?)\b", re.IGNORECASE)
+
+
+def _from_view(item: Dict[str, Any], view: str) -> bool:
+    rows = (item.get("result") or {}).get("rows") or []
+    return bool(rows) and isinstance(rows[0], dict) and any(str(key).startswith(view + ".") for key in rows[0])
+
+
+def _without_margin_twin(items: List[Dict[str, Any]], question: str) -> List[Dict[str, Any]]:
+    """The agent may read the statement and its margins in two calls over the same months. The file is the
+    statement, unless the question is about margins."""
+    if re.search(r"\bmargins?\b", question or "", re.IGNORECASE):
+        return items
+
+    def size(item: Dict[str, Any], *keys: str) -> int:
+        rows = (item.get("result") or {}).get("rows") or []
+        return len(rows) if _from_view(item, "pnl") and all(any(k in r for r in rows) for k in keys) else 0
+    statement = max((size(i, "pnl.revenue", "pnl.net_profit") for i in items), default=0)
+    return [i for i in items if not (0 < size(i) <= statement and not size(i, "pnl.net_profit"))]
+
+
+def _without_ledger_check(data: Sequence[Dict[str, Any]], question: str) -> List[Dict[str, Any]]:
+    """A profit and loss answer also reads the ledger by account and source type, to check for posting errors
+    (agent/prompt.py). That check has more rows than the statement, but the file is about the statement."""
+    items = _without_margin_twin(list(data or []), question)
+    if _LEDGER_ASKED.search(question or "") or not any(_from_view(i, "pnl") for i in items):
+        return items
+    return [i for i in items if not _from_view(i, "ledger")]
+
+
+def export_rows(data: Sequence[Dict[str, Any]], question: str = "") -> List[Dict[str, Any]]:
+    """The rows a file or chart is built from: the figure-tool result with the most rows, with plain column names.
+    The ledger check behind a profit and loss answer is left out unless `question` is about the ledger."""
+    data = _without_ledger_check(data, question)
     from gemini_brain.files import export as file_export
     for item in reversed(list(data or [])):   # a file check or statement result is what the person means by "that"
         mine = file_export.rows_of(item.get("tool"), item.get("result") or {})
@@ -700,7 +734,8 @@ def _files(question: str, result: Any, orgs: List[int], meta: Dict[int, Dict[str
         if delivery is None or delivery.mode == "none":
             return []
         from gemini_brain.artifacts.attach import attach_delivery
-        rows = export_rows(list(getattr(result, "data", None) or []) + list(getattr(result, "file_results", None) or []))
+        rows = export_rows(list(getattr(result, "data", None) or []) + list(getattr(result, "file_results", None) or []),
+                           question)
         if not rows and documents:  # nothing from the books to draw: use the figures of the attached files
             from gemini_brain.uploads.blocks import file_rows
             rows = file_rows(documents)

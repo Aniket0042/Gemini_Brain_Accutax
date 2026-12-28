@@ -512,6 +512,7 @@ def test_store_member_events_shape(monkeypatch):
 # ── My usage: every role's own page ──────────────────────────────────────────
 
 def _mine(monkeypatch, per_owner=None):
+    monkeypatch.setattr("gemini_brain.api.usage_routes._daily_30", lambda *a: [])  # reads the database
     monkeypatch.setattr(store, "user_events", lambda uid, since, limit=50: {
         "totals": {"events": 2, "credits": 40.0}, "per_owner": per_owner or {7: {"credits": 40.0, "events": 2}},
         "events": [{"id": 1, "kind": "agent_answer", "credits": 20.0}]})

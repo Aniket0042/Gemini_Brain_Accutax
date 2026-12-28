@@ -55,4 +55,6 @@ def test_prompt_asks_for_future_period_warning_and_plain_statuses():
 
 def test_every_starter_button_has_an_accessible_name():
     source = FRONTEND.read_text(encoding="utf-8")
-    assert source.count("aria-label=") == 2  # the four cards share one button, the five pills another
+    # Every button shows its name as text; the icon beside it is hidden from screen readers.
+    assert source.count("<button") == 2
+    assert '<span className="need-title">{n.label}: {n.value}</span>' in source and "<span>{label}</span>" in source

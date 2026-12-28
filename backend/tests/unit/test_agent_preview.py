@@ -334,3 +334,34 @@ def test_step_labels_survive_odd_parameters():
     assert label("query_metrics", {"view": "pnl", "period": {"start": "nonsense", "end": "2025-03-31"}}) \
         == "Pulling your profit and loss from nonsense to 31 Mar 2025…"
     assert label("cash_forecast", {"weeks": "x"}) == "Projecting your cash flow…"
+
+
+def test_a_profit_and_loss_file_is_built_from_the_statement_not_the_ledger_check():
+    months = [{"pnl.organization_id": 6, "pnl.transaction_date.month": f"2026-{m}-01", "pnl.revenue": "5"} for m in (10, 11)]
+    check = [{"ledger.organization_id": 6, "ledger.account_name": f"Account {n}", "ledger.source_type": "EXPENSE",
+              "ledger.debit": "9"} for n in range(12)]
+    data = [{"tool": "query_metrics", "result": {"rows": months}}, {"tool": "query_metrics", "result": {"rows": check}}]
+    assert [r["revenue"] for r in preview.export_rows(data, "P&L report for this quarter with trend analysis")] == ["5", "5"]
+    assert len(preview.export_rows(data)) == 2                              # a follow-up such as "as PDF"
+    assert len(preview.export_rows(data, "P&L and the ledger postings by account")) == 12
+    assert len(preview.export_rows(data[1:], "P&L report")) == 12           # nothing else to build from
+
+
+def test_the_model_catalog_says_whether_invoices_can_be_drafted(monkeypatch):
+    from gemini_brain.config.settings import settings
+    monkeypatch.setattr(settings, "ai_write_users", "")
+    monkeypatch.setattr(settings, "ai_write_tools", "files_draft_bill")
+    for on in (False, True):
+        monkeypatch.setattr(settings, "ai_write_actions_enabled", on)
+        assert routes.list_model_catalog(current_user=OTHER).can_draft_invoices is on
+
+
+def test_a_profit_and_loss_file_is_the_statement_when_margins_were_fetched_separately():
+    def rows(**values):
+        return {"tool": "query_metrics", "result": {"rows": [
+            {"pnl.transaction_date.month": f"2026-{m}-01", **{f"pnl.{k}": v for k, v in values.items()}} for m in (10, 11)]}}
+    statement, margins = rows(revenue="5", net_profit="2"), rows(gross_margin_pct="25.41", net_margin_pct="11.81")
+    query = "Generate a detailed profit & loss report for this quarter with trend analysis"
+    for data in ([statement, margins], [margins, statement]):
+        assert "net_profit" in preview.export_rows(data, query)[0]
+    assert "net_margin_pct" in preview.export_rows([statement, margins], "chart our margins by month")[0]

@@ -338,6 +338,8 @@ class ModelCatalogResponse(BaseModel):
     default_effort: str = "auto"
     #: True when one model answers every chat (always, now): the client hides the picker.
     picker_hidden: bool = False
+    #: Whether this user can have an invoice drafted by chat. False: the client does not offer it.
+    can_draft_invoices: bool = False
 
 
 class HealthResponse(BaseModel):

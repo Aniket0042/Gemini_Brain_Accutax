@@ -93,7 +93,7 @@ def test_listing_counts_only_the_page_and_skips_empty_threads(monkeypatch):
     sql, params = cur.executed[-1]
     assert "GROUP BY" not in sql  # no count over the whole messages table
     assert "WITH page AS" in sql and "EXISTS (SELECT 1 FROM public.model_arena_chat_messages" in sql
-    assert params == (7, [5], 31)
+    assert params == (7, session_memory.INCOGNITO_NAME, [5], 31)
 
 
 def test_listing_pages_with_cursor(monkeypatch):
@@ -103,7 +103,7 @@ def test_listing_pages_with_cursor(monkeypatch):
     session_memory.list_sessions_for_user_org(7, 5, before=f"{stamp}|{SID}")
     sql, params = cur.executed[-1]
     assert "(s.updated_at, s.id) < (%s::timestamptz, %s::uuid)" in sql
-    assert params == (7, 5, stamp, SID, 20)
+    assert params == (7, session_memory.INCOGNITO_NAME, 5, stamp, SID, 20)
 
 
 def test_listing_rows_carry_cursor(monkeypatch):

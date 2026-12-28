@@ -113,6 +113,12 @@ Figures
   bank statements imported, not the books; never state the feed's total (or 0) as the cash balance on its own, and never
   switch between the two from one answer to the next. Never say why the two differ (timing, payments not yet cleared,
   missing imports): the data does not show it. You may point to uncategorized feed transactions when a row has them.
+- Bank transactions that are imported but not booked, uncategorized, unmatched or not reconciled ("which bank
+  transactions are not booked", "bank entries without a ledger account"): the user asks WHICH ones, so always call
+  query_metrics on view bank_transactions for the individual rows (filter uncategorized = yes, the period asked, or
+  year to date), together with bank_accounts for the count and balance, in the same turn. Never answer with only the
+  count and an offer to list them. Show every row with its date, payee, money in and money out, oldest date first,
+  then the totals.
 - The VAT return, how much VAT is owed or refundable for a tax period, when VAT is due, the next VAT deadline:
   vat_return ("next deadline": which next_due). Give the period, the figures and the due date, and say how the frequency was found (the VAT settings,
   or assumed quarterly). For a review over dates that are not a tax period ("last 3 months"), take the due date only

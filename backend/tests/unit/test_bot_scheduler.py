@@ -31,7 +31,7 @@ class FakeCursor:
             self._result = [(self.lock,)]
         elif "pg_advisory_unlock" in sql:
             self._result = [(True,)]
-        elif sql.startswith("SELECT COALESCE(MAX(id)"):
+        elif sql.startswith("SELECT COALESCE(MAX(id + 0)"):
             table = sql.split("FROM ")[1].split(" WHERE")[0].strip()
             (org,) = params
             self._result = [(max((r[0] for r in self.tables.get(table, []) if r[1] == org), default=0),)]
@@ -153,6 +153,22 @@ def test_the_first_poll_only_records_where_to_start():
     assert poller._last_id == {"purchases": 13, "sales": 51}
     # Each company is read under its own app.current_org (row-level security on expense and income).
     assert ("SET LOCAL app.current_org = %s;", ("101",)) in cur.sql
+
+
+def test_the_highest_id_is_never_found_by_walking_the_primary_key():
+    """Plain MAX(id) with an organization filter scans the table backwards and timed out on every poll on the VM."""
+    class Cur:
+        sql = []
+
+        def execute(self, sql, params=None):
+            self.sql.append(sql)
+
+        def fetchone(self):
+            return (7,)
+
+    assert poller._max_id(Cur(), "public.expense", [101]) == 7
+    [lookup] = [s for s in Cur.sql if "MAX(" in s]
+    assert "MAX(id + 0)" in lookup and "organization_id = %s" in lookup
 
 
 def test_new_documents_by_side_and_org_for_watched_orgs_and_types_only():

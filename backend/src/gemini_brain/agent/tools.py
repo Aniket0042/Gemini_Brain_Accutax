@@ -98,6 +98,12 @@ READ_DOCUMENT_SPEC = {"toolSpec": {
 }}
 
 
+BAD_FILTER_VALUE = ("A filter value has the wrong form for its member, so nothing was read. Ids such as journal_id are whole "
+                    "numbers taken from an earlier row (a number like JE-... goes in journal_number), and source_type is "
+                    "one of INCOME, EXPENSE, MANUAL, BANK_TRANSACTION, ADJUSTMENT, PAYMENT. Correct the filter, or drop "
+                    "it, and call again.")
+
+
 @dataclass
 class ToolContext:
     organization_ids: List[int]
@@ -327,6 +333,8 @@ def execute(name: str, params: Any, ctx: ToolContext) -> Tuple[Dict[str, Any], b
         return {"error": f"{e.user_message} Tell the person this; nothing was prepared."}, False
     except CubeError as e:
         logger.warning("agent: %s failed in Cube: %s", name, e)
+        if "invalid input" in str(e):  # the database refused a filter value the model wrote: it can correct that
+            return {"error": BAD_FILTER_VALUE}, False
         return {"error": FIGURES_UNAVAILABLE}, False
     except Exception as e:  # noqa: BLE001
         logger.warning("agent: tool %s failed: %s", name, e, exc_info=True)

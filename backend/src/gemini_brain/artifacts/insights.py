@@ -138,6 +138,10 @@ def _trend(chart: ChartSection, currency: str) -> Optional[str]:
 
 def _two_measures(chart: ChartSection, currency: str, *, timeish: bool = True) -> Optional[str]:
     a, b = chart.series[0], chart.series[1]
+    if timeish and (a.name, b.name) == ("Revenue", "Net Profit"):
+        # Revenue above profit is no news: say how each moved.
+        moves = [_trend(chart.model_copy(update={"series": [s]}), currency) for s in (a, b)]
+        return " ".join(m for m in moves if m) or None
     pairs = [(c, x, y) for c, x, y in zip(chart.categories, a.values, b.values) if x is not None and y is not None]
     if not pairs:
         return None

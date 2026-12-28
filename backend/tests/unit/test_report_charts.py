@@ -250,3 +250,31 @@ def test_native_office_charts_use_the_same_forms():
     wb = load_workbook(io.BytesIO(render_xlsx(pnl)))
     groupings = [(c.type, c.grouping) for c in wb["Charts"]._charts]
     assert ("col", "stacked") in groupings
+
+
+def test_a_profit_and_loss_chart_leads_with_revenue_and_net_profit():
+    from gemini_brain.artifacts.report_spec import _chart_from_rows
+    rows = [{"month": m, "revenue": r, "cost_of_sales": c, "gross_profit": g, "operating_expenses": o,
+             "non_operating_expenses": n, "net_profit": p} for m, r, c, g, o, n, p in (
+        ("Oct 2026", "2000", "1500", "500", "300", None, "200"), ("Nov 2026", "1300", "900", "400", "100", None, "300"),
+        ("Dec 2026", "1000", "600", "400", "60", "-10", "350"))]
+    query = "Generate a detailed profit & loss report for this quarter with trend analysis and key insights."
+    chart = _chart_from_rows(rows, query, "line")
+    assert [s["name"] for s in chart["series"]] == ["Revenue", "Net Profit"]
+    assert chart["title"] == "Revenue and Net Profit by Month"
+    named = _chart_from_rows(rows, "chart the P&L operating expenses by month", None)
+    assert named["series"][0]["name"] == "Operating Expenses"
+    document = add_takeaways(ReportDocument.from_spec(build_report_spec(rows, query, chart_hint="line"), query=query))
+    text = str(document.to_spec())
+    assert "Revenue fell 50" in text and "Net Profit rose 75" in text and "was above" not in text
+
+
+def test_percent_columns_are_never_shown_as_money():
+    from gemini_brain.artifacts.report_spec import _chart_from_rows
+    from gemini_brain.tools.formatters import render_table_block
+    rows = [{"month": "Oct 2026", "net_margin_pct": "11.81", "revenue": "10"},
+            {"month": "Nov 2026", "net_margin_pct": None, "revenue": "20"}]
+    table = render_table_block(rows)
+    assert table["rows"][0]["net_margin_pct"] == "11.81%" and "AED" not in str(table["rows"][1]["net_margin_pct"])
+    chart = _chart_from_rows([{"month": r["month"], "net_margin_pct": v} for r, v in zip(rows, ("11.8", "21.4"))], "margins", None)
+    assert chart["y_label"] == "%"

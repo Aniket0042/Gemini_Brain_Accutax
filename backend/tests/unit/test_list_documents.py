@@ -136,7 +136,7 @@ def test_totals_add_amounts_but_never_percentages():
     rows = [_row(24, "2026-01-01", "765692"), _row(25, "2026-01-01", "-13652073"), _row(26, "2026-01-01", None)]
     query = {"measures": ["pnl.revenue", "pnl.net_margin_pct"]}
     out = query_metrics.summarize(rows, query, CATALOG.views["pnl"], None)
-    assert out == {"totals": {"currency": "AED", "pnl.revenue": "-12886381"}}
+    assert out == {"totals": {"currency": "AED", "pnl.revenue": "-12886381"}, "rows_not_zero": {"pnl.revenue": 2}}
 
 
 def test_date_measures_are_never_added_up():

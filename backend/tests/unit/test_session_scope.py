@@ -205,4 +205,4 @@ def test_listing_filters_by_allowed_orgs(monkeypatch):
     session_memory.list_sessions_for_user_org(7, None, organization_ids=[6, 5], allowed_org_ids=[5, 6])
     sql, params = cur.executed[-1]
     assert "<@ %s::int[]" in sql and "= %s::int[]" in sql
-    assert params == (7, [5, 6], [5, 6], 20)
+    assert params == (7, session_memory.INCOGNITO_NAME, [5, 6], [5, 6], 20)

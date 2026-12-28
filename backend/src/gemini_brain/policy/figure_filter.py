@@ -29,6 +29,12 @@ _RANGE = re.compile(
     re.IGNORECASE,
 )
 
+# A document number of several parts ("JE-6-2026-00003053") and the address of a link: digits, but no figure. Taken out
+# first, or the range pattern eats "6-2026" and leaves "00003053" looking like an amount. That a quoted number is
+# really in the books is checked by the verifier.
+_DOCUMENT_NUMBER = re.compile(r"(?<![\w-])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+-\d+(?![\w-]|[.,]\d)")
+_LINK_ADDRESS = re.compile(r"(?<=\])\([^)\s]+\)")
+
 #: A length of time follows: "30 days", "6 months".
 _TIME_UNIT = re.compile(
     r"^\s*(?:working\s+|business\s+|calendar\s+)?(?:day|week|month|quarter|year|hour|minute)s?\b", re.IGNORECASE)
@@ -49,6 +55,7 @@ CONTEXT = 30
 def mentions(text: str) -> List[Dict[str, Any]]:
     """Every figure in `text` that carries a data claim, with the words around it:
     [{"text": as written, "value", "suffix", "before", "after", "line_before"}]."""
+    text = _DOCUMENT_NUMBER.sub(" ", _LINK_ADDRESS.sub(" ", text or ""))
     cleaned = _figure_text(_RANGE.sub(" ", _DASH_DATE.sub(" ", text or "")))
     found: List[Dict[str, Any]] = []
     for m in _NUMBER.finditer(cleaned):
@@ -60,7 +67,8 @@ def mentions(text: str) -> List[Dict[str, Any]]:
         suffix = (m.group(2) or "").lower()
         if suffix and suffix != "%":
             value *= _SCALE.get(suffix, 1)
-        if value in _IGNORED or (1900 <= value <= 2100 and value == int(value) and not suffix):
+        # Small whole numbers are list counts and ordinals, but "8%" is a rate: a figure.
+        if (value in _IGNORED and suffix != "%") or (1900 <= value <= 2100 and value == int(value) and not suffix):
             continue
         start = cleaned.rfind("\n", 0, m.start()) + 1
         found.append({

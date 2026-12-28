@@ -11,7 +11,8 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Dict, List, Sequence
 
-from gemini_brain.semantic import cube_client
+from gemini_brain.policy.verifier import CUT_SHORT
+from gemini_brain.semantic import cube_client, empty_filters
 from gemini_brain.semantic.catalog import Catalog, ToolInputError, get_catalog
 from gemini_brain.semantic.query_metrics import (
     CURRENCY_NOTE,
@@ -65,12 +66,27 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
             r.pop("reverse_charge_vat", None)
     notes = [period_note, CURRENCY_NOTE]
     if len(rows) >= query["limit"]:
-        notes.append(f"Only the first {query['limit']} documents are listed; there may be more.")
+        notes.append(f"Only the first {query['limit']} documents are listed; {CUT_SHORT}.")
     missing = empty_name_note(query, len(rows))
     if missing:
         notes.append(missing)
-    return {"type": params.get("type"), "rows": rows, "row_count": len(rows),
-            "data_as_of": result.last_refresh_time, "notes": notes}
+    out = {"type": params.get("type"), "rows": rows, "row_count": len(rows),
+           "data_as_of": result.last_refresh_time, "notes": notes}
+    if not rows:
+        view = catalog.view(DOCUMENT_TYPES[params["type"]][0])
+        if any(f["member"] in view.measures and f["operator"] == "equals" for f in query["filters"]):
+            notes.append(AMOUNT_FILTER_NOTE)
+        note, mistake = empty_filters.explain(query, view, organization_ids=organization_ids, subject=subject,
+                                              deadline=deadline)
+        if note:
+            notes.append(note)
+        if mistake:
+            out["filter_mistake"] = mistake
+    return out
+
+
+AMOUNT_FILTER_NOTE = ("An amount filter compares the amount of each single document or line, never a total from "
+                      "query_metrics. To find the largest, drop the amount filter and order by amount.")
 
 
 def _nonzero(value: Any) -> bool:
@@ -91,10 +107,15 @@ def build_query(params: Dict[str, Any], catalog: Catalog) -> tuple[Dict[str, Any
     view = catalog.view(name)
     dims = [f"{name}.organization_id", f"{name}.organization_name", f"{name}.currency"]
     dims += [f"{name}.{c}" for c in columns if f"{name}.{c}" in view.dimensions]
+    filters = _filters(params.get("filters") or [], view)
+    counts = [f["member"] for f in filters if f["member"] in view.measures and f["member"].endswith("_count")]
+    if counts:
+        raise ToolInputError(f"{counts} counts documents, and each row here is one document, so it cannot be filtered. "
+                             "To find the largest, order by amount and set a limit.")
     query: Dict[str, Any] = {
         "measures": [f"{name}.{m}" for m in amounts if f"{name}.{m}" in view.measures],
         "dimensions": dims,
-        "filters": _filters(params.get("filters") or [], view),
+        "filters": filters,
         "limit": _limit(params.get("limit") or 25, MAX_LIMIT),
     }
     if not query["measures"]:
