@@ -100,6 +100,9 @@ _BOOKS_CLAIM = re.compile(
 _BOOKS_TOOLS = ("list_documents", "review_vat")
 CHECK_THE_BOOKS = ("You said whether this file's bill is in the books, but you did not check the books in this turn. Call "
                    "list_documents now (type bills: by document number, then by supplier and total), then answer again.")
+#: Sent once when the answer rests on a lookup that failed for a known reason (claim_check.lookup_problems).
+LOOK_AGAIN = ("Your answer is not ready. {problems} Make the corrected tool calls now, then answer the person's whole "
+              "question again, with all its parts. Do not mention this check.")
 #: An answer that says a card (draft, change, ZIP, invoice) is shown for the person to click. Code makes cards only from
 #: tool calls, so with no card made this turn the claim is false: the model wrote it from earlier turns' wording.
 _CARD_CLAIM = re.compile(
@@ -434,6 +437,7 @@ def run_agent(
         specs = tools.specs(ctx)
         used, asked_shorter, asked_fetch, asked_books, adapter = 0, False, False, False, planner
         asked_card = False
+        asked_lookup = False
         asked_empty_again = False
         has_files = bool(documents or document_ids)
         while True:
@@ -471,6 +475,14 @@ def run_agent(
                     asked_fetch = True
                     messages.append({"role": "user", "content": [{"text": FETCH_FOR_ATTACHMENT.format(what=wants)}]})
                     continue
+                if not asked_lookup and used < budget and deadline - time.monotonic() > WRAP_UP_SECONDS:
+                    problems = claim_check.lookup_problems(question, data)
+                    if problems:
+                        asked_lookup = True
+                        audit.event("agent_lookup_retry", user_id=user_id, session_id=session_id, organization_ids=orgs,
+                                    problems=problems)
+                        messages.append({"role": "user", "content": [{"text": LOOK_AGAIN.format(problems=" ".join(problems))}]})
+                        continue
                 if has_files and claims_books_unchecked(answer, data):
                     if not asked_books and used < budget:
                         asked_books = True

@@ -18,7 +18,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence
 
 from gemini_brain.config.settings import settings
-from gemini_brain.semantic import cube_client, periods
+from gemini_brain.semantic import cube_client, empty_filters, periods
 from gemini_brain.semantic.catalog import AUTO_DIMENSIONS, Catalog, ToolInputError, View, get_catalog
 
 OPERATORS = ("equals", "notEquals", "gt", "gte", "lt", "lte", "contains", "notContains",
@@ -94,6 +94,14 @@ def empty_name_note(query: Dict[str, Any], row_count: int) -> Optional[str]:
             "are paid or that nothing is owed because a search was empty.")
 
 
+LEDGER_TOTAL_NOTE = ("Each row is a total over many journal entries, never one entry. For the largest single entry, call "
+                     "list_documents type journal_lines with the account filter, order by amount and limit 1, then "
+                     "again filtered on that ledger.journal_id for all its lines. Equal total debits and credits do "
+                     "not prove that every entry balances: to find unbalanced entries, group by ledger.journal_id "
+                     "and filter ledger.net_movement notEquals 0.")
+_ENTRY_MEMBERS = ("ledger.journal_id", "ledger.journal_number")
+
+
 def _tag_normal_cost_of_sales(rows: List[Dict[str, Any]]) -> bool:
     """Mark ledger rows where a sales invoice (INCOME) posts to a Cost of Sales account (KAN-39). True if any."""
     found = False
@@ -123,6 +131,8 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
     rows = [{k: cell_text(v) for k, v in r.items()} for r in result.rows]
     if view.name == "ledger" and _tag_normal_cost_of_sales(rows):
         notes.append(COST_OF_SALES_NOTE)
+    if view.name == "ledger" and rows and not any(m in query["dimensions"] for m in _ENTRY_MEMBERS):
+        notes.append(LEDGER_TOTAL_NOTE)
     negative = negative_expense_note(rows)
     if negative:
         notes.append(negative)
@@ -136,6 +146,13 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
         "data_as_of": result.last_refresh_time,
         "notes": notes,
     }
+    if not rows:
+        note, mistake = empty_filters.explain(query, view, organization_ids=organization_ids, subject=subject,
+                                              deadline=deadline)
+        if note:
+            notes.append(note)
+        if mistake:
+            out["filter_mistake"] = mistake
     out.update(summarize(result.rows, query, view, params.get("granularity")))
     return out
 
@@ -461,7 +478,9 @@ def tool_spec(catalog: Catalog) -> Dict[str, Any]:
         "description": (
             "Official financial figures for the organizations selected in this chat. Choose one view, "
             "its measures, optional group_by, filters (thresholds such as pnl.net_margin_pct gt 20 or "
-            "pnl.net_profit lt 0) and a period. Results are always per organization.\n\n"
+            "pnl.net_profit lt 0) and a period. Results are always per organization. For the accounts behind "
+            "a P&L line (each cost of goods sold account, each expense account), use view pnl with that measure, "
+            "such as pnl.cost_of_sales, grouped by pnl.account_name.\n\n"
             + catalog.describe()
         ),
         "inputSchema": {"json": {
