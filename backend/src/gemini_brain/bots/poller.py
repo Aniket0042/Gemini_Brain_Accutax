@@ -4,7 +4,7 @@ backend hooks (docs/VAT_BOT_IMPLEMENTATION_PLAN.md, phase 3 without Nest).
 Accutax's `expense` (bills) and `income` (sales invoices) tables have no "updated" timestamp, and `created_date` is
 not reliable (seed data carries dates in the future), so new documents are found by id: ids only grow. Each poll
 reads the highest id now, then the documents between the last highest id and this one, for the organizations that
-have an active bot. Index scans on the primary key only.
+have an active bot. Index scans only.
 
 Limits, by design:
 - Only new documents. An edit to an old bill, or a draft finalised later, is not seen here; the bot's scheduled run
@@ -50,8 +50,11 @@ def _max_id(cur: Any, table: str, org_ids: Sequence[int]) -> int:
     top = 0
     for oid in sorted({int(o) for o in org_ids}):
         _scope(cur, oid)
+        # MAX(id + 0), not MAX(id): for plain MAX(id) Postgres walks the primary key backwards until it meets a row of
+        # this company, which for one with no recent documents is most of the table (13.9M bills on the VM: past the
+        # 20 s limit on every poll). The sum makes it use the organization_id index instead.
         # table names come from SOURCES, never from input
-        cur.execute(f"SELECT COALESCE(MAX(id), 0) FROM {table} WHERE organization_id = %s", (oid,))
+        cur.execute(f"SELECT COALESCE(MAX(id + 0), 0) FROM {table} WHERE organization_id = %s", (oid,))
         top = max(top, int(cur.fetchone()[0]))
     return top
 
