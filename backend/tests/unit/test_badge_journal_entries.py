@@ -50,3 +50,9 @@ def test_lines_of_different_entries_are_not_added_together():
     ("Net-of-VAT-1,250.00 stays a figure", ["1,250.00"])])
 def test_document_numbers_and_link_addresses_are_not_figures(text, figures):
     assert [m["text"] for m in mentions(text)] == figures
+
+
+def test_account_codes_from_the_data_are_not_flagged_and_others_are():
+    rows = [{**r, "account_code": code} for r, code in zip(ROWS, ("1100", "5000", "1200", "4020"))]
+    answer = "| Accounts Receivable (1100) | 1,500.40 |\n| Cost of Goods Sold (5000) | 900.25 |\n| Other (7777) | 0.00 |"
+    assert _badge(answer, _result(rows)) == ["7777"]

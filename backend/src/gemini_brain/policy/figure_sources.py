@@ -174,6 +174,21 @@ def build_index(data: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return index
 
 
+def _codes(payload: Any, out: set, depth: int = 0) -> set:
+    """The account codes in `payload`, as written ("1100"): an answer may print one beside its account name."""
+    if depth <= _MAX_DEPTH:
+        if isinstance(payload, dict):
+            for key, value in payload.items():
+                if str(key).rsplit(".", 1)[-1] == "account_code" and isinstance(value, (str, int)):
+                    out.add(str(value).strip())
+                else:
+                    _codes(value, out, depth + 1)
+        elif isinstance(payload, (list, tuple)):
+            for item in payload:
+                _codes(item, out, depth + 1)
+    return out
+
+
 def _match(text: str, value: float, index: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The source of a figure: an exact match first (to the cent), then a rounded one.
 
@@ -210,6 +225,8 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
     if not figures:
         return None
     # This turn's data first: a figure fetched now is cited from now, not from an older turn.
+    data = list(data or [])
+    codes = _codes([e.get("result") for e in data if isinstance(e, dict)], set())
     index = build_index(data) + [{**e, "earlier": True} for e in (earlier or [])]
     if not index:
         return None
@@ -256,7 +273,7 @@ def figure_sources(answer: str, data: Iterable[Dict[str, Any]],
                     **({"earlier": True} if any(p.get("earlier") for p in parts) else {}),
                 }}
         if entry is None:
-            if not flag_unchecked or is_exempt(f, reader_knows):
+            if not flag_unchecked or text in codes or is_exempt(f, reader_knows):
                 continue
             entry = {"text": text, "value": value, "source": {"kind": "unchecked"}}
         checked += 1
