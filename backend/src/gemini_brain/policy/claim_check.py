@@ -25,6 +25,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from gemini_brain.config.settings import settings
 from gemini_brain.semantic import periods
+from gemini_brain.semantic.query_metrics import one_source
 
 #: "top 3 suppliers we owe", "biggest customers by balance", "who do we owe the most", "who owes us most".
 _RANKING = re.compile(
@@ -324,6 +325,18 @@ def _entry_from_total(question: str, entries: List[Dict[str, Any]]) -> bool:
     return bool(totals) and not by_entry and not listed
 
 
+def _only_some_sources(question: str, entries: List[Dict[str, Any]]) -> bool:
+    """The question is about journal entries in general, and the ledger totals cover only some sources, such as
+    entries typed by hand. A question that names a kind of source is left alone."""
+    if not re.search(r"\bjournal\s+(?:entry|entries)\b", question or "", re.I) or \
+            re.search(r"\b(?:manual(?:ly)?|by\s+hand|sources?|adjust\w*|bank|payments?|invoices?|bills?|expenses?|income|sales)\b", question, re.I):
+        return False
+    totals = [_input_of(e) for e in entries if e.get("tool") == "query_metrics" and _input_of(e).get("view") == "ledger"
+              and _rows_of(e)]
+    whole = any(not i.get("filters") for i in totals)
+    return not whole and any(one_source(i.get("filters")) for i in totals)
+
+
 def lookup_problems(question: str, data: Iterable[Dict[str, Any]]) -> List[str]:
     """What the model should look up again before its answer goes out, in words for the model. Empty when nothing."""
     entries = [e for e in (data or []) if isinstance(e, dict)]
@@ -332,6 +345,9 @@ def lookup_problems(question: str, data: Iterable[Dict[str, Any]]) -> List[str]:
         out.append("The person asked for one journal entry, and you only have totals over many entries. Call "
                    "list_documents type journal_lines with the account filter, order by amount, limit 1; then again "
                    "filtered on that ledger.journal_id for all its lines.")
+    if _only_some_sources(question, entries):
+        out.append("The ledger totals cover only the source_type you filtered on, and the person asked about "
+                   "journal entries of every source. Call query_metrics on the ledger again without filters.")
     return out
 
 
@@ -344,6 +360,9 @@ def _lookup_issues(question: str, entries: List[Dict[str, Any]]) -> List[str]:
     if _entry_from_total(question, entries):
         out.append("No single journal entry was looked up for this answer. An amount shown as the largest entry may be "
                    "a total over many entries.")
+    if _only_some_sources(question, entries):
+        out.append("The journal figures here cover only entries from one source, such as those typed by hand, not every "
+                   "journal entry.")
     return out
 
 

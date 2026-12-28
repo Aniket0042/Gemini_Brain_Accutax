@@ -99,7 +99,16 @@ LEDGER_TOTAL_NOTE = ("Each row is a total over many journal entries, never one e
                      "again filtered on that ledger.journal_id for all its lines. Equal total debits and credits do "
                      "not prove that every entry balances: to find unbalanced entries, group by ledger.journal_id "
                      "and filter ledger.net_movement notEquals 0.")
+ONE_SOURCE_NOTE = ("These figures cover only entries of the source_type you filtered on, a part of the ledger. "
+                   "\"Journal entries\" means entries from every source: unless the person asked for one source (such as "
+                   "manual entries), call again without the source_type filter.")
 _ENTRY_MEMBERS = ("ledger.journal_id", "ledger.journal_number")
+
+
+def one_source(filters: Any) -> bool:
+    """True when a ledger lookup is limited to entries of some sources, such as those typed by hand (MANUAL)."""
+    return any(isinstance(f, dict) and f.get("member") == "ledger.source_type" and f.get("operator") not in ("set", "notSet")
+               for f in filters or [])
 
 
 def _tag_normal_cost_of_sales(rows: List[Dict[str, Any]]) -> bool:
@@ -133,6 +142,8 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
         notes.append(COST_OF_SALES_NOTE)
     if view.name == "ledger" and rows and not any(m in query["dimensions"] for m in _ENTRY_MEMBERS):
         notes.append(LEDGER_TOTAL_NOTE)
+    if one_source(query.get("filters")):
+        notes.append(ONE_SOURCE_NOTE)
     negative = negative_expense_note(rows)
     if negative:
         notes.append(negative)
@@ -378,6 +389,8 @@ def build_query(params: Dict[str, Any], catalog: Catalog) -> tuple[Dict[str, Any
 
 
 def _pick(names: Any, allowed: Dict[str, str], kind: str, lo: int, hi: int) -> List[str]:
+    if isinstance(names, str):  # some models send one name without the list around it
+        names = [names]
     if not isinstance(names, list):
         raise ToolInputError(f"{kind}s must be a list")
     names = list(dict.fromkeys(str(n) for n in names))

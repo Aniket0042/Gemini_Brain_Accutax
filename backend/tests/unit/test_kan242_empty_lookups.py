@@ -173,3 +173,77 @@ def test_an_answer_still_wrong_after_that_goes_out_flagged(monkeypatch, agent): 
     result = loop.run_agent("List each COGS account", ORGS, META)
     assert result.answer == "None." and FakeAdapter.step == 3
     assert "may be wrong" in result.verification["claim_issues"][0]
+
+
+# ── Figures written with no lookup at all ────────────────────────────────────
+
+MADE_UP = "There were 1,021 journal entries, with total debits of 20,400,700.10 and credits of 20,400,700.10."
+
+
+def test_figures_with_no_lookup_send_the_model_to_the_tools(monkeypatch, agent):  # noqa: F811
+    _script(monkeypatch, [LINES], [final(MADE_UP), tool_use("list_documents", LINES["input"]), final("Debit: 50,000.25")])
+    result = loop.run_agent(Q2, ORGS, META)
+    assert result.answer == "Debit: 50,000.25"
+    assert "1,021" in FakeAdapter.log[1]["last"]
+
+
+def test_made_up_figures_are_never_shown(agent):  # noqa: F811
+    FakeAdapter.script = [final(MADE_UP), final(MADE_UP)]
+    result = loop.run_agent(Q2, ORGS, META)
+    assert result.answer == loop.NOT_LOOKED_UP and FakeAdapter.step == 2
+
+
+def test_a_sum_from_typed_numbers_still_goes_out(agent):  # noqa: F811
+    text = "150 units at 60 is a closing stock of 9,000.00; cost of goods sold is 8,000.00."
+    FakeAdapter.script = [final(text)]
+    assert loop.run_agent("Exercise, not from my books: 150 units left at AED 60. Value them.", ORGS, META).answer == text
+
+
+@pytest.mark.parametrize("answer", ["Hello! How can I help?", "Open Settings, step 3, then wait 30 days."])
+def test_an_answer_without_amounts_is_left_alone(agent, answer):  # noqa: F811
+    FakeAdapter.script = [final(answer)]
+    assert loop.run_agent("How do I do this?", ORGS, META).answer == answer and FakeAdapter.step == 1
+
+
+def test_figures_fetched_earlier_in_the_chat_may_be_reused(agent):  # noqa: F811
+    FakeAdapter.script = [final("Revenue was 5,809,352.00, as before.")]
+    result = loop.run_agent("And that again?", ORGS, META, earlier_figures=[5809352.0])
+    assert result.answer.startswith("Revenue was") and FakeAdapter.step == 1
+
+
+# ── "Journal entries" is not "manual entries" ────────────────────────────────
+
+MANUAL_FILTER = [{"member": "ledger.source_type", "operator": "equals", "values": ["MANUAL"]}]
+MANUAL = {**TOTAL, "input": {"view": "ledger", "filters": MANUAL_FILTER}}
+
+
+@pytest.mark.parametrize("question,data,flagged", [
+    ("How many journal entries are there?", [MANUAL], True),
+    ("How many journal entries are there?", [MANUAL, TOTAL], False),
+    ("How many manual journal entries are there?", [MANUAL], False),
+    ("How many journal entries came from sales invoices?", [MANUAL], False),
+    ("What is our revenue?", [MANUAL], False)])
+def test_totals_of_manual_entries_do_not_answer_for_all_entries(question, data, flagged):
+    assert bool(claim_issues(question, data, "32 entries")) is flagged
+
+
+def test_the_tool_says_when_it_counted_manual_entries_only(monkeypatch, cube):
+    monkeypatch.setattr(cube_client, "load", lambda q, **_: cube_client.CubeResult(
+        rows=[{"ledger.debit": "10"}], query=q, elapsed_ms=1))
+    params = {"view": "ledger", "measures": "ledger.debit", "period": PERIOD}   # one name without a list is accepted
+    assert query_metrics.ONE_SOURCE_NOTE in _run(query_metrics, {**params, "filters": MANUAL_FILTER})["notes"]
+    assert query_metrics.ONE_SOURCE_NOTE not in _run(query_metrics, params)["notes"]
+
+
+def test_a_malformed_filter_value_goes_back_to_the_model_and_an_outage_does_not(monkeypatch):
+    ctx = loop.tools.ToolContext(organization_ids=[6], subject="t", deadline=time.monotonic() + 30)
+
+    def failing(message):
+        def run(*_, **__):
+            raise cube_client.CubeError(message)
+        return type("Tool", (), {"run": staticmethod(run)})
+
+    monkeypatch.setitem(loop.tools.DATA_TOOLS, "list_documents", failing('invalid input syntax for type integer: "JE-1"'))
+    assert loop.tools.execute("list_documents", {}, ctx) == ({"error": loop.tools.BAD_FILTER_VALUE}, False)
+    monkeypatch.setitem(loop.tools.DATA_TOOLS, "list_documents", failing("Cube unreachable"))
+    assert loop.tools.execute("list_documents", {}, ctx) == ({"error": loop.tools.FIGURES_UNAVAILABLE}, False)

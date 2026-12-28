@@ -103,6 +103,15 @@ CHECK_THE_BOOKS = ("You said whether this file's bill is in the books, but you d
 #: Sent once when the answer rests on a lookup that failed for a known reason (claim_check.lookup_problems).
 LOOK_AGAIN = ("Your answer is not ready. {problems} Make the corrected tool calls now, then answer the person's whole "
               "question again, with all its parts. Do not mention this check.")
+#: Sent once when the answer gives amounts and nothing was looked up in this turn. In a longer chat a model may skip the
+#: tools and make the figures up (KAN-242: "1,021 journal entries" and a journal number, with no tool call).
+LOOK_IT_UP = ("You gave figures ({figures}) without looking anything up in this turn, and they are not in the earlier "
+              "results. Call the tools now to get the real figures, then answer the person's whole question. Only when "
+              "every figure is worked out from numbers the person typed, write that same answer out in full again. Do "
+              "not mention this check.")
+#: Shown instead of an answer whose figures match nothing at all, after the model was asked to look them up.
+NOT_LOOKED_UP = ("I could not look this up in your books just now, so I have no figures to give you. "
+                 "Please ask again, or choose another model.")
 #: An answer that says a card (draft, change, ZIP, invoice) is shown for the person to click. Code makes cards only from
 #: tool calls, so with no card made this turn the claim is false: the model wrote it from earlier turns' wording.
 _CARD_CLAIM = re.compile(
@@ -288,6 +297,21 @@ def _evidence(results: Sequence[Dict[str, Any]], earlier: Optional[Sequence[floa
     return evidence
 
 
+#: A sum the person sets themselves: its figures are worked out, not looked up.
+_WORKED_EXAMPLE = re.compile(r"\b(hypothetical(ly)?|exercise|for\s+example|example|suppose|assum(e|ing)|imagine|"
+                             r"what\s+if|not\s+(from|in)\s+(my|our|the)\s+books|calculate|work\s+out)\b", re.I)
+
+
+def _unsupported_amounts(answer: str, typed: Sequence[Any], earlier: Optional[Sequence[float]],
+                         documents: Optional[Sequence[Any]]) -> tuple:
+    """(amounts in the answer that are in nothing the person typed, earlier turns fetched or files state,
+    whether no figure at all could be matched). For an answer written without any tool result."""
+    numbers = [n.replace(",", "") for text in typed for n in _NUMBER_IN_TEXT.findall(str(text or ""))]
+    report = verify_answer(answer, _evidence([], earlier, documents) + [numbers], enforce=False)
+    amounts = [n for n in dict.fromkeys(report.unmatched) if "," in n or "." in n.rstrip("%") or len(n) >= 4]
+    return amounts, not report.matched
+
+
 def run_agent(
     question: str,
     organization_ids: Sequence[int],
@@ -437,7 +461,7 @@ def run_agent(
         specs = tools.specs(ctx)
         used, asked_shorter, asked_fetch, asked_books, adapter = 0, False, False, False, planner
         asked_card = False
-        asked_lookup = False
+        asked_lookup = asked_figures = False
         asked_empty_again = False
         has_files = bool(documents or document_ids)
         while True:
@@ -455,6 +479,21 @@ def run_agent(
             # one turn): every toolUse in the conversation needs its toolResult, or the next model call is refused.
             if not uses:
                 answer = _text_of(message)
+                if answer and not ok_results and not _WORKED_EXAMPLE.search(question):
+                    typed = [m.get("content") for m in (history or []) if m.get("role") == "user"] + [question]
+                    invented, nothing_known = _unsupported_amounts(answer, typed, earlier_figures, document_evidence)
+                    if invented and not asked_figures and used < budget:
+                        asked_figures = True
+                        audit.event("figures_without_lookup", user_id=user_id, session_id=session_id,
+                                    organization_ids=orgs, figures=invented[:5])
+                        messages.append({"role": "user", "content": [
+                            {"text": LOOK_IT_UP.format(figures=", ".join(invented[:5]))}]})
+                        continue
+                    if len(invented) > 1 and nothing_known:
+                        audit.event("invented_figures_withheld", user_id=user_id, session_id=session_id,
+                                    organization_ids=orgs, figures=invented[:5])
+                        answer = NOT_LOOKED_UP
+                        break
                 cut_off = resp.get("stopReason") == "max_tokens" or not answer
                 if cut_off and not asked_shorter:
                     asked_shorter = True
