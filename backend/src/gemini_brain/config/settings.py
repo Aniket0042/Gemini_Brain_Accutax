@@ -780,6 +780,12 @@ class GeminiBrainSettings(BaseSettings):
         default="",
         description="OAuth authorization server that issues tokens for the MCP server. Empty: the public URL's origin.",
     )
+    mcp_sign_in_url: str = Field(
+        default="",
+        description="Gateway mode only (AI_AUTH_MODE=gateway): where the MCP server sends people to sign in, e.g. "
+                    "https://api.example.com/auth/mcp/login. That backend's MCP_CONNECTOR_CALLBACK_URL must be this "
+                    "server's /oauth/callback.",
+    )
     mcp_allowed_hosts: str = Field(
         default="",
         description="Comma-separated Host headers the MCP server accepts (DNS-rebinding guard). Empty: localhost only.",
