@@ -287,10 +287,13 @@ def list_model_catalog(
     current_user: CurrentUser = Depends(get_current_user),
 ) -> ModelCatalogResponse:
     """The models the deployment offers (AGENT_MODELS) that this user may pick (AGENT_MODEL_USERS)."""
+    from gemini_brain import actions
     choices = agent_models.allowed(current_user.user_id, current_user.email)
+    drafts = (actions.enabled_for(current_user.user_id, current_user.email)
+              and actions.tool_enabled("draft_sales_document"))
     return ModelCatalogResponse(models=[ModelInfo(**m.to_public()) for m in choices], efforts=[],
                                 default_model=agent_models.DEFAULT_KEY, default_effort="exhaustive",
-                                picker_hidden=len(choices) <= 1)
+                                picker_hidden=len(choices) <= 1, can_draft_invoices=drafts)
 
 
 def _model_choice(payload: QueryRequest, current_user: CurrentUser) -> dict:

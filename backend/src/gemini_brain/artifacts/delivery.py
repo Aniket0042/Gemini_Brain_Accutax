@@ -51,6 +51,28 @@ FILE_FORMAT_WORDS = re.compile(
     re.IGNORECASE,
 )
 
+#: "Download the invoices in my Google Drive as a zip", "export the PDFs from my Gmail": files the person already
+#: has somewhere else. No new file of figures is wanted.
+FETCH_STORED = re.compile(
+    r"\b(?:download|export|zip|send me|give me)\b[^.?!]*\b(?:in|on|from|inside|within)\s+"
+    r"(?:(?:my|our|the|this|that|your)\s+)?(?:shared\s+|team\s+|work\s+)?"
+    r"(?:g\s?drive|google\s+drive|drive|sharepoint|share\s?point|onedrive|one\s+drive|folders?|"
+    r"gmail|outlook|inbox|mailbox|e-?mails?)\b",
+    re.IGNORECASE,
+)
+#: "... as excel", "to PDF", "in csv format": a new file in a named format is wanted after all.
+INTO_FORMAT = re.compile(
+    r"\b(?:as|to|into|in)\s+(?:an?\s+)?(?:pdf|word|docx|excel|xlsx?|csv|spreadsheet|workbook|powerpoint|pptx?|markdown)\b",
+    re.IGNORECASE,
+)
+
+
+def fetches_stored_files(text: str) -> bool:
+    """Whether the text asks for files that already exist in a connected store or mailbox, as they are."""
+    text = text or ""
+    return bool(FETCH_STORED.search(text)) and not INTO_FORMAT.search(text) and not CHART_WORDS.search(text)
+
+
 CHART_OF_ACCOUNTS =re.compile(r"\bchart of accounts\b", re.IGNORECASE)
 CHART_WORDS = re.compile(
     r"\b(charts?|graphs?|plotted|plots?|visuali[sz]e|visuali[sz]ation|"
@@ -155,7 +177,7 @@ def detect_delivery(query: str) -> Delivery:
         return Delivery(mode="none")
     # A file NAME ("read README.md") or a talk about files in a connected store ("list the docs in my drive")
     # is not a request to make a file. Only an explicit export wording keeps a file request there.
-    if SAVE_EXISTING.search(raw):
+    if SAVE_EXISTING.search(raw) or fetches_stored_files(raw):
         return Delivery(mode="none")
     raw = FILE_NAME.sub(" ", raw)
     if STORE_WORDS.search(raw) and not MAKE_FILE.search(raw):
@@ -200,6 +222,8 @@ def carry_delivery(query: str, previous: Optional[dict]) -> Delivery:
     is a short follow-up that reshapes that answer and names no delivery itself."""
     own = detect_delivery(query)
     if own.mode != "none" or not previous or previous.get("mode") in (None, "none"):
+        return own
+    if fetches_stored_files(query):  # "now download the ones in my drive" is not about the last answer's file
         return own
     words = len((query or "").split())
     if words > FOLLOW_UP_MAX_WORDS or not FOLLOW_UP.search(query or ""):

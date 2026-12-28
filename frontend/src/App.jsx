@@ -2426,6 +2426,7 @@ export default function App({sessionProfile,onSessionLogout,initialHandoff=null}
                   needs={needsLook(glanceList)}
                   loading={glanceState === 'loading'}
                   onOpenInbox={handleOpenBotInbox}
+                  canDraftInvoices={Boolean(modelCatalog?.can_draft_invoices)}
                   footer={<p className="ai-disclaimer">AccuTax AI can make mistakes. Check important figures before filing.</p>}
                 />
               </>

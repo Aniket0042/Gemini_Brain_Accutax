@@ -202,3 +202,21 @@ def test_saving_an_existing_file_to_a_store_is_not_a_request_to_make_one():
     # making a new file and saving it still builds the file
     assert detect_delivery("Make a PDF of the VAT summary and save it to my Google Drive").mode == "file"
     assert detect_delivery("Export the VAT summary as PDF").mode == "file"
+
+
+def test_fetching_files_the_person_already_has_makes_no_new_file():
+    for q in ("Download all the invoices in my Google Drive as a zip", "zip the PDFs in my SharePoint",
+              "download the contracts from our shared drive", "Download the PDF invoices from my Gmail",
+              "send me the statements in my inbox"):
+        assert detect_delivery(q).mode == "none", q
+    for q in ("Download the bills in my Gmail as excel", "export the invoices in my drive to csv"):
+        assert detect_delivery(q).mode == "file", q
+    assert detect_delivery("Download the overdue invoices").format == "xlsx"
+    assert detect_delivery("send me the P&L in an email").mode != "none"
+
+
+def test_a_fetch_from_a_store_does_not_inherit_the_last_answers_file():
+    from gemini_brain.artifacts.delivery import carry_delivery
+    previous = {"mode": "chart", "format": None, "chart_hint": "line"}
+    assert carry_delivery("now download the invoices in my Google Drive", previous).mode == "none"
+    assert carry_delivery("now add net profit to it", previous).mode == "chart"
