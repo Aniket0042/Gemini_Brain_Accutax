@@ -11,6 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Dict, List, Sequence
 
+from gemini_brain.policy.verifier import CUT_SHORT
 from gemini_brain.semantic import cube_client, empty_filters
 from gemini_brain.semantic.catalog import Catalog, ToolInputError, get_catalog
 from gemini_brain.semantic.query_metrics import (
@@ -65,7 +66,7 @@ def run(params: Dict[str, Any], *, organization_ids: Sequence[int], subject: str
             r.pop("reverse_charge_vat", None)
     notes = [period_note, CURRENCY_NOTE]
     if len(rows) >= query["limit"]:
-        notes.append(f"Only the first {query['limit']} documents are listed; there may be more.")
+        notes.append(f"Only the first {query['limit']} documents are listed; {CUT_SHORT}.")
     missing = empty_name_note(query, len(rows))
     if missing:
         notes.append(missing)
