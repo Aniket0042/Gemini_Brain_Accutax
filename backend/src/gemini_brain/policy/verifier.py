@@ -141,6 +141,34 @@ def _derived(values: Set[float]) -> Set[float]:
     return extra
 
 
+#: How list_documents says that its result stopped at the row limit.
+CUT_SHORT = "there may be more"
+
+
+def _entry_totals(payload: Any) -> Set[float]:
+    """The debit total of each journal entry whose lines were read: an answer that shows the lines often adds them up.
+    Only entries whose debits equal their credits count, and a result that hit its row limit (it may miss lines) is
+    left out, so a partial entry never vouches for a total."""
+    out: Set[float] = set()
+    for result in payload if isinstance(payload, (list, tuple)) else [payload]:
+        rows = result.get("rows") if isinstance(result, dict) else None
+        if not isinstance(rows, list) or any(CUT_SHORT in str(n) for n in result.get("notes") or []):
+            continue
+        entries: Dict[str, List[float]] = {}
+        for row in rows:
+            if not isinstance(row, dict) or not row.get("journal_id") or "debit" not in row or "credit" not in row:
+                continue
+            try:
+                debit, credit = float(row["debit"] or 0), float(row["credit"] or 0)
+            except (TypeError, ValueError):
+                continue
+            total = entries.setdefault(str(row["journal_id"]), [0.0, 0.0])
+            total[0] += debit
+            total[1] += credit
+        out.update(round(d, 2) for d, c in entries.values() if d and abs(d - c) < 0.005)
+    return out
+
+
 def _tolerant_match(value: float, known: Set[float]) -> bool:
     """Match with tolerance for rounding and unit scaling in prose."""
     for candidate in (value, value / 100):
@@ -177,7 +205,7 @@ def verify_answer(
     known: Set[float] = set()
     _collect_numbers(payload, known)
     if allow_derived and known:
-        known |= _derived(known)
+        known |= _derived(known) | _entry_totals(payload)
     if allow_derived and known:
         # The result of arithmetic the answer writes out ("a + b + c = X", "X (a ÷ b)") is checked too: when the sum
         # adds up and every figure in it is known, X is not an unsupported figure.

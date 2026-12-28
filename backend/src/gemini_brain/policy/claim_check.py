@@ -12,6 +12,8 @@ This module adds deterministic checks at the level of the claim. No model is ask
   with no lookup repeated figures from earlier in the chat and is flagged (KAN-41).
 - A question about the "last N days" must be answered for a window that ends today; an answer for another period,
   such as the previous calendar month, is flagged (KAN-38).
+- "Not found" after a lookup with a filter the books do not use, and a "largest journal entry" read from a total over
+  many entries, are flagged (KAN-242). The agent loop also asks the model to look again first.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from gemini_brain.config.settings import settings
 from gemini_brain.semantic import periods
+from gemini_brain.semantic.query_metrics import one_source
 
 #: "top 3 suppliers we owe", "biggest customers by balance", "who do we owe the most", "who owes us most".
 _RANKING = re.compile(
@@ -282,6 +285,87 @@ def _rolling_window_issue(question: str, entries: List[Dict[str, Any]], today: d
             % (days, start.isoformat(), end.isoformat(), used[0][0].isoformat(), used[0][1].isoformat()))
 
 
+#: "the journal entry with the largest COGS debit", "our biggest manual journal entry". Not "largest number of entries".
+_LARGEST_ENTRY = re.compile(
+    r"\bjournal\s+(?:entry|entries)\s+(?:with|having|that\s+ha(?:s|ve))\s+(?:the\s+)?(?:largest|biggest|highest)\b"
+    r"(?!\s+(?:number|count))"
+    r"|\b(?:largest|biggest|highest)\s+(?:(?!number\b|count\b|by\b|with\b|account|month)[\w&-]+\s+){0,4}?journal\s+(?:entry|entries)\b",
+    re.IGNORECASE)
+_ENTRY_MEMBERS = ("ledger.journal_id", "ledger.journal_number")
+
+
+def _rows_of(entry: Dict[str, Any]) -> List[Any]:
+    result = entry.get("result") if isinstance(entry.get("result"), dict) else {}
+    return result.get("rows") or []
+
+
+def _input_of(entry: Dict[str, Any]) -> Dict[str, Any]:
+    return entry["input"] if isinstance(entry.get("input"), dict) else {}
+
+
+def _filter_mistakes(entries: List[Dict[str, Any]]) -> List[str]:
+    """Filters that matched nothing because the value is wrong, with no detail lookup afterwards that found rows."""
+    out: List[str] = []
+    for i, e in enumerate(entries):
+        mistake = e["result"].get("filter_mistake") if isinstance(e.get("result"), dict) else None
+        if mistake and not any(_rows_of(later) and (later.get("tool") == "list_documents" or _input_of(later).get("group_by"))
+                               for later in entries[i + 1:]):
+            out.append(str(mistake))
+    return list(dict.fromkeys(out))
+
+
+def _entry_from_total(question: str, entries: List[Dict[str, Any]]) -> bool:
+    """The question asks for the largest journal entry, the ledger has figures, and no lookup returned single entries."""
+    if not _LARGEST_ENTRY.search(question or ""):
+        return False
+    totals = [e for e in entries if e.get("tool") == "query_metrics" and _input_of(e).get("view") == "ledger" and _rows_of(e)]
+    by_entry = any(any(m in _ENTRY_MEMBERS for m in _input_of(e).get("group_by") or []) for e in totals)
+    listed = any(e.get("tool") == "list_documents" and _input_of(e).get("type") == "journal_lines" and _rows_of(e)
+                 for e in entries)
+    return bool(totals) and not by_entry and not listed
+
+
+def _only_some_sources(question: str, entries: List[Dict[str, Any]]) -> bool:
+    """The question is about journal entries in general, and the ledger totals cover only some sources, such as
+    entries typed by hand. A question that names a kind of source is left alone."""
+    if not re.search(r"\bjournal\s+(?:entry|entries)\b", question or "", re.I) or \
+            re.search(r"\b(?:manual(?:ly)?|by\s+hand|sources?|adjust\w*|bank|payments?|invoices?|bills?|expenses?|income|sales)\b", question, re.I):
+        return False
+    totals = [_input_of(e) for e in entries if e.get("tool") == "query_metrics" and _input_of(e).get("view") == "ledger"
+              and _rows_of(e)]
+    whole = any(not i.get("filters") for i in totals)
+    return not whole and any(one_source(i.get("filters")) for i in totals)
+
+
+def lookup_problems(question: str, data: Iterable[Dict[str, Any]]) -> List[str]:
+    """What the model should look up again before its answer goes out, in words for the model. Empty when nothing."""
+    entries = [e for e in (data or []) if isinstance(e, dict)]
+    out = [f"A lookup found nothing because its filter was wrong. {m}" for m in _filter_mistakes(entries)]
+    if _entry_from_total(question, entries):
+        out.append("The person asked for one journal entry, and you only have totals over many entries. Call "
+                   "list_documents type journal_lines with the account filter, order by amount, limit 1; then again "
+                   "filtered on that ledger.journal_id for all its lines.")
+    if _only_some_sources(question, entries):
+        out.append("The ledger totals cover only the source_type you filtered on, and the person asked about "
+                   "journal entries of every source. Call query_metrics on the ledger again without filters.")
+    return out
+
+
+def _lookup_issues(question: str, entries: List[Dict[str, Any]]) -> List[str]:
+    """The same problems, in words for the person, when they are still there in the final answer."""
+    out = []
+    if _filter_mistakes(entries):
+        out.append("A lookup for this answer used a filter that does not match the books, so anything shown here as "
+                   "missing or not found may be wrong. Ask again to check it.")
+    if _entry_from_total(question, entries):
+        out.append("No single journal entry was looked up for this answer. An amount shown as the largest entry may be "
+                   "a total over many entries.")
+    if _only_some_sources(question, entries):
+        out.append("The journal figures here cover only entries from one source, such as those typed by hand, not every "
+                   "journal entry.")
+    return out
+
+
 def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = "",
                  today: Optional[dt.date] = None) -> List[str]:
     """Plain-words problems with the answer's claim, empty when none is found.
@@ -296,6 +380,7 @@ def claim_issues(question: str, data: Iterable[Dict[str, Any]], answer: str = ""
     window = _rolling_window_issue(question, entries, today or periods.today_in(settings.report_timezone))
     if window:
         issues.append(window)
+    issues += _lookup_issues(question, entries)
     capped = _capped_total_issue(entries, answer)
     if capped:
         issues.append(capped)
