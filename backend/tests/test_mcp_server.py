@@ -420,6 +420,58 @@ class TestAuditAndLimits:
         now[0] = 61.0
         assert limit.allow("u")
 
+    def _daily(self, tmp_path, per_day=2, now=None):
+        import datetime
+
+        from gemini_brain.mcp_server.audit import DailyLimit
+        now = now or [datetime.datetime(2026, 12, 30, 19, 59, tzinfo=datetime.timezone.utc)]  # 23:59 in the UAE
+        return DailyLimit(per_day=lambda: per_day, now=lambda: now[0], path=tmp_path / "daily.json"), now
+
+    def test_daily_limit_covers_all_tools_per_user(self, api_app, agent_calls, tmp_path):
+        daily, _ = self._daily(tmp_path)
+        _call(api_app, _token(), "list_organizations", {}, daily_limit=daily)
+        _call(api_app, _token(), "ask_accutax", {"question": "Revenue this year?"}, daily_limit=daily)
+        with pytest.raises(ToolError, match="after midnight UAE time"):
+            _call(api_app, _token(), "ask_accutax", {"question": "Revenue last year?"}, daily_limit=daily)
+        assert len(agent_calls) == 1  # the refused question never reached the agent
+        _call(api_app, _token(user_id=202), "list_organizations", {}, daily_limit=daily)  # another user: own 2
+        assert [x["outcome"] for x in self._lines(tmp_path)] == ["ok", "ok", "daily_limit", "ok"]
+
+    def test_daily_limit_does_not_count_failed_calls(self, api_app, agent_calls, tmp_path):
+        daily, _ = self._daily(tmp_path, per_day=1)
+        with pytest.raises(ToolError):  # not this user's organization
+            _call(api_app, _token(), "ask_accutax", {"question": "Revenue?", "organization_ids": [30]}, daily_limit=daily)
+        _call(api_app, _token(), "list_organizations", {}, daily_limit=daily)
+
+    def test_daily_limit_survives_a_restart_and_resets_at_uae_midnight(self, tmp_path):
+        import datetime
+        daily, now = self._daily(tmp_path)
+        assert daily.take("u") and daily.take("u") and daily.take("u") is None
+        restarted, _ = self._daily(tmp_path, now=now)
+        assert restarted.take("u") is None
+        yesterday = "2026-12-30"
+        now[0] += datetime.timedelta(minutes=2)  # 00:01 in the UAE, still 30 December in UTC
+        day = restarted.take("u")
+        assert day == "2026-12-31"
+        restarted.give_back("u", yesterday)  # a call from before midnight fails now: today's count stays
+        assert restarted.take("u") and restarted.take("u") is None
+
+    def test_daily_limit_off_and_unreadable_counts(self, tmp_path):
+        (tmp_path / "daily.json").write_text("{broken", encoding="utf-8")
+        daily, _ = self._daily(tmp_path)
+        assert daily.take("u")
+        unlimited, _ = self._daily(tmp_path, per_day=0)
+        assert all(unlimited.take("u") for _ in range(50))
+
+    def test_daily_limit_is_15_and_the_host_is_told(self, monkeypatch):
+        from gemini_brain.config.settings import settings
+        from gemini_brain.mcp_server.server import _instructions
+        assert type(settings).model_fields["mcp_tool_calls_per_day"].default == 15
+        monkeypatch.setattr(settings, "mcp_tool_calls_per_day", 15)
+        assert "15 Accutax tool calls a day" in _instructions()
+        monkeypatch.setattr(settings, "mcp_tool_calls_per_day", 0)
+        assert "tool calls a day" not in _instructions()
+
 
 class TestDataTools:
     """The four data tools: the agent's own tools run by the API without a model, scoped and masked like answers."""

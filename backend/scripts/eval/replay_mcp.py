@@ -59,6 +59,7 @@ def start_server(state_dir: str) -> None:
     settings.mcp_state_dir = state_dir
     settings.mcp_audit_log = str(Path(state_dir) / "mcp_audit.jsonl")
     settings.mcp_tool_calls_per_minute = 1000  # the API's own limits still apply
+    settings.mcp_tool_calls_per_day = 0
     app = build_server().streamable_http_app(stateless_http=True)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()

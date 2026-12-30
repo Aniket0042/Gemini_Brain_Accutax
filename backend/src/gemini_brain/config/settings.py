@@ -818,6 +818,12 @@ class GeminiBrainSettings(BaseSettings):
                                       description="Longest tool result returned to the host model, in characters.")
     mcp_tool_calls_per_minute: int = Field(default=20, ge=1,
                                            description="MCP tool calls one user may make per minute, on this server.")
+    mcp_tool_calls_per_day: int = Field(
+        default=15, ge=0,
+        description="MCP tool calls one user may make per day (midnight to midnight, UAE time), over all their "
+                    "organizations and AI apps. Failed calls do not count. Separate from the app's AI usage limits. "
+                    "0: no daily limit.",
+    )
     mcp_audit_log: str = Field(
         default="logs/mcp_audit.jsonl",
         description="MCP audit log (JSON lines): who, which client, tool, organization, argument hash, outcome. "

@@ -158,7 +158,8 @@ What reaches ChatGPT / Claude is cut to the answer, its tables and FTA sources (
 `[SUPPLIER_1]`; amounts, dates and the organizations' own names stay. Organizations listed in
 `MCP_FULL_DETAIL_ORGS` get real values. Every tool call is a line in `MCP_AUDIT_LOG` (user, client, tool,
 organization, argument hash, outcome; never the question), one user may make `MCP_TOOL_CALLS_PER_MINUTE` calls a
-minute, results are capped at `MCP_MAX_OUTPUT_CHARS`, and order-like text found in the data is flagged under
+minute and `MCP_TOOL_CALLS_PER_DAY` (15; 0 = no limit) a day, over all tools, organizations and AI apps, reset at
+midnight UAE time (failed calls do not count; the counts live in `MCP_STATE_DIR`), results are capped at `MCP_MAX_OUTPUT_CHARS`, and order-like text found in the data is flagged under
 the answer. The API's usage limits and credits apply to `ask_accutax` as to any question.
 
 Production needs a public HTTPS domain: see `backend/deploy/accutax-mcp.service` and
