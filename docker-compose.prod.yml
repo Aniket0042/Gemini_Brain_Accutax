@@ -26,7 +26,7 @@ x-cube-env: &cube-env
 
 services:
   api:
-    image: ${AI_REGISTRY:-ghcr.io/aniket0042}/accutax-ai-api:${AI_IMAGE_TAG:-main}
+    image: ${AI_REGISTRY:-ghcr.io/gitaticara}/accutax-ai-api:${AI_IMAGE_TAG:-main}
     env_file:
       - ${AI_ENV_FILE:-.env}
     environment:
@@ -45,7 +45,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ${AI_REGISTRY:-ghcr.io/aniket0042}/accutax-ai-web:${AI_IMAGE_TAG:-main}
+    image: ${AI_REGISTRY:-ghcr.io/gitaticara}/accutax-ai-web:${AI_IMAGE_TAG:-main}
     ports:
       - "127.0.0.1:${AI_WEB_PORT:-8020}:80"
     depends_on:
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
 
   cube_api:
-    image: ${AI_REGISTRY:-ghcr.io/aniket0042}/accutax-ai-cube:${AI_IMAGE_TAG:-main}
+    image: ${AI_REGISTRY:-ghcr.io/gitaticara}/accutax-ai-cube:${AI_IMAGE_TAG:-main}
     env_file:
       - ${CUBE_ENV_FILE:-cube.env}
     environment:

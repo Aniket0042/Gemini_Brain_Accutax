@@ -2,6 +2,9 @@
 # three images (API, web UI, Cube) and pushes them to GitHub's registry (GHCR).
 # Servers pull them with docker-compose.prod.yml; nothing deploys automatically.
 #
+# Jobs run on the AWS builder (CodeBuild, Mumbai) when the repository variable CODEBUILD_RUNNER
+# holds its project name, as in the other gitaticara repositories; without it, on GitHub's machines.
+#
 # Web UI build values come from repository variables (Settings > Secrets and variables >
 # Actions > Variables) and default to the zereco.ai production values.
 
@@ -24,7 +27,7 @@ permissions:
 jobs:
   backend:
     name: Backend unit tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CODEBUILD_RUNNER && format('codebuild-{0}-{1}-{2}', vars.CODEBUILD_RUNNER, github.run_id, github.run_attempt) || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: backend
@@ -45,7 +48,7 @@ jobs:
 
   frontend:
     name: Frontend tests and build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CODEBUILD_RUNNER && format('codebuild-{0}-{1}-{2}', vars.CODEBUILD_RUNNER, github.run_id, github.run_attempt) || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: frontend
@@ -71,7 +74,7 @@ jobs:
     name: Build and push images
     needs: [backend, frontend]
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CODEBUILD_RUNNER && format('codebuild-{0}-{1}-{2}', vars.CODEBUILD_RUNNER, github.run_id, github.run_attempt) || 'ubuntu-latest' }}
     permissions:
       contents: read
       packages: write

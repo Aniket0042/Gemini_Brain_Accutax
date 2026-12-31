@@ -92,7 +92,7 @@ Build with a new `AI_IMAGE_TAG`, copy and load it, change `AI_IMAGE_TAG` in the 
 
 ## Own server (images from CI)
 
-A server that runs only the AI doesn't build anything. On every push to `main`, CI (`.github/workflows/ci.yml`) runs the tests, then pushes three images to GitHub's registry: `ghcr.io/aniket0042/accutax-ai-api`, `accutax-ai-web` (built for the zereco.ai shared sign-in) and `accutax-ai-cube` (Cube with `semantic/` baked in). Each gets a `main` tag and a fixed `sha-<commit>` tag.
+A server that runs only the AI doesn't build anything. On every push to `main`, CI (`.github/workflows/ci.yml`) runs the tests, then pushes three images to GitHub's registry: `ghcr.io/gitaticara/accutax-ai-api`, `accutax-ai-web` (built for the zereco.ai shared sign-in) and `accutax-ai-cube` (Cube with `semantic/` baked in). Each gets a `main` tag and a fixed `sha-<commit>` tag.
 
 ```bash
 docker login ghcr.io -u <github-user>          # token with read:packages
